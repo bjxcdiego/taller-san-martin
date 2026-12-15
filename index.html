@@ -6,8 +6,34 @@
   <meta name="theme-color" content="#073247">
   <title>Taller San Martín · Control</title>
   <link rel="icon" href="./assets/logo.svg">
-  <link rel="stylesheet" href="./css/styles.css">
-  <link rel="stylesheet" href="./css/taller.css">
+  <link rel="stylesheet" href="./css/styles.css?v=0.3">
+  <link rel="stylesheet" href="./css/taller.css?v=0.3">
+  <link rel="stylesheet" href="./css/control.css?v=0.3">
+  <script type="importmap">
+{
+  "imports": {
+    "./js/admin.js": "./js/admin.js?v=0.3",
+    "./js/anulaciones.js": "./js/anulaciones.js?v=0.3",
+    "./js/app.js": "./js/app.js?v=0.3",
+    "./js/arqueo.js": "./js/arqueo.js?v=0.3",
+    "./js/cierres.js": "./js/cierres.js?v=0.3",
+    "./js/fiados.js": "./js/fiados.js?v=0.3",
+    "./js/finanzas.js": "./js/finanzas.js?v=0.3",
+    "./js/firebase.js": "./js/firebase.js?v=0.3",
+    "./js/ilustraciones.js": "./js/ilustraciones.js?v=0.3",
+    "./js/negocio.js": "./js/negocio.js?v=0.3",
+    "./js/operacion.js": "./js/operacion.js?v=0.3",
+    "./js/orden-datos.js": "./js/orden-datos.js?v=0.3",
+    "./js/orden-modelo.js": "./js/orden-modelo.js?v=0.3",
+    "./js/ordenes.js": "./js/ordenes.js?v=0.3",
+    "./js/registros.js": "./js/registros.js?v=0.3",
+    "./js/state.js": "./js/state.js?v=0.3",
+    "./js/tarifas.js": "./js/tarifas.js?v=0.3",
+    "./js/utils.js": "./js/utils.js?v=0.3",
+    "./js/vistas.js": "./js/vistas.js?v=0.3"
+  }
+}
+  </script>
 </head>
 <body>
   <section id="view-loading" class="center-screen" role="status">
@@ -24,7 +50,7 @@
         <input required type="password" autocomplete="current-password" id="login-pass"></div>
       <p class="alert-err" id="login-err" role="alert" hidden></p>
       <button class="btn-primary btn-lg full" id="login-btn">Entrar al taller</button>
-      <p class="version">Versión 0.2.1 · Desarrollo<br>Los cambios se guardan en el taller.</p>
+      <p class="version">Versión 0.3 · Desarrollo<br>Los cambios se guardan en el taller.</p>
     </form>
   </section>
   <section id="view-error" class="center-screen" hidden>
@@ -37,7 +63,7 @@
   <div class="app-shell" id="app-shell" hidden>
     <header class="topbar-mob">
       <img src="./assets/logo-neg.svg" alt="Taller San Martín" width="85">
-      <div class="topbar-right"><span class="net-dot" id="net-status"></span>
+      <div class="topbar-right"><div id="mobile-admin"></div><span class="net-dot" id="net-status"></span>
         <button id="btn-perfil-mob" class="perfil-chip-mob"></button></div>
     </header>
     <aside class="sidebar-desk">
@@ -45,13 +71,13 @@
       <nav id="side-nav" class="side-nav" aria-label="Secciones"></nav>
       <div class="side-footer">
         <button id="btn-perfil-desk" class="side-user-btn"><span id="side-user-info"></span></button>
-        <button id="btn-logout-desk" class="side-logout">Cerrar sesión</button>
+        <div class="salir"><button id="btn-logout-desk" class="side-logout">Cerrar sesión</button><small>v0.3</small></div>
       </div>
     </aside>
     <main class="main-view">
       <p id="connection" class="alert-err" role="status" hidden></p>
       <div id="main-view"></div>
-      <footer class="version">Taller San Martín · Versión 0.2.1</footer>
+      <footer class="version">Taller San Martín · Versión 0.3</footer>
     </main>
     <nav id="bottom-nav" class="bottom-nav" aria-label="Secciones móviles"></nav>
   </div>

@@ -55,3 +55,34 @@ export function informeMensual(registros, fijos, config, mes) {
     trabajos, faltanFijos: !vigentes.length || vigentes.some(f => !Number(f.montoMensual))
   };
 }
+
+// El eje de caja usa la fecha del cobro. Los servicios usan la fecha del trabajo.
+export function actividadMensual(registros,ordenes,mes) {
+  const [y,m]=mes.split('-').map(Number);
+  const dias=Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>({dia:i+1,cobros:0,gastos:0}));
+  const pagos=new Map(), gastos=new Map(), servicios=new Map();
+  const sumar=(grupo,nombre,valor)=>grupo.set(nombre,r2((grupo.get(nombre)||0)+Number(valor)));
+  const dia=fecha=>fecha?.slice(0,7)===mes ? dias[+fecha.slice(8)-1] : null;
+  const contar=l=>sumar(servicios,l.concepto || 'Otro trabajo',l.cantidad || 1);
+  for(const r of registros) {
+    if (r.estado==='Anulado') continue;
+    const d=dia(r.fecha);
+    const cobro=dia(r.fechaPago);
+    if (r.tipo==='Trabajo' && r.estado==='Pagado' && cobro) {
+      cobro.cobros=r2(cobro.cobros+Number(r.monto));
+      sumar(pagos,r.pago || 'Otros',r.monto);
+    }
+    if (!d) continue;
+    if (r.tipo==='Gasto' && r.concepto!==RET) {
+      d.gastos=r2(d.gastos+Number(r.monto));
+      sumar(gastos,r.concepto || 'Otros',r.monto);
+    }
+    if (esServicio(r) && !r.ordenId) (r.lineas?.length?r.lineas:[r]).forEach(contar);
+  }
+  for(const o of ordenes) {
+    if(o.estado!=='Cancelada' && dia(o.fechaTrabajo))
+      (o.items||[]).filter(l=>!l.anulado).forEach(contar);
+  }
+  const ordenar=map=>[...map].sort((a,b)=>b[1]-a[1]);
+  return {dias,pagos:ordenar(pagos),gastos:ordenar(gastos),servicios:ordenar(servicios)};
+}

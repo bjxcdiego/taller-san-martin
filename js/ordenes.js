@@ -1,6 +1,7 @@
 import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
 import { anularMovimiento, filaMovimiento } from './anulaciones.js';
 import { q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
+import { cobrarFiado } from './fiados.js';
 import { fila } from './vistas.js';
 import { crearOrden, modificarOrden } from './orden-datos.js';
 import { saldo, cerrada, propias, Aviso } from './orden-modelo.js';
@@ -38,7 +39,7 @@ export function renderOrdenes(main) {
   });
 }
 
-function ventana(titulo,contenido) {
+export function ventana(titulo,contenido) {
   let d = document.getElementById('orden-modal');
   if (!d) {
     d=document.createElement('dialog');
@@ -58,7 +59,7 @@ function ventana(titulo,contenido) {
   return d;
 }
 
-function enviar(d,operacion,despues=abrirOrden) {
+export function enviar(d,operacion,despues=abrirOrden) {
   d.querySelector('form').onsubmit=async e=>{
     e.preventDefault();
     if(d.getAttribute('aria-busy')==='true') return;
@@ -73,6 +74,7 @@ function enviar(d,operacion,despues=abrirOrden) {
       const aviso=d.querySelector('[role="alert"]');
       aviso.hidden=false;
       aviso.textContent=error instanceof Aviso?error.message:
+        error.code==='permission-denied'?'Firebase denegó esta operación para tu cuenta.':
         'No se pudo guardar. Revisa la conexión y los permisos de tu cuenta.';
       d.scrollTop=0;
     } finally {
@@ -96,6 +98,14 @@ function nueva(main) {
     renderOrdenes(main);
     abrirOrden(o);
   });
+}
+
+export function solicitarCobro(r) {
+  const d=ventana('Cobrar fiado',`${fila(r.concepto,q(r.monto),[r.nota,dmy(r.fecha),r.perfil].filter(Boolean).join(' · '))}
+    <form><fieldset class="opciones"><legend>Forma de pago</legend>
+      ${['Efectivo','Transferencia','Tarjeta'].map(p=>`<label><input type="radio" required name="pago" value="${p}">${p}</label>`).join('')}
+    </fieldset><button class="btn-primary">Confirmar cobro de ${q(r.monto)}</button></form>`);
+  enviar(d,datos=>cobrarFiado(r,datos.pago),()=>{d.close();toast('Cobro registrado en caja.');});
 }
 
 export function solicitarAnulacion(r,orden=null) {
@@ -160,8 +170,9 @@ function cambiar(o,tipo,id) {
       ${gastos(o)>0?`<p class="alert-err">Los gastos vinculados (${q(gastos(o))}) seguirán registrados. Si también eran de prueba, anúlalos por separado.</p>`:''}
       <label>Motivo de cancelación<input name="motivo" required maxlength="200"></label>`,
     nota:'<label>Avance<textarea name="nota" required maxlength="200"></textarea></label>',
-    estado:`<label>Nuevo estado<select name="estado" required><option value="">Selecciona un estado</option>
-      ${opciones.map(s=>`<option>${s}</option>`).join('')}</select></label>
+    estado:`<fieldset class="opciones"><legend>Estado actual · ${esc(o.estado)}</legend>
+      ${opciones.map(s=>`<label><input type="radio" required name="estado" value="${esc(s)}">
+        ${s==='Esp. repuesto'?'Esperando repuesto':esc(s)}</label>`).join('')}</fieldset>
       <p id="entrega" hidden>El vehículo quedará entregado. El saldo de ${q(saldo(o))} pasará a fiados.</p>`,
     anular:`<p>${esc(o.items?.find(x=>x.id===id)?.concepto)}</p>
       <label>Motivo<input name="motivo" required maxlength="200"></label>`,
@@ -171,20 +182,23 @@ function cambiar(o,tipo,id) {
       <label>Forma de pago<select name="pago"><option>Efectivo</option><option>Transferencia</option>
       <option>Tarjeta</option></select></label><label>Nota opcional<input name="nota" maxlength="200"></label>
       <small>Este cobro se guarda en caja. El estado del vehículo se conserva.</small>`,
-    servicio:`<label>Servicio<select required name="catalogoId"><option value="">Selecciona un servicio</option>
-      ${servicios.map(s=>`<option value="${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}</select></label>
+    servicio:`<label>Buscar servicio<input id="buscar-servicio" type="search" placeholder="Nombre o categoría" autocomplete="off"></label>
+      <div class="servicios-ot"></div>
+      <div id="elegido" hidden><strong></strong>${boton('otro','Cambiar','btn-ghost-sm')}</div>
+      <input name="catalogoId" type="hidden">
+      <div id="editar-servicio" hidden>
       <div class="ot-par"><label>Cantidad<input name="cantidad" type="number" min="1" max="99" required value="1"></label>
       <label>Importe (Q)<input name="importe" type="number" inputmode="decimal" min=".01" step=".01" required></label></div>
       <label><select aria-label="Tipo de precio" name="precio"><option value="total">Precio total</option>
       <option value="unidad">Precio por unidad</option></select></label>
-      <b id="total-servicio"></b><label>Nota<input name="nota" maxlength="200"></label>`
+      <b id="total-servicio"></b><label>Nota<input name="nota" maxlength="200"></label></div>`
   };
   const d=ventana(titulos[tipo]+' · '+o.codigo,`<form>${campos[tipo]}
     <button class="btn-primary full">${tipo==='cobro'?'Guardar cobro en caja':tipo==='cancelar'?'Confirmar cancelación':tipo==='anular'?'Confirmar anulación':'Guardar'}</button>
     ${boton('volver','Volver a la orden')}</form>`);
   const f=d.querySelector('form').elements;
   d.querySelector('[data-ot="volver"]').onclick=()=>abrirOrden(o);
-  if(tipo==='estado') f.estado.onchange=()=>{
+  if(tipo==='estado') d.querySelector('fieldset').onchange=()=>{
     d.querySelector('#entrega').hidden=f.estado.value!=='Entregado'||!saldo(o);
   };
   const servicio=()=>servicios.find(s=>s.id===f.catalogoId.value);
@@ -193,7 +207,37 @@ function cambiar(o,tipo,id) {
       const total=Number(f.importe.value)*(f.precio.value==='unidad'?Number(f.cantidad.value):1);
       d.querySelector('#total-servicio').textContent='Total '+q(r2(total));
     };
-    f.catalogoId.onchange=()=>{
+    const buscar=d.querySelector('#buscar-servicio');
+    const lista=d.querySelector('.servicios-ot');
+    const elegido=d.querySelector('#elegido');
+    const guardar=d.querySelector('form .btn-primary');
+    const normal=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    function filtrar() {
+      const grupos=new Map();
+      for(const s of servicios) {
+        if(!normal(s.nombre+' '+s.categoria).includes(normal(buscar.value))) continue;
+        const cat=s.categoria || 'Otros';
+        if(!grupos.has(cat)) grupos.set(cat,[]);
+        grupos.get(cat).push(s);
+      }
+      lista.innerHTML=[...grupos].map(([grupo,items])=>`<h4>${esc(grupo)}</h4>
+        ${items.map(s=>`<button type="button" data-elegir="${esc(s.id)}">${esc(s.nombre)}
+          <b>${s.rapido?q(s.precioSugerido):'›'}</b></button>`).join('')}`).join('') ||
+        '<p class="muted-sm">Sin coincidencias.</p>';
+      lista.scrollTop=0;
+    }
+    function seleccionar(id) {
+      f.catalogoId.value=id;
+      const item=servicio();
+      lista.hidden=buscar.closest('label').hidden=!!item;
+      elegido.hidden=d.querySelector('#editar-servicio').hidden=guardar.hidden=guardar.disabled=!item;
+      if(!item) {
+        buscar.value='';
+        filtrar();
+        buscar.focus();
+        return;
+      }
+      elegido.querySelector('strong').textContent=item.nombre;
       const s=servicio();
       f.importe.readOnly=f.precio.disabled=!!s?.rapido;
       f.importe.value=s?.rapido?s.precioSugerido:'';
@@ -201,7 +245,16 @@ function cambiar(o,tipo,id) {
       f.nota.required=!!s?.pideNota;
       f.nota.placeholder=s?.pideNota?'Obligatoria':'Opcional';
       calcular();
+      if(!s.rapido) f.importe.focus();
+    }
+    buscar.oninput=filtrar;
+    buscar.onkeydown=e=>{if(e.key==='Enter') {e.preventDefault();lista.querySelector('button')?.focus();}};
+    lista.onclick=e=>{
+      const b=e.target.closest('[data-elegir]');
+      if(b) seleccionar(b.dataset.elegir);
     };
+    d.querySelector('[data-ot="otro"]').onclick=()=>seleccionar('');
+    seleccionar('');
     f.cantidad.oninput=f.importe.oninput=f.precio.onchange=calcular;
   }
   enviar(d,datos=>modificarOrden(o,tipo==='cancelar' ? {tipo:'estado',estado:'Cancelada',motivo:datos.motivo} : {...datos,tipo,id,unitario:datos.precio==='unidad',

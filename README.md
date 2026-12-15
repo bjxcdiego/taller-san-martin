@@ -4,15 +4,15 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Estado del desarrollo
+## Versión 0.3 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
 - Órdenes compartidas con ingreso del vehículo, estados, servicios, bitácora por cuenta y anulación de líneas con motivo. Cobros parciales y totales separados de la entrega.
-- Gastos vinculados, consulta y recuento de caja, cobro de saldos de órdenes entregadas y resumen financiero mensual.
-- Ajuste de tarifas por el dueño y el administrador. Preparación explícita de los datos iniciales por el administrador.
+- Gastos vinculados, cobro de fiados y saldos de órdenes entregadas, recuentos con historial y resumen financiero mensual con gráficas.
+- Editor de tarifas para el dueño y el administrador, sujeto a los permisos de Firebase. Preparación explícita de los datos iniciales por el administrador.
 
-Las vistas de caja y órdenes son parciales. Aún faltan el cobro de fiados del registro rápido, cierres guardados, edición con historial, sueldos y gastos fijos reales por mes, informe anual, funcionamiento sin conexión y pruebas contra Firebase. No usar todavía para llevar la caja real.
+Aún faltan la verificación de permisos publicados, edición de movimientos con historial, sueldos y gastos fijos reales por mes, informe anual, funcionamiento sin conexión y pruebas contra Firebase. No usar todavía para llevar la caja real.
 
 ## Primer ingreso
 
@@ -20,7 +20,15 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 ## Correcciones
 
-Usa **Hoy / Caja → Historial → Anular** y escribe el motivo. Consulta el original en **Anulados**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
+Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
+
+## Cómo probar la versión 0.3
+
+1. Abre **Registros**, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
+2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario. Los fiados pendientes reflejan el saldo actual de todos los meses.
+3. En **En taller** abre una orden para buscar servicios por nombre o categoría. Selecciona un estado y confirma el cambio.
+4. En **Caja** el recuento usa el fondo de apertura y los movimientos en efectivo. Cada corrección conserva la versión previa. Un cierre no impide registrar después. Una variación en los totales muestra un aviso.
+5. En **Administrar** cambia precios y confirma el resumen. En móvil se accede con el engranaje superior. [Permiso de tarifas en Firestore](docs/tarifas.md).
 
 ## Desarrollo
 

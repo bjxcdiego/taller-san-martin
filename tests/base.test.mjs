@@ -265,3 +265,115 @@ test('Una entrega de prueba se cancela solo por gestión sin pagos y conserva su
   assert.equal(orden.saldo,0);
   assert.deepEqual(movimientosOrdenes([orden]),[]);
 });
+
+const {guardarTarifas}=await import('../js/tarifas.js');
+const {cobrarFiado}=await import('../js/fiados.js');
+const {filtrarRegistros}=await import('../js/registros.js');
+const {efectivoDia,guardarCierre}=await import('../js/arqueo.js');
+const {actividadMensual}=await import('../js/negocio.js');
+test('Todos los módulos comparten versión en GitHub Pages',async()=>{
+  const {readdirSync}=await import('node:fs');
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const version=html.match(/Versión ([\d.]+)/)[1];
+  const {imports}=JSON.parse(html.split('type="importmap">')[1].split('</script>')[0]);
+  for(const file of readdirSync(new URL('../js/',import.meta.url))) {
+    const base='./js/'+file;
+    assert.equal(imports[base],base+'?v='+version);
+  }
+});
+test('Tarifas de dueño y administrador, con control de cambios y comprobación de perfil',async()=>{
+  const precios=[{id:'svc_01',original:25,precio:27.50}];
+  const datos=simular({'catalogo/svc_01':catalogo[0]});
+  prepararUsuario();
+  await assert.rejects(guardarTarifas(precios),/dueño/);
+  prepararUsuario('dueno');
+  await guardarTarifas(precios);
+  assert.deepEqual(datos.get('catalogo/svc_01'),{...catalogo[0],precioSugerido:27.5});
+  prepararUsuario('admin');
+  await assert.rejects(guardarTarifas(precios),/otro dispositivo/);
+  await assert.rejects(guardarTarifas([{...precios[0],precio:0}]),/precios/);
+  await guardarTarifas([{...precios[0],original:27.50,precio:30}]);
+  assert.equal(datos.get('catalogo/svc_01').precioSugerido,30);
+});
+test('La búsqueda incluye placa, nota, orden y filtros combinados',()=>{
+  const a={...propio,perfil:'Efraín',placa:'P 123ABC',nota:'Inspección',ordenId:'o'};
+  const b={...a,estado:'Anulado',perfil:'Pancho'};
+  const ordenes=new Map([['o',{codigo:'OT-055'}]]);
+  for(const buscar of ['p123abc','inspeccion','OT055','efrain']) {
+    const filas=filtrarRegistros([a,b],{buscar,desde:fecha,hasta:fecha,tipo:'Trabajo',estado:'Pagado',
+      perfil:'Efraín',pago:'Efectivo'},ordenes);
+    assert.deepEqual(filas,[a]);
+  }
+  assert.deepEqual(filtrarRegistros([a,b],{estado:'Anulado'}),[b]);
+  assert.deepEqual(filtrarRegistros([a,b],{hasta:'2024-12-31'}),[]);
+});
+const deuda={...propio,estado:'Por cobrar',pago:'Pendiente',fechaPago:'',fecha:'2020-01-05',creadoPorUid:'otro'};
+test('Cobrar un fiado anterior cambia solo el registro pendiente y no duplica el trabajo',async()=>{
+  prepararUsuario();
+  const tablas=simular({'registros/reg1':deuda,'config/general':{comisionPct:0.03}});
+  await assert.rejects(cobrarFiado(deuda,'Efectivo'),/fiado/);
+  prepararUsuario('dueno');
+  await assert.rejects(cobrarFiado({...deuda,ordenId:'ot'},'Tarjeta'),/fiado/);
+  await cobrarFiado(deuda,'Tarjeta');
+  await assert.rejects(cobrarFiado(deuda,'Tarjeta'),/ya se cobró/);
+  const pagado=tablas.get('registros/reg1');
+  assert.deepEqual([pagado.fecha,pagado.fechaPago,pagado.cobradoPorUid,pagado.comision],['2020-01-05',hoyISO(),'u1',2.4]);
+  S.registros=[pagado];
+  const {r,registrosHoy}=resumenHoy();
+  assert.deepEqual([r.n,r.P,r.late,r.tj,registrosHoy.length],[0,0,80,80,1]);
+  await anularMovimiento(pagado,'Ejemplo de prueba');
+  S.registros=[tablas.get('registros/reg1')];
+  assert.equal(resumenHoy().r.I,0);
+});
+test('Las gráficas cuadran con caja, distinguen servicios de abonos y excluyen anulaciones',()=>{
+  const lista=[ingreso(100,'Tarjeta',{lineas:[{concepto:'Tarugo',cantidad:2},{concepto:'Aro',cantidad:1}]}),
+    ingreso(40,'Efectivo',{fecha:'2026-10-01',clase:'Abono',ordenId:'o'}),ingreso(30,'Tarjeta',{estado:'Anulado'}),
+    {tipo:'Gasto',fecha,monto:20,concepto:'Material'},{tipo:'Gasto',fecha,monto:5,concepto:RET}];
+  const ordenes=[{id:'o',estado:'Listo',fechaTrabajo:fecha,items:[{concepto:'Tarugo',cantidad:3},{anulado:true,concepto:'Otro'}]}];
+  const a=actividadMensual(lista,ordenes,'2026-12');
+  assert.deepEqual(a.dias[9],{dia:10,cobros:140,gastos:20});
+  assert.deepEqual(a.servicios,[['Tarugo',5],['Aro',1]]);
+  assert.deepEqual(a.pagos,[['Tarjeta',100],['Efectivo',40]]);
+  assert.equal(a.dias.reduce((s,x)=>s+x.cobros,0),reporte(lista).cobrado);
+  assert.equal(a.dias.reduce((s,x)=>s+x.gastos,0),reporte(lista).gastos);
+  assert.equal(actividadMensual([],[],'2028-02').dias.length,29);
+});
+test('Cierre con fondo real, corrección, anulación y nueva versión sin perder el recuento anterior',async()=>{
+  prepararUsuario();
+  const fecha=hoyISO();
+  const efectivo={fecha,tipo:'Gasto',pago:'Efectivo',monto:5.75};
+  S.registros=[efectivo,{...efectivo,tipo:'Retiro',monto:10},{...efectivo,estado:'Anulado'},
+    {...propio,fechaPago:fecha,monto:75.75},{...propio,fechaPago:fecha,pago:'Tarjeta'}];
+  const vista={fecha,revision:0,...efectivoDia(fecha)};
+  const ruta='cierres/'+fecha;
+  const tablas=simular({});
+  const datos={fondo:80,contado:139};
+  await guardarCierre(vista,datos);
+  const c=tablas.get(ruta);
+  assert.deepEqual([c.esperado,c.contado,c.diferencia,c.revision],[140,139,-1,1]);
+  await assert.rejects(guardarCierre(vista,datos),/cambió/);
+  await assert.rejects(guardarCierre(c,datos),/motivo/);
+  await guardarCierre(c,{...datos,contado:140,motivo:'Segundo conteo'});
+  const corregido=tablas.get(ruta);
+  assert.equal(corregido.historial[0].contado,139);
+  assert.equal(corregido.diferencia,0);
+  await guardarCierre(corregido,{motivo:'Prueba'},true);
+  const baja=tablas.get(ruta);
+  assert.equal(baja.anulado,true);
+  assert.equal(baja.anulacion.motivo,'Prueba');
+  await guardarCierre(baja,datos);
+  assert.equal(tablas.get(ruta).historial[1].anulado,true);
+  assert.equal(tablas.size,1);
+});
+test('Un movimiento nuevo o una diferencia de sincronización detienen el cierre',async()=>{
+  prepararUsuario('dueno');
+  const fecha=hoyISO();
+  const vista={fecha,revision:0,...efectivoDia(fecha)};
+  const tablas=simular({});
+  S.registros=[{...propio,fechaPago:fecha}];
+  await assert.rejects(guardarCierre(vista,{fondo:0,contado:0}),/nuevos/);
+  S.registros=[];
+  tablas.set('config/contadores',{seqReg:3});
+  await assert.rejects(guardarCierre(vista,{fondo:0,contado:0}),/nuevos/);
+  assert.equal(tablas.size,1);
+});

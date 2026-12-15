@@ -74,7 +74,7 @@ export function num(v) {
 
 export function q(n) {
   return 'Q' + Number(n || 0).toLocaleString('es-GT', {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(Number(n || 0)) ? 0 : 2,
     maximumFractionDigits: 2
   });
 }
@@ -229,7 +229,8 @@ export function toast(mensaje, esError = false, accion = null) {
 
 export function descargarCSV(nombreArchivo, encabezados, filas) {
   const escaparCelda = (val) => {
-    const s = String(val == null ? '' : val).replace(/"/g, '""');
+    const texto = String(val ?? '');
+    const s = (typeof val === 'string' && /^\s*[=+@-]/.test(texto) ? "'" + texto : texto).replace(/"/g, '""');
     return /[",\n\r;]/.test(s) ? `"${s}"` : s;
   };
   const lineas = [

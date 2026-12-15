@@ -32,9 +32,9 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 | config/general | Fondo sugerido, días retroactivos, días de trabajo y tasas en fracciones. Los valores iniciales aplican cuando falta configuración. |
 | config/contadores | seqReg se incrementa junto con el movimiento. seqOt se incrementa al crear cada orden. |
 | registros/{id} | Fecha y hora locales, tipo, estado, monto en Q, pago, fechaPago, comisión, autor, nota, placa, modelo y ordenId opcional. El campo lineas guarda catálogo, concepto, cantidad y monto de cada servicio. Se conservan los totales del formato anterior. |
-| ordenes/{id} | Consulta de vehículos activos. Cada servicio y avance conserva su autor. La revisión de la orden se comprueba antes de guardar para evitar cambios sobre una copia anterior. Estado del vehículo y saldo serán independientes. |
+| ordenes/{id} | Consulta de vehículos activos. Cada servicio y avance conserva su autor. La revisión de la orden se comprueba antes de guardar para evitar cambios sobre una copia anterior. Estado del vehículo y saldo son independientes. |
 | gastos_fijos/{id} | Se leen los montos mensuales vigentes del esquema anterior. Pendiente registrar la factura real de cada mes y la vigencia de sueldos. |
-| cierres/{id} | Se leen los cierres existentes. Falta guardar el arqueo, la diferencia, la autoría y las correcciones posteriores. |
+| cierres/{id} | Se leen los cierres existentes. La versión 0.3 usa un documento por fecha con fondo, conteo, diferencia, autor, revisión, correcciones y anulación. |
 
 ## Reglas de operación y dinero
 
@@ -48,14 +48,14 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 ## Siguientes comprobaciones
 
 - Verificar la aplicación en navegador móvil y de escritorio y el comportamiento de las tres cuentas en un entorno Firebase de prueba. Confirmar que el dueño puede editar precios y el operador registrar sin modificar datos administrativos. Comprobar la autoría al editar. No se cambiaron las reglas desplegadas.
-- Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Completar las correcciones de pagos y el cobro de los fiados independientes.
-- Completar el cierre y sus correcciones, fijar datos mensuales de gastos reales y porcentajes, integrar el informe anual, la meta de ahorro y los respaldos.
+- Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Verificar los fiados independientes en Firebase y completar las correcciones de pagos.
+- Verificar cierres concurrentes, fijar datos mensuales de gastos reales y porcentajes, integrar el informe anual, la meta de ahorro y los respaldos.
 - Comprobar simultaneidad y reconexión antes de habilitar registros sin internet. La transacción actual necesita conexión. Las notificaciones quedan como mejora opcional.
 
 El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucursales y gestión compleja de proveedores. Se revisarán los avances antes de integrar en la rama principal.
 
 
-## Prueba de la versión 0.2.1
+## Prueba de órdenes
 
 Para probar sin generar movimientos de dinero, el administrador puede crear una orden con un nombre ficticio, teléfono de prueba, motivo y una placa de ejemplo. Agrega dos tarugos, comprueba el total de Q50 si se mantiene la tarifa original y guarda un avance. Para cerrar la prueba, selecciona Cancelar orden y escribe el motivo. La orden permanece en Cerradas y no se contabiliza. No registres un pago de prueba en la caja de producción.
 
@@ -68,3 +68,11 @@ En una orden real, Registrar cobro acepta el importe recibido. La entrega es una
 - Hoy / Caja muestra los movimientos de hoy, el historial y los anulados. El registro original conserva su importe y la corrección añade el estado anterior, autor, fecha, hora y motivo. Los informes excluyen los anulados.
 - Al anular un cobro de una orden, una sola transacción modifica el movimiento, la bitácora y el saldo. Si ya se entregó el vehículo, el importe vuelve a quedar pendiente. Anular un gasto vinculado cambia los gastos y el margen de la orden, sin alterar el dinero cobrado.
 - Cancelar una orden conserva el historial y elimina su saldo de los fiados. Los gastos asociados se mantienen hasta que se revisen por separado. El dueño o el administrador pueden cancelar una entrega sin cobros vigentes. Un operador puede cancelar sus órdenes abiertas sin cobros y anular sus propios servicios, trabajos y gastos.
+
+
+## Versión 0.3
+
+- Registros contiene los documentos originales, con los cobros de las órdenes. Los trabajos derivados y las deudas de órdenes entregadas se calculan aparte. Las órdenes sin movimientos se consultan en En taller.
+- Un fiado individual se cobra completo sobre el documento original. Se conservan autor, fecha y hora del trabajo y se añaden la fecha, hora y persona que cobró. Cobrarlo dos veces se rechaza en la transacción. Anular después de cobrar anula el movimiento completo.
+- El cierre es una fotografía de los importes en efectivo. Se comprueban la revisión del día, el último número de registro y los importes locales antes de guardarlo. No bloquea operaciones posteriores. Las diferencias frente a los movimientos actuales se indican al consultar el cierre. La corrección del conteo se permite el mismo día. El responsable o la administración pueden anularlo con motivo.
+- Los filtros de Registros y los cambios de tarifa sin guardar se mantienen durante la sesión. Al cambiar de cuenta se limpian. Los módulos y hojas de estilo se versionan en index.html para evitar mezclar versiones de distintas publicaciones.

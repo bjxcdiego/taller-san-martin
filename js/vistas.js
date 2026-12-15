@@ -2,7 +2,7 @@ import { esc } from './utils.js';
 
 export function indicadores(datos) {
   const fichas = datos.map(([titulo, valor]) =>
-    '<article>' + esc(titulo) + '<strong>' + esc(valor) + '</strong></article>');
+    '<article>' + esc(titulo) + '<strong' + (String(valor).length>10?' class="largo"':'') + '>' + esc(valor) + '</strong></article>');
   return '<div class="summary-grid">' + fichas.join('') + '</div>';
 }
 

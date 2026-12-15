@@ -1,0 +1,119 @@
+import { S, puedeVerFinanzas } from './state.js';
+import { q, dmy, esc, descargarCSV, tsToTexto } from './utils.js';
+import { anulable } from './anulaciones.js';
+import { cobrable } from './fiados.js';
+import { abrirOrden, solicitarAnulacion, solicitarCobro } from './ordenes.js';
+
+const normalizar = v=>String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s-]/g,'');
+const autor = r=>r.perfil || r.creadoPorNombre || '';
+const estado = r=>r.estado==='—' || !r.estado ? 'Registrado' : r.estado;
+const auditoria = r=>[r.anuladoPor,r.fechaAnulacion ? dmy(r.fechaAnulacion) : tsToTexto(r.anuladoEn),
+  r.horaAnulacion,r.motivoAnulacion].filter(Boolean).join(' · ');
+const opciones = (lista,valor,titulo)=>`<option value="">${titulo}</option>`+
+  lista.map(v=>`<option ${v===valor?'selected':''}>${esc(v)}</option>`).join('');
+const unir = (...campos)=>esc(campos.filter(Boolean).join(' · '));
+
+export function filtrarRegistros(datos,f,ordenes=new Map()) {
+  const busqueda=normalizar(f.buscar);
+  return datos.filter(r=>{
+    if ((f.desde && r.fecha<f.desde) || (f.hasta && r.fecha>f.hasta) ||
+        (f.tipo && r.tipo!==f.tipo) || (f.perfil && autor(r)!==f.perfil) ||
+        (f.pago && r.pago!==f.pago) || (f.estado && estado(r)!==f.estado)) return false;
+    if (!busqueda) return true;
+    const ot=ordenes.get(r.ordenId);
+    return [r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,autor(r),r.id,r.motivoAnulacion,
+      ot?.codigo,ot?.cliente,ot?.placa,ot?.vehiculo].some(v=>normalizar(v).includes(busqueda));
+  });
+}
+
+function exportar(datos,ordenes) {
+  if (!puedeVerFinanzas()) return;
+  descargarCSV('Registros-taller',
+    ['Número','Fecha','Hora','Perfil','Tipo','Concepto','Cantidad','Monto Q','Pago','Estado',
+      'Pagado el','Hora de pago','Cobrado por','Placa','Modelo','Nota','Registrado','Anulación',
+      'Categoría','Orden','Comisión Q','ID'],
+    datos.map(r=>[r.correlativo,r.fecha,r.hora,autor(r),r.tipo,r.concepto,r.cantidad,r.monto,r.pago,
+      estado(r),r.fechaPago,r.horaPago,r.cobradoPor,r.placa || ordenes.get(r.ordenId)?.placa,r.modelo,r.nota,
+      tsToTexto(r.creadoEn),auditoria(r),r.categoria,ordenes.get(r.ordenId)?.codigo,r.comision,r.id]));
+}
+
+function ficha(r,ot) {
+  const anulado=r.estado==='Anulado';
+  const boton=(accion,nombre,clase='')=>`<button type="button" class="btn-ghost-sm ${clase}" data-accion="${accion}">${nombre}</button>`;
+  const detalle=r.lineas?.length>1 ? `<details><summary>${r.lineas.length} conceptos</summary>
+    ${r.lineas.map(l=>`<div>${esc(l.concepto)} × ${esc(l.cantidad)} · ${q(l.monto)}</div>`).join('')}</details>` : '';
+  return `<article class="registro ${anulado?'baja':''}" data-reg="${esc(r.id)}">
+    <div class="reg-fecha">${esc(dmy(r.fecha))}<small>${unir(r.hora,r.correlativo?'#'+r.correlativo:'')}</small></div>
+    <div class="reg-concepto"><strong>${esc(r.concepto)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
+      <small>${unir(r.tipo,autor(r),r.placa||ot?.placa,r.modelo||ot?.vehiculo)}</small>
+      ${r.nota?`<div>${esc(r.nota)}</div>`:''}${detalle}
+      ${r.cobradoPor?`<small>Cobrado · ${unir(dmy(r.fechaPago),r.horaPago,r.cobradoPor)}</small>`:''}
+    </div>
+    <div class="reg-estado"><span class="chip ${anulado?'':'chip-soft'}">${esc(estado(r))}</span>
+      <small>${esc(r.pago)}</small></div>
+    <b class="reg-monto">${q(r.monto)}</b>
+    <div class="reg-acciones">${ot?boton('ot',esc(ot.codigo)):''}
+      ${cobrable(r)?boton('cobrar','Cobrar'):''}${anulable(r)?boton('anular','Anular','anular'):''}</div>
+    ${anulado?`<div class="texto-anulado">${esc(auditoria(r) || 'Anulado')}</div>`:''}
+  </article>`;
+}
+
+export function renderRegistros(main) {
+  const f=main.filtrosRegistro ??= {limite:40};
+  const ordenes=new Map(S.ordenes.map(o=>[o.id,o]));
+  const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
+  const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
+  const cursor=foco==='buscar' ? document.activeElement.selectionStart : null;
+  main.innerHTML=`<div class="ot-cab"><h1>Registros</h1>
+    ${puedeVerFinanzas()?'<button id="csv" class="btn-ghost">Exportar CSV</button>':''}</div>
+    <section class="card registros">
+    <form id="filtros" class="filtros">
+      <label class="buscar">Buscar<input type="search" name="buscar" value="${esc(f.buscar)}" placeholder="Concepto, nota, placa o número"></label>
+      <label>Estado<select name="estado">${opciones(['Pagado','Por cobrar','Registrado','Anulado'],f.estado,'Todos')}</select></label>
+      <label>Tipo<select name="tipo">${opciones(['Trabajo','Gasto','Retiro'],f.tipo,'Todos')}</select></label>
+      <details ${f.abierto?'open':''}><summary>Más filtros</summary><div>
+      <label>Desde<input type="date" name="desde" value="${esc(f.desde)}"></label>
+      <label>Hasta<input type="date" name="hasta" value="${esc(f.hasta)}"></label>
+      <label>Perfil<select name="perfil">${opciones(perfiles,f.perfil,'Todos')}</select></label>
+      <label>Pago<select name="pago">${opciones(['Efectivo','Tarjeta','Transferencia','Pendiente'],f.pago,'Todos')}</select></label>
+      </div></details>
+    </form>
+    <div class="reg-cuenta"><span role="status"></span><button class="btn-ghost-sm">Limpiar filtros</button></div>
+    <div id="lista-reg"></div><button class="btn-ghost" id="siguiente">Ver más</button></section>`;
+  const form=main.querySelector('#filtros');
+  const lista=main.querySelector('#lista-reg');
+  const siguiente=main.querySelector('#siguiente');
+  const csv=main.querySelector('#csv');
+  const limpiar=main.querySelector('.reg-cuenta button');
+  const extra=form.querySelector('details');
+  let datos;
+  function pintar() {
+    const invalido=f.desde && f.hasta && f.desde>f.hasta;
+    datos=invalido?[]:filtrarRegistros(S.registros,f,ordenes);
+    main.querySelector('.reg-cuenta span').textContent=invalido?'Revisa el rango de fechas.':
+      datos.length+' de '+S.registros.length+' registros';
+    lista.innerHTML=datos.slice(0,f.limite).map(r=>ficha(r,ordenes.get(r.ordenId))).join('') ||
+      '<p class="muted-sm">'+(S.registros.length?'Sin resultados.':'Aún no hay movimientos registrados.')+'</p>';
+    siguiente.hidden=datos.length<=f.limite;
+    limpiar.hidden=!['buscar','tipo','estado','desde','hasta','perfil','pago'].some(k=>f[k]);
+    if(csv) csv.disabled=!datos.length;
+  }
+  form.onsubmit=e=>e.preventDefault();
+  extra.ontoggle=()=>{f.abierto=extra.open;};
+  form.oninput=e=>{f[e.target.name]=e.target.value;f.limite=40;pintar();};
+  limpiar.onclick=()=>{delete main.filtrosRegistro;renderRegistros(main);};
+  siguiente.onclick=()=>{f.limite+=40;pintar();};
+  if(csv) csv.onclick=()=>exportar(datos,ordenes);
+  lista.onclick=e=>{
+    const b=e.target.closest('[data-accion]');
+    if (!b) return;
+    const r=datos.find(x=>x.id===b.closest('[data-reg]').dataset.reg);
+    if (!r) return;
+    if(b.dataset.accion==='anular') solicitarAnulacion(r);
+    if(b.dataset.accion==='cobrar') solicitarCobro(r);
+    if(b.dataset.accion==='ot') abrirOrden(ordenes.get(r.ordenId));
+  };
+  pintar();
+  if(foco) form.elements[foco]?.focus({preventScroll:true});
+  if(cursor!==null) form.elements.buscar.setSelectionRange(cursor,cursor);
+}

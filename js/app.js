@@ -43,6 +43,12 @@ const TABS_DEF = [
     icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>'
   },
   {
+    id: 'hist',
+    label: 'Registros',
+    permiso: () => true,
+    icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'
+  },
+  {
     id: 'fin',
     label: 'Finanzas',
     permiso: () => puedeVerFinanzas(),
@@ -59,6 +65,7 @@ const TABS_DEF = [
 const modulosDinamicos = {
   ot: { ruta: './ordenes.js', fn: 'renderOrdenes' },
   hoy: { ruta: './cierres.js', fn: 'renderCierres' },
+  hist: { ruta: './registros.js', fn: 'renderRegistros' },
   fin: { ruta: './finanzas.js', fn: 'renderFinanzas' },
   admin: { ruta: './admin.js', fn: 'renderAdmin' }
 };
@@ -94,25 +101,27 @@ function renderNavegacion() {
     S.tab = tabs[0]?.id || 'reg';
   }
 
-  const navHtml = tabs.map((t) => {
+  const navHtml = (items,movil=false) => items.map((t) => {
     const count = typeof t.badge === 'function' ? t.badge() : 0;
     return `
-      <button type="button" class="nav-btn ${S.tab === t.id ? 'active' : ''}" data-tab="${t.id}">
+      <button type="button" aria-current="${S.tab === t.id ? 'page' : 'false'}" class="nav-btn ${S.tab === t.id ? 'active' : ''}" data-tab="${t.id}">
         <span class="nav-ico">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             ${t.icon}
           </svg>
           ${count > 0 ? `<span class="nav-badge">${count > 99 ? '99+' : count}</span>` : ''}
         </span>
-        <span class="nav-lbl">${esc(t.label)}</span>
+        <span class="nav-lbl">${esc(movil && t.id==='hoy' ? 'Caja' : t.label)}</span>
       </button>
     `;
   }).join('');
 
   const bottomNav = $('bottom-nav');
   const sideNav = $('side-nav');
-  if (bottomNav) bottomNav.innerHTML = navHtml;
-  if (sideNav) sideNav.innerHTML = navHtml;
+  if (bottomNav) bottomNav.innerHTML = navHtml(tabs.filter(t=>t.id!=='admin'),true);
+  const gestion = $('mobile-admin');
+  if (gestion) gestion.innerHTML = navHtml(tabs.filter(t=>t.id==='admin'));
+  if (sideNav) sideNav.innerHTML = navHtml(tabs);
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -222,7 +231,7 @@ function actualizarInterfaz(origen = 'general') {
     origen !== 'listo' &&
     origen !== 'perfil';
 
-  if (!focoEnInput) {
+  if (!focoEnInput || ['hist','hoy','fin'].includes(S.tab)) {
     renderVistaActiva();
   }
 }
@@ -318,6 +327,9 @@ function init() {
     reiniciarEstadoSesion();
     resetFormulario(false);
     $('main-view').removeAttribute?.('data-filtro-caja');
+    delete $('main-view').filtrosRegistro;
+    delete $('main-view').mesInforme;
+    delete $('main-view').edicionTarifas;
     $('main-view').replaceChildren();
     $('form-login').reset();
     $('toast').classList.remove('on');

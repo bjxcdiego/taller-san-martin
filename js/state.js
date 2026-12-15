@@ -107,7 +107,8 @@ export function resumenHoy() {
   const pendientes = [];
 
   for (const reg of movimientos()) {
-    if (reg.fecha === hoy && !(reg.ordenId && reg.estado === 'Por cobrar')) registrosHoy.push(reg);
+    if ((reg.fecha === hoy || (reg.tipo === 'Trabajo' && reg.fechaPago === hoy)) &&
+        !(reg.ordenId && reg.estado === 'Por cobrar')) registrosHoy.push(reg);
     if (reg.estado === 'Anulado') continue;
 
     const m = Number(reg.monto) || 0;
@@ -261,7 +262,7 @@ export function iniciarSincronizacion() {
       collection(db, 'catalogo'),
       (snap) => {
         S.catalogo = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d) => ({ ...d.data(), id: d.id }))
           .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
         marcarLista('catalogo');
       },
@@ -274,7 +275,7 @@ export function iniciarSincronizacion() {
     onSnapshot(
       collection(db, 'gastos_fijos'),
       (snap) => {
-        S.gastosFijos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        S.gastosFijos = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
         marcarLista('gastosFijos');
       },
       onErr('gastosFijos')
@@ -287,7 +288,7 @@ export function iniciarSincronizacion() {
       collection(db, 'registros'),
       (snap) => {
         S.registros = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d) => ({ ...d.data(), id: d.id }))
           .sort((a, b) => {
             const ka = `${a.fecha || ''} ${a.hora || ''} ${String(a.correlativo || 0).padStart(6, '0')}`;
             const kb = `${b.fecha || ''} ${b.hora || ''} ${String(b.correlativo || 0).padStart(6, '0')}`;
@@ -305,7 +306,7 @@ export function iniciarSincronizacion() {
       collection(db, 'ordenes'),
       (snap) => {
         S.ordenes = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d) => ({ ...d.data(), id: d.id }))
           .sort((a, b) => {
             const na = Number(String(a.codigo || a.id).replace(/\D/g, '')) || 0;
             const nb = Number(String(b.codigo || b.id).replace(/\D/g, '')) || 0;
@@ -323,7 +324,7 @@ export function iniciarSincronizacion() {
       collection(db, 'cierres'),
       (snap) => {
         S.cierres = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d) => ({ ...d.data(), id: d.id }))
           .sort((a, b) => `${b.fecha || ''} ${b.hora || ''}`.localeCompare(`${a.fecha || ''} ${a.hora || ''}`));
         marcarLista('cierres');
       },
