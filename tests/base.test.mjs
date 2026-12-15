@@ -458,3 +458,123 @@ test('Sueldos antiguos sin categoría se desglosan sin modificar documentos',()=
   assert.equal(costoMes(original,mesActual()).categoria,'Sueldos');
   assert.equal(original.categoria,undefined);
 });
+
+const {anularAbono}=await import('../js/fiados.js');
+const {corregir}=await import('../js/correcciones.js');
+const {pagarFijo,moverFondos}=await import('../js/gestion-datos.js');
+const {saldoFiado,flujoMes,produccion,estimacion}=await import('../js/flujos.js');
+
+test('Varios abonos en dos meses y medios distintos dejan una sola venta',async()=>{
+  prepararUsuario('dueno');
+  const anterior=desplazar(mesActual(),-1);
+  const d={...deuda,fecha:anterior+'-03',abonos:[
+    {id:'a',fecha:anterior+'-04',pago:'Tarjeta',comision:0.6,monto:20}]};
+  const t=simular({'registros/reg1':d,'config/general':{comisionPct:.03}});
+  const actual=()=>t.get('registros/reg1');
+  await assert.rejects(cobrarFiado(d,'Efectivo',60.01),/saldo/);
+  await cobrarFiado(d,'Efectivo',25.35);
+  const parcial=actual();
+  await assert.rejects(cobrarFiado(d,'Efectivo',5),/cambió/);
+  await assert.rejects(anularMovimiento(d,'duplicado'),/cambió/);
+  S.registros=[parcial];
+  assert.deepEqual([resumenHoy().r.I,resumenHoy().r.P,resumenHoy().r.n],[25.35,34.65,0]);
+  await cobrarFiado(parcial,'Tarjeta');
+  const fin=actual();
+  const antes=informeMensual([fin],[],cfg,anterior),hoy=informeMensual([fin],[],cfg,mesActual());
+  assert.deepEqual([antes.generado,antes.cobrado,antes.comisiones,antes.trabajos],[80,20,.6,1]);
+  assert.deepEqual([hoy.generado,hoy.cobrado,hoy.comisiones,hoy.trabajos],[0,60,1.04,0]);
+  assert.deepEqual(actividadMensual([fin],[],mesActual()).pagos,[['Tarjeta',34.65],['Efectivo',25.35]]);
+  assert.equal(efectivoDia(hoyISO(),[fin]).ingresos,25.35);
+  assert.equal(flujoMes([fin],[],mesActual()).movimiento.Banco,33.61);
+  await anularAbono(fin,fin.abonos[1].id,'Prueba');
+  assert.equal(saldoFiado(actual()),25.35);
+  assert.equal(actual().abonos[1].baja.motivo,'Prueba');
+  assert.equal(efectivoDia(hoyISO(),[actual()]).ingresos,0);
+  await assert.rejects(anularAbono(fin,'a','Otra sesión'),/cambió/);
+  await anularMovimiento(actual(),'Prueba');
+  assert.equal(informeMensual([actual()],[],cfg,anterior).cobrado,0);
+});
+test('Una factura del mes pasado pagada hoy afecta caja sin duplicar gastos',async()=>{
+  prepararUsuario('admin');
+  const mes=desplazar(mesActual(),-1);
+  const fijo={id:'f1',concepto:'Renta',montoMensual:300,cambios:[{mes,accion:'real',monto:310}]};
+  const t=simular({'gastos_fijos/f1':fijo});
+  const datos={monto:311.5,pago:'Efectivo'};
+  await pagarFijo(fijo,mes,datos);
+  await assert.rejects(pagarFijo(fijo,mes,datos),/dispositivo/);
+  const vista=costoMes(t.get('gastos_fijos/f1'),mes);
+  const pago=()=>t.get('registros/'+vista.pagoMes.id);
+  assert.equal(vista.importe,311.5);
+  assert.equal(efectivoDia(hoyISO(),[pago()]).gastos,311.5);
+  const actual=informeMensual([pago()],[vista],cfg,mesActual());
+  assert.deepEqual([actual.gastos,actual.costos,actual.neta],[0,300,-300]);
+  assert.equal(actividadMensual([pago()],[],mesActual()).gastos.length,0);
+  assert.equal(flujoMes([pago()],[],mesActual()).movimiento.Caja,-311.5);
+  await assert.rejects(anularMovimiento({...pago(),id:vista.pagoMes.id},'Prueba'),/disponible/);
+  await assert.rejects(guardarCosto(vista,mes,{accion:'pausar'}),/pago/);
+  await pagarFijo(vista,mes,{nota:'Prueba'},true);
+  assert.equal(pago().estado,'Anulado');
+  assert.equal(costoMes(t.get('gastos_fijos/f1'),mes).importe,310);
+  assert.equal(efectivoDia(hoyISO(),[pago()]).gastos,0);
+});
+test('Trasladar y anular fondos conserva el historial, el cierre y la ganancia',async()=>{
+  prepararUsuario('admin');
+  const t=simular({});
+  const actual=()=>t.get('config/general');
+  const aporte={origen:'Aporte',destino:'Caja',monto:100};
+  await moverFondos({},aporte);
+  await assert.rejects(moverFondos({},aporte),/dispositivo/);
+  await moverFondos(actual(),{origen:'Caja',destino:'Reserva',monto:60});
+  await moverFondos(actual(),{origen:'Reserva',destino:'Banco',monto:25});
+  const eventos=actual().fondos;
+  assert.deepEqual(flujoMes([],eventos,mesActual()).movimiento,{Caja:40,Banco:25,Reserva:35,Reinversión:0});
+  await assert.rejects(moverFondos(actual(),{nota:'prueba'},eventos[1].id),/insuficiente/);
+  S.config={...cfg,...actual()};
+  const vista={fecha:hoyISO(),revision:0,...efectivoDia(hoyISO())};
+  await guardarCierre(vista,{contado:140,fondo:100});
+  assert.equal(t.get('cierres/'+hoyISO()).diferencia,0);
+  assert.equal(informeMensual([],[],S.config,mesActual()).neta,0);
+  await moverFondos(actual(),{nota:'Corrección'},eventos[2].id);
+  assert.equal(flujoMes([],actual().fondos,mesActual()).total.Reserva,60);
+});
+test('El operador no paga fijos, mueve fondos ni modifica registros de otro perfil',async()=>{
+  prepararUsuario();
+  await assert.rejects(pagarFijo({},mesActual(),{}),/cuenta/);
+  await assert.rejects(moverFondos({},{}),/cuenta/);
+  await assert.rejects(corregir(deuda,{motivo:'Prueba'}),/cuenta/);
+});
+test('Edición de registro mixto conserva el precio fijo, los valores anteriores y la comisión',async()=>{
+  prepararUsuario();
+  const r={...propio,lineas:[{catalogoId:'f',monto:25},{catalogoId:'v',monto:55}]};
+  const t=simular({'registros/reg1':r,'catalogo/f':{rapido:true},'catalogo/v':{rapido:false},
+    'config/general':{comisionPct:.03}});
+  await assert.rejects(corregir(r,{precio0:30,motivo:'Prueba'}),/tarifa/);
+  await corregir(r,{precio1:75,pago:'Tarjeta',placa:'p123abc',motivo:'Importe incorrecto'});
+  const nuevo=t.get('registros/reg1');
+  assert.deepEqual([nuevo.monto,nuevo.comision,nuevo.placa,nuevo.correcciones[0].antes.monto],[100,3,'P 123ABC',80]);
+  await assert.rejects(corregir(r,{nota:'Otro',motivo:'Nuevo'}),/cambió/);
+  t.set('config/general',{comisionPct:.09});
+  await corregir(nuevo,{precio1:175,motivo:'Nueva revisión'});
+  assert.equal(t.get('registros/reg1').comision,6);
+});
+test('Proyección diaria, meta y equilibrio respetan costos mensuales y años bisiestos',()=>{
+  const r={cobrado:1000,gastos:180,comisiones:20,costos:400};
+  assert.deepEqual(estimacion(r,'2028-02','2028-02-10',25),{cobrado:2900,neta:1920,equilibrio:500,meta:20});
+  assert.equal(estimacion({...r,cobrado:0},'2028-02','2028-02-10',25).meta,null);
+});
+test('Importes de servicios excluyen abonos y gastos anulados',()=>{
+  const ot={id:'x',codigo:'OT1',fechaTrabajo:fecha,total:150,items:[{concepto:'Parche',monto:150}]};
+  const costo={tipo:'Gasto',ordenId:'x',monto:25};
+  const p=produccion([propio,{...propio,ordenId:'x'},costo,{...costo,estado:'Anulado'}],[ot],'2026-12');
+  assert.deepEqual(p.importes,[['Parche',230]]);
+  assert.equal(p.margenes[0].margen,125);
+});
+
+test('Un traslado de caja todavía sin sincronizar impide guardar un conteo obsoleto',async()=>{
+  prepararUsuario('admin');
+  const fecha=hoyISO();
+  const vista={fecha,revision:0,...efectivoDia(fecha)};
+  const t=simular({'config/general':{fondos:[{fecha,origen:'Caja',destino:'Reserva',monto:50}]}});
+  await assert.rejects(guardarCierre(vista,{contado:100,fondo:100}),/nuevos/);
+  assert.equal(t.has('cierres/'+fecha),false);
+});

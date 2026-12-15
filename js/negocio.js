@@ -1,3 +1,4 @@
+import { desglosar } from './flujos.js';
 import { costosMes, ajustesMes } from './periodos.js';
 import { RET, r2 } from './utils.js';
 
@@ -9,7 +10,7 @@ export function puedeEditar(usuario, registro) {
   if (!usuario?.activo || !usuario.uid || !registro || registro.estado === 'Anulado') return false;
   return gestionaNegocio(usuario.rol) || (usuario.rol === 'operador' &&
     registro.creadoPorUid === usuario.uid && ['Trabajo', 'Gasto'].includes(registro.tipo)
-    && registro.concepto !== RET);
+    && !registro.fijoId && registro.concepto !== RET);
 }
 
 // Un registro de trabajo puede contener varias líneas. Un abono solo mueve dinero.
@@ -22,8 +23,8 @@ export function informeMensual(registros, fijos, config, mes) {
   const centavos = n => Math.round((Number(n) || 0) * 100);
   let cobrado = 0, generado = 0, gastos = 0, retiros = 0, pendiente = 0;
   let comisiones = 0, trabajos = 0;
-  for (const r of registros) {
-    if (r.estado === 'Anulado') continue;
+  for (const r of desglosar(registros)) {
+    if (r.fijoId || r.estado === 'Anulado') continue;
     const monto = centavos(r.monto);
     if (r.tipo === 'Trabajo') {
       if (enMes(r.fecha) && esServicio(r)) {
@@ -65,8 +66,8 @@ export function actividadMensual(registros,ordenes,mes) {
   const sumar=(grupo,nombre,valor)=>grupo.set(nombre,r2((grupo.get(nombre)||0)+Number(valor)));
   const dia=fecha=>fecha?.slice(0,7)===mes ? dias[+fecha.slice(8)-1] : null;
   const contar=l=>sumar(servicios,l.concepto || 'Otro trabajo',l.cantidad || 1);
-  for(const r of registros) {
-    if (r.estado==='Anulado') continue;
+  for(const r of desglosar(registros)) {
+    if (r.fijoId || r.estado==='Anulado') continue;
     const d=dia(r.fecha);
     const cobro=dia(r.fechaPago);
     if (r.tipo==='Trabajo' && r.estado==='Pagado' && cobro) {

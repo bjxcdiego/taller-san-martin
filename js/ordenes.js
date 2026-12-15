@@ -1,11 +1,12 @@
+import { saldoFiado } from './flujos.js';
 import { ventana, enviar } from './dialogo.js';
 import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
 import { anularMovimiento, filaMovimiento } from './anulaciones.js';
-import { q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
+import { normPlaca, q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
 import { cobrarFiado } from './fiados.js';
 import { fila } from './vistas.js';
 import { crearOrden, modificarOrden } from './orden-datos.js';
-import { saldo, cerrada, propias } from './orden-modelo.js';
+import { saldo, cerrada, propias, sugerencias, buscarOrdenes } from './orden-modelo.js';
 
 let filtro = 0;
 const etiqueta = o => esc([o.placa,o.vehiculo].filter(Boolean).join(' · '));
@@ -22,50 +23,127 @@ const totales = o => o.estado==='Cancelada'
 export function renderOrdenes(main) {
   const vistas = [S.ordenes.filter(o=>!cerrada(o)), S.ordenes.filter(o=>o.estado==='Listo'),
     S.ordenes.filter(cerrada)];
+  const busqueda=main.busquedaOT||'';
+  const enfocado=main.querySelector('#buscar-ot')===document.activeElement;
+  const cursor=enfocado?document.activeElement.selectionStart:null;
   main.innerHTML = `<div class="ot-cab"><h1>En taller</h1>${boton('nueva','+ Nueva orden','btn-primary')}</div>
+    <label class="busca-servicio buscador-ot">Buscar en todas las órdenes
+      <input id="buscar-ot" type="search" placeholder="Placa, cliente, teléfono o vehículo" value="${esc(busqueda)}"></label>
     <div class="pill-row ot-filtros">${['Activas','Listas','Cerradas'].map((s,i)=>
       boton(i,s+' · '+vistas[i].length,'pill'+(filtro===i?' active':''))).join('')}</div>
-    <div class="ot-grid">${vistas[filtro].map(o=>`<article class="card">
+    <div class="ot-grid"></div>`;
+  const entrada=main.querySelector('#buscar-ot');
+  const cont=main.querySelector('.ot-grid');
+  function listar() {
+    const texto=entrada.value?.trim()||'';
+    main.busquedaOT=texto;
+    const lista=texto?buscarOrdenes(S.ordenes,texto):vistas[filtro];
+    main.querySelector('.ot-filtros').hidden=!!texto;
+    cont.innerHTML=lista.map(o=>`<article class="card">
       <div class="ot-cab"><b>${esc(o.codigo)}</b>
         <span class="chip ${o.estado==='Listo'?'ot-listo':'chip-soft'}">${esc(o.estado)}</span></div>
       <h2>${etiqueta(o)}</h2><span>${esc(o.cliente)}</span>
-      <p class="muted-sm">${esc(o.motivo)}</p>${totales(o)}
+      <p class="muted-sm">${o.ingreso?esc(dmy(o.ingreso))+' · ':''}${esc(o.motivo)}</p>${totales(o)}
       <button class="btn-ghost full" data-ver="${esc(o.id)}">Ver orden</button>
-    </article>`).join('') || '<p class="card">No hay vehículos en esta vista.</p>'}</div>`;
+    </article>`).join('') || '<p class="card">'+(texto?'Sin coincidencias.':'No hay vehículos en esta vista.')+'</p>';
+  }
+  entrada.oninput=listar;
+  listar();
+  if(enfocado) { entrada.focus({preventScroll:true});entrada.setSelectionRange(cursor,cursor); }
   main.querySelector('[data-ot="nueva"]').onclick = ()=>nueva(main);
-  main.querySelectorAll('.ot-filtros button').forEach((b,i)=>b.onclick=()=>{filtro=i;renderOrdenes(main);});
-  main.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{
-    const o = S.ordenes.find(x=>x.id===b.dataset.ver);
-    if (o) abrirOrden(o);
-  });
+  main.querySelectorAll('.ot-filtros button').forEach((b,i)=>b.onclick=()=>{filtro=i;main.busquedaOT='';renderOrdenes(main);});
+  cont.onclick=e=>{
+    const b=e.target.closest('[data-ver]');
+    if(!b) return;
+    const o=S.ordenes.find(x=>x.id===b.dataset.ver);
+    if(o) abrirOrden(o);
+  };
+}
+
+function ingreso(o={}) {
+  return `<label>Nombre del cliente<input required name="cliente" maxlength="80" value="${esc(o.cliente)}"></label>
+    <label>Teléfono<input name="telefono" type="tel" maxlength="24" required value="${esc(o.telefono)}"></label>
+    <div class="ot-par"><label>Placa<input name="placa" maxlength="13" placeholder="P 123ABC" value="${esc(o.placa)}"></label>
+    <label>Marca, modelo y año<input name="vehiculo" maxlength="80" placeholder="Honda Civic 2015" value="${esc(o.vehiculo)}"></label></div>
+    <small>Completa la placa o los datos del vehículo.</small>
+    <label>Motivo de ingreso<textarea required name="motivo" maxlength="200" rows="2">${esc(o.motivo)}</textarea></label>`;
 }
 
 function nueva(main) {
   const d=ventana('Nueva orden',`<form>
-    <label>Nombre del cliente<input required name="cliente" maxlength="80"></label>
-    <label>Teléfono<input name="telefono" type="tel" maxlength="24" required></label>
-    <div class="ot-par"><label>Placa<input name="placa" maxlength="12" placeholder="P 123ABC"></label>
-    <label>Marca, modelo y año<input name="vehiculo" maxlength="80" placeholder="Honda Civic 2015"></label></div>
-    <small>Completa la placa o los datos del vehículo.</small>
-    <label>Motivo de ingreso<textarea required name="motivo" maxlength="200" rows="2"></textarea></label>
+    ${S.ordenes.length?`<label>¿Ya vino al taller?<input type="search" autocomplete="off" id="repetir" placeholder="Buscar por placa, teléfono o nombre"></label>
+      <div class="visitas" hidden></div>`:''}
+    ${ingreso()}
     <button class="btn-primary full">Crear orden</button></form>`);
+  const buscar=d.querySelector('#repetir');
+  if(buscar) {
+    const lista=d.querySelector('.visitas');
+    const f=d.querySelector('form').elements;
+    buscar.oninput=()=>{
+      const opciones=sugerencias(S.ordenes,buscar.value);
+      lista.hidden=buscar.value.trim().length<2;
+      lista.innerHTML=opciones.map(o=>`<button type="button" data-usar="${esc(o.id)}">
+        <b>${etiqueta(o)}</b><small>${esc([o.cliente,o.telefono,o.estado].filter(Boolean).join(' · '))}</small>
+        ${cerrada(o)?'Usar datos':'Abrir orden activa'}</button>`).join('') || 'Sin coincidencias.';
+    };
+    buscar.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lista.querySelector('button')?.focus();}};
+    lista.onclick=e=>{
+      const b=e.target.closest('[data-usar]');
+      if(!b) return;
+      const anterior=S.ordenes.find(o=>o.id===b.dataset.usar);
+      if(!anterior) return;
+      if(!cerrada(anterior)) return abrirOrden(anterior);
+      for(const k of ['cliente','telefono','placa','vehiculo']) f[k].value=anterior[k]||'';
+      buscar.value='';
+      lista.hidden=true;
+      f.motivo.focus();
+    };
+  }
   enviar(d,crearOrden,o=>{
     filtro=0;
+    main.busquedaOT='';
     renderOrdenes(main);
     abrirOrden(o);
   });
 }
 
+function historialPlaca(o) {
+  const placa=normPlaca(o.placa);
+  if(!placa) return '';
+  const visitas=S.ordenes.filter(x=>x.id!==o.id && x.estado!=='Cancelada' && normPlaca(x.placa)===placa);
+  const rapidos=S.registros.filter(r=>!r.ordenId && r.tipo==='Trabajo' && r.estado!=='Anulado' && normPlaca(r.placa)===placa);
+  const filas=[...visitas.map(x=>({fecha:x.ingreso,html:`<button type="button" data-visita="${esc(x.id)}">
+    <b>${esc([x.codigo,dmy(x.ingreso),x.estado].filter(Boolean).join(' · '))}</b>
+    <small>${esc(x.motivo)} · ${q(x.total)}</small></button>`})),
+    ...rapidos.map(r=>({fecha:r.fecha,html:fila(r.concepto,q(r.monto),dmy(r.fecha))}))];
+  if(!filas.length) return '';
+  return `<details class="visitas"><summary>Historial de esta placa (${filas.length})</summary>
+    ${filas.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(x=>x.html).join('')}</details>`;
+}
+
 export function solicitarCobro(r) {
-  const d=ventana('Cobrar fiado',`${fila(r.concepto,q(r.monto),[r.nota,dmy(r.fecha),r.perfil].filter(Boolean).join(' · '))}
-    <form><fieldset class="opciones"><legend>Forma de pago</legend>
+  const saldo=saldoFiado(r);
+  const d=ventana('Cobrar fiado',`${fila(r.concepto,q(saldo),[r.nota,dmy(r.fecha),r.perfil].filter(Boolean).join(' · '))}
+    <form><label>Recibido hoy (Q)<input type="number" name="monto" min=".01" step=".01" max="${saldo}"
+      inputmode="decimal" required value="${saldo}"></label><strong role="status"></strong>
+    <fieldset class="opciones"><legend>Forma de pago</legend>
       ${['Efectivo','Transferencia','Tarjeta'].map(p=>`<label><input type="radio" required name="pago" value="${p}">${p}</label>`).join('')}
-    </fieldset><button class="btn-primary">Confirmar cobro de ${q(r.monto)}</button></form>`);
-  enviar(d,datos=>cobrarFiado(r,datos.pago),()=>{d.close();toast('Cobro registrado en caja.');});
+    </fieldset><button class="btn-primary">Confirmar cobro</button></form>`);
+  const campo=d.querySelector('[name="monto"]');
+  campo.oninput=()=>{
+    const resta=r2(saldo-campo.valueAsNumber);
+    d.querySelector('[role="status"]').textContent=campo.validity.valid?
+      (resta?'Quedará pendiente '+q(resta):'Pago completo'):'Revisa el importe.';
+  };
+  campo.oninput();
+  campo.select();
+  enviar(d,datos=>cobrarFiado(r,datos.pago,datos.monto),()=>{d.close();toast('Cobro registrado en caja.');});
 }
 
 export function solicitarAnulacion(r,orden=null) {
-  const aviso = r.ordenId && r.tipo==='Trabajo'
+  const aviso = r.abonos?.some(a=>!a.baja)
+    ? 'Se anularán el trabajo y todos sus cobros. Para quitar solo un abono, entra en Registros y abre el detalle del fiado.'
+    : r.ordenId && r.tipo==='Trabajo'
     ? 'El abono se descontará de caja y el saldo del vehículo aumentará en ' + q(r.monto) + '.'
     : 'Este movimiento dejará de contar en los totales. El original quedará en el historial.';
   const d=ventana('Anular movimiento', `${fila(r.concepto,q(r.monto),[dmy(r.fecha),r.hora,r.perfil,r.pago].join(' · '))}
@@ -90,6 +168,8 @@ export function abrirOrden(o) {
   const d=ventana(o.codigo,`<h3>${etiqueta(o)}</h3>
     <div>${esc(o.cliente)} · ${esc(o.telefono)}</div>
     <p>${esc(o.motivo)}</p>
+    ${editable && propias(S.usuario,o)?boton('datos','Corregir ingreso','btn-ghost-sm'):''}
+    ${historialPlaca(o)}
     <div class="ot-cab"><b>${esc(o.estado)}</b>${editable?boton('estado','Cambiar estado'):''}</div>
     ${totales(o)}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
@@ -108,6 +188,10 @@ export function abrirOrden(o) {
       boton('cancelar','Cancelar orden','btn-ghost anular')):''}
     <div class="ot-cab"><h3>Bitácora</h3>${editable?boton('nota','+ Avance'):''}</div>
     ${[...(o.bitacora || [])].reverse().map(x=>fila(x.texto,x.hora,dmy(x.fecha)+' · '+x.perfil)).join('')}`);
+  d.querySelectorAll('[data-visita]').forEach(b=>b.onclick=()=>{
+    const visita=S.ordenes.find(x=>x.id===b.dataset.visita);
+    if(visita) abrirOrden(visita);
+  });
   d.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>cambiar(o,b.dataset.ot));
   d.querySelectorAll('[data-anular-reg]').forEach(b=>b.onclick=()=>{
     const r=vinculados.find(x=>x.id===b.dataset.anularReg);
@@ -118,10 +202,11 @@ export function abrirOrden(o) {
 
 function cambiar(o,tipo,id) {
   const servicios=serviciosActivos();
-  const titulos={estado:'Cambiar estado', nota:'Agregar avance', servicio:'Agregar servicio',
+  const titulos={datos:'Corregir ingreso',estado:'Cambiar estado', nota:'Agregar avance', servicio:'Agregar servicio',
     cobro:'Registrar cobro', anular:'Anular servicio',cancelar:'Cancelar orden'};
   const opciones = ESTADOS_OT.filter(s=>s!==o.estado && s!=='Cancelada');
   const campos={
+    datos:ingreso(o)+'<label>Motivo de la corrección<input name="razon" maxlength="200" required></label>',
     cancelar:`<p>Se conservarán la orden y la bitácora. La orden dejará de sumar a trabajos y fiados.</p>
       ${gastos(o)>0?`<p class="alert-err">Los gastos vinculados (${q(gastos(o))}) seguirán registrados. Si también eran de prueba, anúlalos por separado.</p>`:''}
       <label>Motivo de cancelación<input name="motivo" required maxlength="200"></label>`,

@@ -63,3 +63,25 @@ test('Pagar no entrega, no hay sobrecobros ni cancelaciones con cobros previos',
   assert.throws(()=>cobrar(agregar(),-5),/importe/);
   assert.throws(()=>agregar(estado(o,'Entregado')),/cerrada/);
 });
+
+test('Corregir ingreso deja los importes intactos, exige autorización y guarda el cambio',()=>{
+  const o=agregar();
+  const accion={...datos,tipo:'datos',placa:'P200XYZ',razon:'Transcripción'};
+  assert.throws(()=>aplicarCambio(o,accion,otro),/administración/);
+  assert.throws(()=>aplicarCambio(o,{...accion,razon:''},autor),/motivo/);
+  const cambio=aplicarCambio(o,accion,autor).orden;
+  assert.equal(cambio.total,o.total);
+  assert.equal(cambio.placa,'P 200XYZ');
+  assert.match(cambio.bitacora.at(-1).texto,/Transcripción.*123ABC.*200XYZ/);
+  assert.throws(()=>aplicarCambio(estado(o,'Entregado'),accion,autor),/cerrada/);
+});
+test('La búsqueda incluye órdenes cerradas y las sugerencias omiten cancelaciones y duplicados',async()=>{
+  const {buscarOrdenes,sugerencias}=await import('../js/orden-modelo.js');
+  const o={...crear(),cliente:'José López'};
+  const cerrada={...o,estado:'Entregado'};
+  const lista=[{...o,estado:'Cancelada'},o,cerrada];
+  for(const consulta of ['P-123ABC','55550000','jose lopez','ot001'])
+    assert.deepEqual(sugerencias(lista,consulta),[o]);
+  assert.equal(buscarOrdenes(lista,'123 ABC').length,3);
+  assert.deepEqual(sugerencias(lista,'p'),[]);
+});

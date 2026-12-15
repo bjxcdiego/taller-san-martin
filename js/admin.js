@@ -1,5 +1,5 @@
 import { ventana, enviar } from './dialogo.js';
-import { guardarCosto, opcionesAjustes, valorCampo, guardarAjustes, crearServicio, cambiarServicio } from './gestion-datos.js';
+import { pagarFijo, guardarCosto, opcionesAjustes, valorCampo, guardarAjustes, crearServicio, cambiarServicio } from './gestion-datos.js';
 import { costoMes, nombreMes, mesActual, selector, enlazarPeriodo } from './periodos.js';
 import { S, puedeVerFinanzas, esAdmin, asegurarDatosIniciales } from './state.js';
 import { guardarTarifas } from './tarifas.js';
@@ -160,7 +160,7 @@ function nuevoServicio(main) {
 
 const acciones={mensual:'Importe habitual',real:'Importe real',quitar:'Volver al habitual',pausar:'Pausar'};
 function editorCosto(main,f,mes) {
-  const opciones=f?.vigente?[...(f.pendiente?['mensual','real']:['real','mensual']),...(f.real!==null?['quitar']:[]),'pausar']:['mensual'];
+  const opciones=f?.pagoMes?['mensual']:f?.vigente?[...(f.pendiente?['mensual','real']:['real','mensual']),...(f.real!==null?['quitar']:[]),'pausar']:['mensual'];
   const d=ventana(f?.concepto||'Nuevo gasto o sueldo',`<form>
     <b>${nombreMes(mes)}</b>
     ${f?`<label>Aplicar cambio<select name="accion">${opciones.map(k=>
@@ -190,6 +190,22 @@ function editorCosto(main,f,mes) {
   enviar(d,datos=>guardarCosto(f,mes,datos),alGuardar(main,d,'Gasto actualizado en Finanzas.'));
 }
 
+function pagoFijo(main,f,mes) {
+  const p=f.pagoMes;
+  const d=ventana(p?'Anular pago':'Registrar pago',`<form>
+    <strong>${esc(f.concepto)} · ${nombreMes(mes)}</strong>
+    ${p?`<span>${q(p.monto)} · ${esc(p.pago)} · ${esc(dmy(p.fecha))}</span>
+      <small>Se revierte la salida y se recupera el importe anterior del mes.</small>`:
+      `<label>Total pagado hoy (Q)<input type="number" min=".01" max="100000" step=".01" name="monto"
+        inputmode="decimal" required value="${f.importe||''}"></label>
+      <label>Forma de pago<select name="pago" required><option value="">Elegir</option>
+        <option>Efectivo</option><option>Transferencia</option></select></label>
+      <small>Este será el importe real del mes. El dinero sale hoy.</small>`}
+    <label>${p?'Motivo':'Nota opcional'}<input name="nota" maxlength="160" ${p?'required':''}></label>
+    <button class="btn-primary ${p?'confirmar-anulacion':''}">${p?'Confirmar anulación':'Confirmar pago'}</button></form>`);
+  enviar(d,datos=>pagarFijo(f,mes,datos,!!p),alGuardar(main,d,p?'Pago anulado.':'Pago guardado.'));
+}
+
 function mostrarCostos(main,mostrar) {
   const actual=mesActual(), mes=main.mesCostos||actual;
   const items=S.gastosFijos.map(f=>costoMes(f,mes)).filter(Boolean).sort((a,b)=>a.concepto.localeCompare(b.concepto,'es'));
@@ -200,9 +216,11 @@ function mostrarCostos(main,mostrar) {
   const historia=items.flatMap(i=>(i.cambios||[]).map((e,n)=>({...e,concepto:i.concepto,n})))
     .filter(e=>e.mes===mes).sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora)||b.n-a.n);
   const filaCosto=x=>`<div class="costo">
-    <div><b>${esc(x.concepto)}</b><small>${x.categoria===x.concepto?'':esc(x.categoria)+' · '}${!x.vigente?'Pausado':x.pendiente?'Sin definir':x.real!==null?'Real del mes':'Habitual'}</small></div>
+    <div><b>${esc(x.concepto)}</b><small>${x.categoria===x.concepto?'':esc(x.categoria)+' · '}${x.pagoMes?'Pagado · '+esc(dmy(x.pagoMes.fecha))+' · '+esc(x.pagoMes.pago):!x.vigente?'Pausado':x.pendiente?'Sin definir':x.real!==null?'Real del mes':'Habitual'}</small></div>
     <strong>${x.pendiente||!x.vigente?'—':q(x.importe)}</strong>
-    <button class="btn-ghost-sm" data-costo="${esc(x.id)}">${!x.vigente?'Reactivar':x.pendiente?'Definir':'Editar'}</button></div>`;
+    <div class="acciones-fijo">
+    ${x.vigente?`<button class="btn-ghost-sm ${x.pagoMes?'anular':''}" data-pagar="${esc(x.id)}">${x.pagoMes?'Anular pago':'Pagar'}</button>`:''}
+    <button class="btn-ghost-sm" data-costo="${esc(x.id)}">${!x.vigente?'Reactivar':x.pendiente?'Definir':'Editar'}</button></div></div>`;
   const lista=activos.map(filaCosto).join('')||'<p class="muted-sm">Sin gastos activos para este mes.</p>';
   mostrar(`<div class="fin-cab cab-costos"><div class="meses">
     ${mes!==actual?'<button id="actual" class="btn-ghost">Este mes</button>':''}${selector(mes,actual)}</div>
@@ -212,6 +230,8 @@ function mostrarCostos(main,mostrar) {
       '<p class="muted-sm ayuda-costos">Se descuentan en Finanzas. Evita repetirlos en Registrar.</p>')}</div>
     <div>${panel(nombreMes(mes),`<div class="total-costos">Total mensual<strong>${q(total(activos))}</strong></div>`+
       fila('Gastos fijos',q(r2(total(activos)-sueldos)))+fila('Sueldos',q(sueldos))+
+      fila('Pagado',q(total(activos.filter(x=>x.pagoMes))))+
+      fila('Por pagar',q(total(activos.filter(x=>!x.pagoMes))))+
       (pendientes?`<p class="provisional">Por definir · ${pendientes}</p>`:'')+
       (historia.length?`<details><summary>Historial del mes</summary>${historia.map(e=>
         fila(e.concepto,['mensual','real'].includes(e.accion)?q(e.monto):'—',
@@ -219,6 +239,7 @@ function mostrarCostos(main,mostrar) {
     </div></div>`);
   enlazarPeriodo(main,mes,p=>{main.mesCostos=p;renderAdmin(main);});
   main.querySelector('#nuevo-fijo').onclick=()=>editorCosto(main,null,mes);
+  main.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=()=>pagoFijo(main,items.find(x=>x.id===b.dataset.pagar),mes));
   main.querySelectorAll('[data-costo]').forEach(b=>b.onclick=()=>editorCosto(main,items.find(x=>x.id===b.dataset.costo),mes));
 }
 

@@ -332,6 +332,8 @@ function init() {
     delete $('main-view').gestion;
     delete $('main-view').mesCostos;
     delete $('main-view').anual;
+    delete $('main-view').fondos;
+    delete $('main-view').busquedaOT;
     delete $('main-view').edicionTarifas;
     $('main-view').replaceChildren();
     $('form-login').reset();

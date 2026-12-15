@@ -1,0 +1,34 @@
+.costo { grid-template-columns:minmax(0,1fr) auto auto }
+.acciones-fijo { display:flex; gap:6px; flex-wrap:wrap; justify-content:end }
+.acciones-fijo button { min-height:40px }
+.acciones-fijo [data-pagar]:not(.anular) { color:#075e55; border-color:#a9dcd3; background:#edf9f6 }
+.bitacora-reg summary,.fin-grid details summary { cursor:pointer; font-weight:650; color:var(--brand-2); padding:10px 0 }
+.bitacora-reg>div { border-left:3px solid #82bdb8; background:var(--surface-2); padding:10px 12px; margin:6px 0; overflow-wrap:anywhere }
+.bitacora-reg button { margin-top:8px }
+.evento-fondo.baja .line { text-decoration:line-through; opacity:.75 }
+.evento-fondo.baja { border-color:#b91c1c }
+.finanzas .comparacion .menor { color:#963e25 }
+.finanzas .comparacion .mayor { color:#08675a }
+.finanzas .proyeccion { background:var(--brand); color:white; border-radius:14px; padding:18px; margin-top:16px }
+.proyeccion strong { font-size:17px }
+.finanzas .proyeccion .line { color:#d2e8ef; border-color:#ffffff25 }
+.finanzas .proyeccion .line b { font-size:18px; color:white }
+.finanzas .proyeccion .line:last-child b { color:#ffb67e }
+#mov-fondo { margin-top:16px }
+.fin-grid>.card,.costo>div,.reg-concepto { min-width:0; overflow-wrap:anywhere }
+.fin-grid .gestion-tabs { gap:5px }
+@media(max-width:740px) {
+  .costo { grid-template-columns:minmax(0,1fr) auto; gap:8px }
+  .costo strong { grid-row:1; grid-column:2 }
+  .costo .acciones-fijo { grid-column:1/-1 }
+  .acciones-fijo button { flex:1; min-height:44px }
+  .fin-cab .gestion-tabs { display:grid; grid-template-columns:repeat(3,1fr); width:100%; gap:5px }
+  .finanzas .gestion-tabs .pill { padding:8px 10px }
+}
+.buscador-ot { margin:0 0 14px; padding-top:0; border:0 }
+.buscador-ot input { min-height:46px; background:white }
+.visitas { margin:10px 0; overflow-wrap:anywhere }
+.visitas summary { padding:12px 0; cursor:pointer; font-weight:650; color:var(--brand-2) }
+.visitas button { width:100%; display:grid; padding:12px; gap:4px; margin:6px 0; text-align:left; background:#f2f8fa; color:var(--brand); border:1px solid var(--border); border-radius:10px; font-size:15px }
+.visitas button:hover { border-color:var(--brand-2) }
+.visitas small { color:var(--text-muted) }

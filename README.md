@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.4 · En pruebas
+## Versión 0.7 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -12,8 +12,11 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 - Gastos vinculados, cobro de fiados y saldos de órdenes entregadas, recuentos con historial y resumen financiero mensual con gráficas.
 - Editor de tarifas para el dueño y el administrador, sujeto a los permisos de Firebase. Preparación explícita de los datos iniciales por el administrador.
 - Administración de gastos y sueldos habituales, facturas del mes, servicios y parámetros de negocio. Informe anual y exportación CSV.
+- Correcciones de registros rápidos, abonos a fiados, pago de gastos fijos y control de fondos.
+- Proyección mensual, punto de equilibrio, comparación por días equivalentes y desglose de servicios.
+- Búsqueda de órdenes, historial por placa y reutilización de datos de ingreso.
 
-Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. Faltan la edición de movimientos con historial y la captura sin conexión. No usar todavía para llevar la caja real.
+Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. Falta la captura sin conexión. No usar todavía para llevar la caja real.
 
 ## Primer ingreso
 
@@ -23,7 +26,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.4
+## Cómo probar la versión 0.7
 
 1. Abre **Registros**, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
 2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario. Los fiados pendientes reflejan el saldo actual de todos los meses.
@@ -33,6 +36,11 @@ Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Regi
 6. En **Administrar → Gastos y sueldos**, define el importe habitual o el valor real de una factura. El valor real sustituye al habitual durante el mes seleccionado. El importe se descuenta en Finanzas, sin crear una salida de caja. Evita registrar el mismo gasto dos veces.
 7. En **Administrar → Ajustes** puedes cambiar los porcentajes y el fondo de caja. Revisa los importes antes de confirmar. El informe mensual aplica el reparto vigente en cada mes. Los cobros anteriores conservan su comisión.
 8. En **Finanzas → Anual** elige un año, abre un mes o exporta el resumen. La vista muestra los meses con actividad. El CSV incluye también los meses sin movimientos hasta el mes actual.
+
+9. En **Registros → Cobrar**, cambia el importe para aplicar un abono. Abre **Abonos** para anular solo ese pago. **Editar** permite corregir datos y precios variables elegibles con motivo. Los registros antiguos sin líneas conservan el importe.
+10. En **Administrar → Gastos y sueldos → Pagar** confirma el total de la factura del mes elegido. La salida se registra hoy. Usa **Anular pago** allí mismo para revertirla.
+11. En **Finanzas → Fondos**, registra un aporte externo o un traslado entre caja, banco y fondos apartados. Los movimientos son apuntes internos. La vista indica cambios de caja y banco durante el mes, y saldos acumulados de reserva y reinversión.
+12. En **En taller**, busca por placa, nombre, teléfono o número de orden. En **Nueva orden**, busca una visita anterior para reutilizar los datos. Para una orden abierta, usa **Corregir ingreso** con un motivo.
 
 La versión de las reglas que permitía al dueño editar solo tarifas necesita actualizarse por separado en Firebase para el resto de la administración. Publicar en GitHub Pages no modifica las reglas.
 

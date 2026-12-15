@@ -1,3 +1,5 @@
+import { corregible, editar, detalleCambios, quitarAbono } from './correcciones.js';
+import { saldoFiado, abonosActivos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
 import { q, dmy, esc, descargarCSV, tsToTexto } from './utils.js';
 import { anulable } from './anulaciones.js';
@@ -18,7 +20,7 @@ export function filtrarRegistros(datos,f,ordenes=new Map()) {
   return datos.filter(r=>{
     if ((f.desde && r.fecha<f.desde) || (f.hasta && r.fecha>f.hasta) ||
         (f.tipo && r.tipo!==f.tipo) || (f.perfil && autor(r)!==f.perfil) ||
-        (f.pago && r.pago!==f.pago) || (f.estado && estado(r)!==f.estado)) return false;
+        (f.pago && r.pago!==f.pago && !abonosActivos(r).some(a=>a.pago===f.pago)) || (f.estado && estado(r)!==f.estado)) return false;
     if (!busqueda) return true;
     const ot=ordenes.get(r.ordenId);
     return [r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,autor(r),r.id,r.motivoAnulacion,
@@ -31,10 +33,12 @@ function exportar(datos,ordenes) {
   descargarCSV('Registros-taller',
     ['Número','Fecha','Hora','Perfil','Tipo','Concepto','Cantidad','Monto Q','Pago','Estado',
       'Pagado el','Hora de pago','Cobrado por','Placa','Modelo','Nota','Registrado','Anulación',
-      'Categoría','Orden','Comisión Q','ID'],
+      'Categoría','Orden','Comisión Q','ID','Saldo Q','Abonos','Correcciones'],
     datos.map(r=>[r.correlativo,r.fecha,r.hora,autor(r),r.tipo,r.concepto,r.cantidad,r.monto,r.pago,
       estado(r),r.fechaPago,r.horaPago,r.cobradoPor,r.placa || ordenes.get(r.ordenId)?.placa,r.modelo,r.nota,
-      tsToTexto(r.creadoEn),auditoria(r),r.categoria,ordenes.get(r.ordenId)?.codigo,r.comision,r.id]));
+      tsToTexto(r.creadoEn),auditoria(r),r.categoria,ordenes.get(r.ordenId)?.codigo,r.comision,r.id,saldoFiado(r),
+      (r.abonos||[]).map(a=>[a.fecha,a.hora,a.perfil,a.pago,a.monto,a.baja?'Anulado '+a.baja.motivo:''].join(' ')).join(' | '),
+      (r.correcciones||[]).map(e=>[e.fecha,e.hora,e.perfil,e.motivo].join(' ')).join(' | ')]));
 }
 
 function ficha(r,ot) {
@@ -46,14 +50,15 @@ function ficha(r,ot) {
     <div class="reg-fecha">${esc(dmy(r.fecha))}<small>${unir(r.hora,r.correlativo?'#'+r.correlativo:'')}</small></div>
     <div class="reg-concepto"><strong>${esc(r.concepto)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
       <small>${unir(r.tipo,autor(r),r.placa||ot?.placa,r.modelo||ot?.vehiculo)}</small>
-      ${r.nota?`<div>${esc(r.nota)}</div>`:''}${detalle}
+      ${r.nota?`<div>${esc(r.nota)}</div>`:''}${detalle}${detalleCambios(r)}
+      ${r.fijoId && puedeVerFinanzas()?`<small>Administrar · Gastos y sueldos · ${esc(r.mesCosto)}</small>`:''}
       ${r.cobradoPor?`<small>Cobrado · ${unir(dmy(r.fechaPago),r.horaPago,r.cobradoPor)}</small>`:''}
     </div>
     <div class="reg-estado"><span class="chip ${anulado?'':'chip-soft'}">${esc(estado(r))}</span>
       <small>${esc(r.pago)}</small></div>
     <b class="reg-monto">${q(r.monto)}</b>
     <div class="reg-acciones">${ot?boton('ot',esc(ot.codigo)):''}
-      ${cobrable(r)?boton('cobrar','Cobrar'):''}${anulable(r)?boton('anular','Anular','anular'):''}</div>
+      ${corregible(r)?boton('editar','Editar'):''}${cobrable(r)?boton('cobrar','Cobrar'):''}${anulable(r)?boton('anular','Anular','anular'):''}</div>
     ${anulado?`<div class="texto-anulado">${esc(auditoria(r) || 'Anulado')}</div>`:''}
   </article>`;
 }
@@ -109,6 +114,8 @@ export function renderRegistros(main) {
     if (!b) return;
     const r=datos.find(x=>x.id===b.closest('[data-reg]').dataset.reg);
     if (!r) return;
+    if(b.dataset.accion==='editar') editar(r);
+    if(b.dataset.accion==='abono') quitarAbono(r,b.dataset.abono);
     if(b.dataset.accion==='anular') solicitarAnulacion(r);
     if(b.dataset.accion==='cobrar') solicitarCobro(r);
     if(b.dataset.accion==='ot') abrirOrden(ordenes.get(r.ordenId));

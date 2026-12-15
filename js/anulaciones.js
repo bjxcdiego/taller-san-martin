@@ -1,3 +1,4 @@
+import { saldoFiado, abonosActivos } from './flujos.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { S } from './state.js';
 import { puedeEditar } from './negocio.js';
@@ -6,12 +7,12 @@ import { q, r2, esc, dmy, tsToTexto, horaActual, hoyISO } from './utils.js';
 
 // Los movimientos derivados de una orden no son documentos de caja.
 export function anulable(r) {
-  return !!r.id && puedeEditar(S.usuario, r);
+  return !!r.id && !r.fijoId && puedeEditar(S.usuario, r);
 }
 
 export function aplicarAnulacion(r, orden, autor, motivo) {
   if (r?.estado === 'Anulado') throw new Aviso('El movimiento ya está anulado.');
-  if (!puedeEditar(autor, r)) throw new Aviso('Tu cuenta no puede anular este movimiento.');
+  if (r.fijoId || !puedeEditar(autor, r)) throw new Aviso('Tu cuenta no puede anular este movimiento.');
   const razon = String(motivo || '').trim();
   if (!razon || razon.length > 200) throw new Aviso('Escribe un motivo de hasta 200 caracteres.');
   const cambio = {estado:'Anulado', estadoAnterior:r.estado, motivoAnulacion:razon,
@@ -41,7 +42,7 @@ export async function anularMovimiento(vista, motivo) {
   const ref = doc(db,'registros',vista.id);
   return runTransaction(db,async tx=>{
     const original = (await tx.get(ref)).data();
-    if (!original || ['monto','tipo','concepto','estado','ordenId','pago','creadoPorUid'].some(k=>original[k]!==vista[k]))
+    if (!original || ['monto','tipo','concepto','estado','ordenId','pago','creadoPorUid','revision'].some(k=>original[k]!==vista[k]))
       throw new Aviso('El movimiento cambió en otro dispositivo. Revisa el historial.');
     const ot = original.ordenId ? doc(db,'ordenes',original.ordenId) : null;
     const orden = ot ? (await tx.get(ot)).data() : null;
@@ -61,6 +62,8 @@ export function filaMovimiento(r, mostrarAnular=true) {
     <div class="mov-cab"><strong>${esc(r.concepto)}</strong><b>${q(r.monto)}</b></div>
     <small>${esc(info.join(' · '))}</small>
     ${r.nota?`<small>${esc(r.nota)}</small>`:''}
+    ${r.abonos?.length && !anulado?`<small>${esc(abonosActivos(r).map(a=>dmy(a.fecha)+' · '+q(a.monto)+' '+a.pago).join(' / '))} · Saldo ${q(saldoFiado(r))}</small>`:''}
+    ${r.fijoId && !anulado && ['admin','dueno'].includes(S.usuario?.rol)?'<small>Gestionar en Administrar · Gastos y sueldos</small>':''}
     ${anulado?`<p><b>Anulado</b> · ${esc(auditoria)}</p>`:''}
     ${mostrarAnular && anulable(r)?`<button class="btn-ghost-sm anular" data-anular-reg="${esc(r.id)}">Anular</button>`:''}
   </article>`;

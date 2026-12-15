@@ -580,7 +580,7 @@ async function guardarMovimiento(contenedor) {
         || !(l.monto > 0) || l.monto > 100000 || (actual.pideNota && !nota)) {
       return toast('Revisa los precios y notas del catálogo antes de guardar.', true);
     }
-    lineas.push({ catalogoId: actual.id, concepto: actual.nombre, categoria: actual.categoria,
+    lineas.push({ catalogoId: actual.id, fija:!!actual.rapido, concepto: actual.nombre, categoria: actual.categoria,
       cantidad: l.cantidad, monto: l.monto });
   }
   const suma = total();
@@ -607,7 +607,8 @@ async function guardarMovimiento(contenedor) {
     await runTransaction(db, async tx => {
       if (registro.pago==='Tarjeta') {
         const cfg=(await tx.get(doc(db,'config','general'))).data()||{};
-        registro.comision=r2(suma*(ajustesMes(cfg,fecha.slice(0,7)).comisionPct??0));
+        registro.tasaComision=ajustesMes(cfg,fecha.slice(0,7)).comisionPct??0;
+        registro.comision=r2(suma*registro.tasaComision);
       }
       const snap = await tx.get(contador);
       const correlativo = Number(snap.data()?.seqReg || 0) + 1;

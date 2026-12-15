@@ -44,7 +44,7 @@ export function costoMes(f,mes) {
     if (vigente) { habitual=e.monto; definido=true; }
   }
   const categoria=f.categoria || (/^sueldos?\b/i.test(f.concepto)?'Sueldos':'Otros');
-  return {...f,categoria,habitual,real,vigente,pendiente:vigente && !definido && real===null,
+  return {...f,pagoMes:f.pagos?.find(p=>p.mes===mes && !p.baja),categoria,habitual,real,vigente,pendiente:vigente && !definido && real===null,
     importe:vigente?(real??habitual):0};
 }
 

@@ -2,7 +2,8 @@ import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { S, CONFIG_DEFECTO, puedeVerFinanzas } from './state.js';
 import { Aviso } from './orden-modelo.js';
 import { CATS_FIJ, CATEGORIAS_SVC, horaActual, hoyISO, r2, uid } from './utils.js';
-import { mesActual } from './periodos.js';
+import { cuentas } from './flujos.js';
+import { mesActual, costoMes } from './periodos.js';
 
 function exigir(ok,texto) { if(!ok) throw new Aviso(texto); }
 function autor() {
@@ -47,6 +48,12 @@ export async function guardarCosto(f,mes,datos) {
   return runTransaction(db,async tx=>{
     const actual=(await tx.get(ref)).data();
     exigir(f?actual && revision(actual)===revision(f) && actual.activo!==false:!actual,conflicto);
+    for(const pago of (actual?.pagos||[]).filter(p=>!p.baja)) {
+      const proyectado=costoMes({...actual,cambios:[...(actual.cambios||[]),evento]},pago.mes);
+      exigir(proyectado?.vigente && proyectado.importe===pago.monto &&
+        !(pago.mes===mes && ['quitar','real'].includes(accion)),
+        'Hay un pago registrado para '+pago.mes+'. Revisa el pago antes de cambiar el importe.');
+    }
     tx.set(ref,{...inicial,cambios:[...(actual?.cambios||[]),evento],revision:revision(actual)+1,
       actualizadoEn:serverTimestamp()},{merge:true});
   });
@@ -110,5 +117,80 @@ export async function cambiarServicio(s,activo) {
     const actual=(await tx.get(ref)).data();
     exigir(actual?.tipo==='Servicio' && actual.nombre===s.nombre && actual.activo===s.activo,conflicto);
     tx.set(ref,{activo,modificadoPorUid:por.uid,actualizadoEn:serverTimestamp()},{merge:true});
+  });
+}
+
+// Una sola transacción une la factura mensual y la salida del día del pago.
+export async function pagarFijo(vista,mes,datos,anular=false) {
+  const por=autor();
+  exigir(vista?.id && /^20\d\d-(0[1-9]|1[0-2])$/.test(mes) && mes<=mesActual(),'Revisa el mes.');
+  const ref=doc(db,'gastos_fijos',vista.id), contador=doc(db,'config','contadores');
+  const id=anular?vista.pagoMes?.id:uid('pago');
+  exigir(id,conflicto);
+  const reg=doc(db,'registros',id);
+  const nota=String(datos.nota||'').trim().slice(0,160);
+  return runTransaction(db,async tx=>{
+    const actual=(await tx.get(ref)).data();
+    exigir(actual && revision(actual)===revision(vista),conflicto);
+    const f=costoMes(actual,mes);
+    exigir(f?.vigente,conflicto);
+    const movimiento=(await tx.get(reg)).data();
+    let pagos=actual.pagos||[],evento;
+    if(anular) {
+      const p=f.pagoMes;
+      exigir(p?.id===id && movimiento?.fijoId===vista.id && movimiento.mesCosto===mes &&
+        movimiento.estado==='—' && movimiento.monto===p.monto,conflicto);
+      exigir(nota,'Indica el motivo.');
+      pagos=pagos.map(x=>x.id===id?{...x,baja:{...por,nota}}:x);
+      evento={accion:p.anterior===null?'quitar':'real',monto:p.anterior??0,nota:'Pago anulado · '+nota};
+      tx.set(reg,{estado:'Anulado',estadoAnterior:'—',anuladoPorUid:por.uid,anuladoPor:por.perfil,
+        fechaAnulacion:por.fecha,horaAnulacion:por.hora,motivoAnulacion:nota,anuladoEn:serverTimestamp()},{merge:true});
+    } else {
+      exigir(!f.pagoMes && !movimiento,conflicto);
+      const monto=numero(datos.monto,100000,0.01),pago=datos.pago;
+      exigir(['Transferencia','Efectivo'].includes(pago),'Elige cómo pagaste.');
+      const correlativo=Number((await tx.get(contador)).data()?.seqReg||0)+1;
+      pagos=[...pagos,{...por,id,mes,monto,pago,anterior:f.real}];
+      evento={accion:'real',monto,nota:'Pagado · '+pago+(nota?' · '+nota:'')};
+      tx.set(contador,{seqReg:correlativo},{merge:true});
+      tx.set(reg,{fecha:por.fecha,hora:por.hora,perfil:por.perfil,creadoPorUid:por.uid,
+        tipo:'Gasto',clase:'Pago fijo',concepto:'Pago de gasto fijo · '+mes,estado:'—',
+        pago,monto,fijoId:vista.id,mesCosto:mes,correlativo,creadoEn:serverTimestamp()});
+    }
+    tx.set(ref,{pagos,cambios:[...(actual.cambios||[]),{...por,mes,...evento}],
+      revision:revision(actual)+1,actualizadoEn:serverTimestamp()},{merge:true});
+  });
+}
+
+export async function moverFondos(vista,datos,id=null) {
+  const por=autor();
+  const ref=doc(db,'config','general');
+  const nota=String(datos.nota||'').trim().slice(0,160);
+  const clave=id||uid('mov');
+  return runTransaction(db,async tx=>{
+    const actual=(await tx.get(ref)).data()||{};
+    exigir((actual.revisionFondos||0)===(vista.revisionFondos||0),conflicto);
+    const eventos=[...(actual.fondos||[])];
+    if(id) {
+      const i=eventos.findIndex(e=>e.id===id && !e.baja);
+      exigir(i>=0 && nota,'Revisa el movimiento y escribe un motivo.');
+      eventos[i]={...eventos[i],baja:{...por,nota}};
+    } else {
+      const {origen,destino}=datos;
+      exigir([...cuentas,'Aporte'].includes(origen) && cuentas.includes(destino) && origen!==destino,
+        'Selecciona un origen y un destino distintos.');
+      eventos.push({...por,id:clave,origen,destino,monto:numero(datos.monto,100000,0.01),nota});
+    }
+    const saldo={Reserva:0,'Reinversión':0};
+    for(const e of eventos) {
+      if(e.baja) continue;
+      if(Object.hasOwn(saldo,e.destino)) saldo[e.destino]=r2(saldo[e.destino]+e.monto);
+      if(Object.hasOwn(saldo,e.origen)) {
+        saldo[e.origen]=r2(saldo[e.origen]-e.monto);
+        exigir(saldo[e.origen]>=0,'Saldo insuficiente en '+e.origen+'. Revisa los movimientos posteriores.');
+      }
+    }
+    tx.set(ref,{fondos:eventos,revisionFondos:(actual.revisionFondos||0)+1,
+      actualizadoEn:serverTimestamp()},{merge:true});
   });
 }

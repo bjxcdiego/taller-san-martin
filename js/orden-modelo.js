@@ -12,7 +12,7 @@ export const cerrada = o => ['Entregado', 'Cancelada'].includes(o.estado);
 export const saldo = o => r2((o.total || 0) - (o.pagado || 0));
 export const propias = (u, item) => gestionaNegocio(u.rol) || u.uid === item.creadoPorUid;
 
-export function nuevaOrden(datos, numero, autor) {
+function datosIngreso(datos) {
   const cliente = texto(datos.cliente,80);
   const telefono = texto(datos.telefono,24);
   const placa = normPlaca(datos.placa);
@@ -21,6 +21,29 @@ export function nuevaOrden(datos, numero, autor) {
   exigir(cliente && motivo, 'Escribe el cliente y el motivo del ingreso.');
   exigir(telefono.replace(/\D/g,'').length >= 8, 'Revisa el teléfono del cliente.');
   exigir(placa || vehiculo, 'Escribe la placa o la marca, modelo y año.');
+  return {cliente,telefono,placa,vehiculo,motivo};
+}
+
+const clave=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export function buscarOrdenes(lista,consulta) {
+  const valor=clave(consulta);
+  if(!valor) return lista;
+  return lista.filter(o=>[o.cliente,o.placa,o.vehiculo,o.telefono,o.codigo,o.motivo].some(t=>clave(t).includes(valor)));
+}
+
+export function sugerencias(lista,consulta) {
+  if(clave(consulta).length<2) return [];
+  const vistos=new Set();
+  return buscarOrdenes(lista,consulta).filter(o=>{
+    const llave=JSON.stringify([clave(o.placa),clave(o.telefono),clave(o.vehiculo),clave(o.cliente)]);
+    if(o.estado==='Cancelada' || vistos.has(llave)) return false;
+    vistos.add(llave);
+    return true;
+  }).slice(0,5);
+}
+
+export function nuevaOrden(datos, numero, autor) {
+  const {cliente,telefono,placa,vehiculo,motivo}=datosIngreso(datos);
   return {
     codigo: 'OT-' + String(numero).padStart(3,'0'), cliente, telefono, placa, vehiculo, motivo,
     estado: 'Recibido', ingreso: autor.fecha, creadoPorUid: autor.uid, responsable: autor.perfil,
@@ -43,6 +66,21 @@ export function aplicarCambio(original, accion, autor) {
   exigir(!cerrada(o) || cancelarEntrega || (o.estado === 'Entregado' && accion.tipo === 'cobro'),
     'La orden ya está cerrada.');
   switch (accion.tipo) {
+    case 'datos': {
+      exigir(propias(autor,o),'Solo quien abrió la orden o la administración puede corregir el ingreso.');
+      const razon=texto(accion.razon);
+      exigir(razon,'Escribe un motivo de corrección.');
+      const valores=datosIngreso(accion);
+      const cambios=[];
+      for(const [campo,nuevo] of Object.entries(valores)) {
+        if((original[campo]||'')===nuevo) continue;
+        cambios.push(campo+' · '+(original[campo]||'—')+' → '+(nuevo||'—'));
+        o[campo]=nuevo;
+      }
+      exigir(cambios.length,'No hay cambios para guardar.');
+      mensaje='Corrigió el ingreso · '+razon+' · '+cambios.join(' / ');
+      break;
+    }
     case 'estado': {
       const estado = accion.estado;
       exigir(ESTADOS_OT.includes(estado) && estado !== o.estado, 'Selecciona otro estado.');

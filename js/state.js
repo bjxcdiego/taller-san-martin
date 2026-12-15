@@ -14,6 +14,7 @@ import {
 } from './firebase.js';
 import { RET, hoyISO, r2 } from './utils.js';
 
+import { desglosar } from './flujos.js';
 import { movimientosOrdenes } from './orden-modelo.js';
 import { gestionaNegocio, esServicio } from './negocio.js';
 
@@ -106,14 +107,17 @@ export function resumenHoy() {
   const registrosHoy = [];
   const pendientes = [];
 
-  for (const reg of movimientos()) {
-    if ((reg.fecha === hoy || (reg.tipo === 'Trabajo' && reg.fechaPago === hoy)) &&
+  const lista=movimientos();
+  for (const reg of lista) {
+    if ((reg.fecha === hoy || (reg.tipo === 'Trabajo' && (reg.fechaPago === hoy || reg.abonos?.some(a=>!a.baja && a.fecha===hoy)))) &&
         !(reg.ordenId && reg.estado === 'Por cobrar')) registrosHoy.push(reg);
+  }
+  for(const reg of desglosar(lista)) {
     if (reg.estado === 'Anulado') continue;
 
     const m = Number(reg.monto) || 0;
     if (reg.estado === 'Por cobrar') {
-      pendientes.push(reg);
+      pendientes.push(reg.original||reg);
       r.P += m;
       r.np++;
     }

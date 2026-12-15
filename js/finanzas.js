@@ -1,3 +1,5 @@
+import { panelFondos, enlazarFondos } from './tesoreria.js';
+import { estimacion, produccion, desglosar } from './flujos.js';
 import { S, puedeVerFinanzas, movimientos } from './state.js';
 import { q, hoyISO, MESES, esc, r2 } from './utils.js';
 import { informeMensual, actividadMensual } from './negocio.js';
@@ -42,15 +44,17 @@ export function renderFinanzas(main) {
   const anterior=desplazar(mes,-1);
   const datos=movimientos();
   const cabecera=`<div class="fin-cab"><h1>Finanzas</h1><div class="gestion-tabs">
-    <button data-modo-fin="mes" class="pill ${!main.anual?'active':''}">Mensual</button>
-    <button data-modo-fin="anual" class="pill ${main.anual?'active':''}">Anual</button></div></div>`;
-  function abrir(p,anual) {
+    <button data-modo-fin="mes" class="pill ${!main.anual&&!main.fondos?'active':''}">Mensual</button>
+    <button data-modo-fin="anual" class="pill ${main.anual?'active':''}">Anual</button>
+    <button data-modo-fin="fondos" class="pill ${main.fondos?'active':''}">Fondos</button></div></div>`;
+  function abrir(p,anual,fondos=false) {
+    main.fondos=fondos;
     main.anual=anual;
     main.mesInforme=p>actual?actual:p;
     renderFinanzas(main);
     window.scrollTo({top:0,behavior:'instant'});
   }
-  const enlazar=()=>main.querySelectorAll('[data-modo-fin]').forEach(b=>b.onclick=()=>abrir(mes,b.dataset.modoFin==='anual'));
+  const enlazar=()=>main.querySelectorAll('[data-modo-fin]').forEach(b=>b.onclick=()=>abrir(mes,b.dataset.modoFin==='anual',b.dataset.modoFin==='fondos'));
   if (main.anual) {
     mostrarAnual(main,datos,S.gastosFijos,S.config,+mes.slice(0,4),cabecera,abrir);
     enlazar();
@@ -59,34 +63,58 @@ export function renderFinanzas(main) {
   const cfg=ajustesMes(S.config,mes);
   const informe=p=>informeMensual(datos,S.gastosFijos,S.config,p);
   const r=informe(mes);
-  const previo=informe(anterior);
+  const objetivo=r2(r.costos*cfg.metaReservaMeses);
+  const meses=`<div class="meses cab-costos">
+    ${mes!==actual?'<button class="btn-ghost" id="actual">Este mes</button>':''}${selector(mes,actual)}</div>`;
+  if(main.fondos) {
+    main.innerHTML=`<div class="finanzas">${cabecera}${meses}
+      <div class="fin-grid">${panelFondos(mes,objetivo)}</div></div>`;
+    enlazar();
+    enlazarPeriodo(main,mes,p=>abrir(p,false,true));
+    enlazarFondos(main);
+    return;
+  }
   const a=actividadMensual(S.registros,S.ordenes,mes);
-  const delta=r2(r.cobrado-previo.cobrado);
+  const {importes,margenes}=produccion(S.registros,S.ordenes,mes);
+  const proy=estimacion(r,mes,hoyISO(),cfg.diasTrabajoMes);
   const porcentaje=n=>Number((100*n).toFixed(2))+'%';
   const aviso=r.faltanFijos?'<p class="provisional">Resultado provisional · Faltan gastos fijos o sueldos.</p>':'';
   const etiqueta=MESES[+anterior.slice(-2)-1].toLowerCase();
-  const comparacion=`<div class="comparacion">Cobrado frente a ${etiqueta}${mes===actual?' completo':''}
-    <b>${delta>0?'+':delta<0?'−':''}${q(Math.abs(delta))}</b></div>`;
+  const corte=Math.min(+hoyISO().slice(-2),new Date(Date.UTC(+anterior.slice(0,4),+anterior.slice(-2),0)).getUTCDate());
+  const parcial=mes===actual && +hoyISO().slice(-2)<a.dias.length;
+  const cobradoHasta=p=>r2([...desglosar(datos)].filter(x=>x.estado==='Pagado' && x.tipo==='Trabajo' &&
+    x.fechaPago?.slice(0,7)===p && +x.fechaPago.slice(-2)<=corte).reduce((s,x)=>s+Number(x.monto),0));
+  const antes=parcial?cobradoHasta(anterior):informe(anterior).cobrado;
+  const delta=r2((parcial?cobradoHasta(mes):r.cobrado)-antes);
+  const comparacion=`<div class="comparacion"><span>Cobros frente a ${etiqueta}${parcial?' · días 1–'+corte:''}</span>
+    ${antes?`<b class="${delta<0?'menor':'mayor'}">${delta>0?'+':delta<0?'−':''}${q(Math.abs(delta))} · ${porcentaje(delta/antes)}</b>`:'<small>Sin cobros previos</small>'}</div>`;
   const fijos=costosMes(S.gastosFijos,mes);
-  const objetivo=r2(r.costos*cfg.metaReservaMeses);
   const cubierto=r2(r.cobrado-r.gastos-r.comisiones);
   const faltante=Math.max(0,r2(r.costos-cubierto));
   const avance=r.costos?Math.max(0,Math.min(100,Math.floor(100*cubierto/r.costos))):0;
-  const metaDiaria=cfg.diasTrabajoMes>0?r2(r.costos/cfg.diasTrabajoMes):0;
   const cobertura=r.costos>0?`<div class="cobertura"><div class="barra verde">
     <span>Fijos cubiertos</span><b>${avance}%</b>
     <div><i style="width:${avance}%"></i></div></div>
     ${faltante?fila('Falta cubrir',q(faltante)):''}
-    ${fila('Fijos por día · '+cfg.diasTrabajoMes+' días',q(metaDiaria))}
-    ${fila('Meta de reserva · '+cfg.metaReservaMeses+' meses',q(objetivo))}</div>`:'';
+    ${proy.equilibrio!==null?fila('Punto de equilibrio',q(proy.equilibrio),'Cobros estimados con el margen actual')+
+      fila('Meta diaria · '+cfg.diasTrabajoMes+' días',q(proy.meta)):''}</div>`:'';
+  const proyeccion=parcial && (r.cobrado||r.gastos)?`<div class="proyeccion">
+      <strong>Proyección al cierre</strong>${fila('Cobros',q(proy.cobrado))}${fila('Ganancia neta',q(proy.neta))}</div>`:'';
+  const pendientes=fijos.filter(f=>f.importe && !f.pagoMes);
+  const ranking=`<div class="gestion-tabs">
+    <button class="pill active" data-ranking="cantidad" aria-pressed="true">Cantidad</button>
+    <button class="pill" data-ranking="importe" aria-pressed="false">Importe generado</button></div>
+    <div id="ranking">${barras(a.servicios.slice(0,8),String,'verde')}</div>
+    ${margenes.length?`<details><summary>Margen por orden con gastos</summary>
+      ${margenes.map(o=>fila(o.codigo,q(o.margen),q(o.importe)+' de trabajo − '+q(o.costo)+' en gastos vinculados')).join('')}</details>`:''}`;
   main.innerHTML=`<div class="finanzas">
-    ${cabecera}<div class="meses cab-costos">
-      ${mes!==actual?'<button class="btn-ghost" id="actual">Este mes</button>':''}${selector(mes,actual)}</div>
+    ${cabecera}${meses}
     ${indicadores([['Ganancia neta',q(r.neta)],['Cobrado',q(r.cobrado)],
       ['Gastos puntuales',q(r.gastos)],['Fijos y sueldos',q(r.costos)]])}
     ${aviso}
     <div class="fin-grid">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
+    ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
     ${panel('Distribución estimada',fila('Ganancia neta',q(r.neta))+
       fila('Impuestos · '+porcentaje(cfg.impuestosPct),q(r.impuestos))+
       fila('Reserva · '+porcentaje(cfg.reservaPct),q(r.reserva))+
@@ -96,13 +124,22 @@ export function renderFinanzas(main) {
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
       fila('Fiados pendientes · total actual',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
       '<h3>Formas de pago</h3>'+barras(a.pagos,q,'azul'))}
-    ${panel('Servicios más frecuentes',barras(a.servicios.slice(0,8),String,'verde'))}
-    ${panel('Gastos puntuales',barras(a.gastos,q,'naranja'))}
-    ${panel('Gastos fijos y sueldos',fijos.map(f=>fila(f.concepto,f.pendiente?'Sin definir':q(f.importe),f.real!==null?'Real del mes':'')).join('')+cobertura ||
-      '<p class="muted-sm">Sin gastos fijos configurados.</p>')}
+    ${panel('Servicios destacados',ranking)}
+
+    ${panel('Gastos fijos y sueldos',(fijos.map(f=>fila(f.concepto,f.pendiente?'Sin definir':q(f.importe),
+      f.pagoMes?'Pagado · '+f.pagoMes.pago:f.importe?'Por pagar':'')).join('') ||
+      '<p class="muted-sm">Sin gastos fijos configurados.</p>')+
+      (pendientes.length?fila('Total por pagar',q(r2(pendientes.reduce((s,f)=>s+f.importe,0)))):'')+
+      '<h3>Gastos puntuales</h3>'+barras(a.gastos,q,'naranja'))}
     </div></div>`;
   enlazar();
   enlazarPeriodo(main,mes,p=>abrir(p,false));
+  const modos=main.querySelectorAll('[data-ranking]');
+  modos.forEach(b=>b.onclick=()=>{
+    modos.forEach(btn=>{btn.classList.toggle('active',btn===b);btn.setAttribute('aria-pressed',String(btn===b));});
+    main.querySelector('#ranking').innerHTML=b.dataset.ranking==='cantidad'?
+      barras(a.servicios.slice(0,8),String,'verde'):barras(importes.slice(0,8),q,'azul');
+  });
   const botones=[...main.querySelectorAll('[data-semana]')];
   function elegir(b) {
     botones.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

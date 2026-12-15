@@ -6,36 +6,40 @@
   <meta name="theme-color" content="#073247">
   <title>Taller San Martín · Control</title>
   <link rel="icon" href="./assets/logo.svg">
-  <link rel="stylesheet" href="./css/styles.css?v=0.4">
-  <link rel="stylesheet" href="./css/taller.css?v=0.4">
-  <link rel="stylesheet" href="./css/control.css?v=0.4">
-  <link rel="stylesheet" href="./css/gestion.css?v=0.4">
+  <link rel="stylesheet" href="./css/styles.css?v=0.7">
+  <link rel="stylesheet" href="./css/taller.css?v=0.7">
+  <link rel="stylesheet" href="./css/control.css?v=0.7">
+  <link rel="stylesheet" href="./css/gestion.css?v=0.7">
+  <link rel="stylesheet" href="./css/economia.css?v=0.7">
   <script type="importmap">
 {
   "imports": {
-    "./js/admin.js": "./js/admin.js?v=0.4",
-    "./js/anual.js": "./js/anual.js?v=0.4",
-    "./js/anulaciones.js": "./js/anulaciones.js?v=0.4",
-    "./js/app.js": "./js/app.js?v=0.4",
-    "./js/arqueo.js": "./js/arqueo.js?v=0.4",
-    "./js/cierres.js": "./js/cierres.js?v=0.4",
-    "./js/dialogo.js": "./js/dialogo.js?v=0.4",
-    "./js/fiados.js": "./js/fiados.js?v=0.4",
-    "./js/finanzas.js": "./js/finanzas.js?v=0.4",
-    "./js/firebase.js": "./js/firebase.js?v=0.4",
-    "./js/gestion-datos.js": "./js/gestion-datos.js?v=0.4",
-    "./js/ilustraciones.js": "./js/ilustraciones.js?v=0.4",
-    "./js/negocio.js": "./js/negocio.js?v=0.4",
-    "./js/operacion.js": "./js/operacion.js?v=0.4",
-    "./js/orden-datos.js": "./js/orden-datos.js?v=0.4",
-    "./js/orden-modelo.js": "./js/orden-modelo.js?v=0.4",
-    "./js/ordenes.js": "./js/ordenes.js?v=0.4",
-    "./js/periodos.js": "./js/periodos.js?v=0.4",
-    "./js/registros.js": "./js/registros.js?v=0.4",
-    "./js/state.js": "./js/state.js?v=0.4",
-    "./js/tarifas.js": "./js/tarifas.js?v=0.4",
-    "./js/utils.js": "./js/utils.js?v=0.4",
-    "./js/vistas.js": "./js/vistas.js?v=0.4"
+    "./js/admin.js": "./js/admin.js?v=0.7",
+    "./js/anual.js": "./js/anual.js?v=0.7",
+    "./js/anulaciones.js": "./js/anulaciones.js?v=0.7",
+    "./js/app.js": "./js/app.js?v=0.7",
+    "./js/arqueo.js": "./js/arqueo.js?v=0.7",
+    "./js/cierres.js": "./js/cierres.js?v=0.7",
+    "./js/correcciones.js": "./js/correcciones.js?v=0.7",
+    "./js/dialogo.js": "./js/dialogo.js?v=0.7",
+    "./js/fiados.js": "./js/fiados.js?v=0.7",
+    "./js/finanzas.js": "./js/finanzas.js?v=0.7",
+    "./js/firebase.js": "./js/firebase.js?v=0.7",
+    "./js/flujos.js": "./js/flujos.js?v=0.7",
+    "./js/gestion-datos.js": "./js/gestion-datos.js?v=0.7",
+    "./js/ilustraciones.js": "./js/ilustraciones.js?v=0.7",
+    "./js/negocio.js": "./js/negocio.js?v=0.7",
+    "./js/operacion.js": "./js/operacion.js?v=0.7",
+    "./js/orden-datos.js": "./js/orden-datos.js?v=0.7",
+    "./js/orden-modelo.js": "./js/orden-modelo.js?v=0.7",
+    "./js/ordenes.js": "./js/ordenes.js?v=0.7",
+    "./js/periodos.js": "./js/periodos.js?v=0.7",
+    "./js/registros.js": "./js/registros.js?v=0.7",
+    "./js/state.js": "./js/state.js?v=0.7",
+    "./js/tarifas.js": "./js/tarifas.js?v=0.7",
+    "./js/tesoreria.js": "./js/tesoreria.js?v=0.7",
+    "./js/utils.js": "./js/utils.js?v=0.7",
+    "./js/vistas.js": "./js/vistas.js?v=0.7"
   }
 }
   </script>
@@ -55,7 +59,7 @@
         <input required type="password" autocomplete="current-password" id="login-pass"></div>
       <p class="alert-err" id="login-err" role="alert" hidden></p>
       <button class="btn-primary btn-lg full" id="login-btn">Entrar al taller</button>
-      <p class="version">Versión 0.4 · Desarrollo<br>Los cambios se guardan en el taller.</p>
+      <p class="version">Versión 0.7 · Desarrollo<br>Los cambios se guardan en el taller.</p>
     </form>
   </section>
   <section id="view-error" class="center-screen" hidden>
@@ -76,13 +80,13 @@
       <nav id="side-nav" class="side-nav" aria-label="Secciones"></nav>
       <div class="side-footer">
         <button id="btn-perfil-desk" class="side-user-btn"><span id="side-user-info"></span></button>
-        <div class="salir"><button id="btn-logout-desk" class="side-logout">Cerrar sesión</button><small>v0.4</small></div>
+        <div class="salir"><button id="btn-logout-desk" class="side-logout">Cerrar sesión</button><small>v0.7</small></div>
       </div>
     </aside>
     <main class="main-view">
       <p id="connection" class="alert-err" role="status" hidden></p>
       <div id="main-view"></div>
-      <footer class="version">Taller San Martín · Versión 0.4</footer>
+      <footer class="version">Taller San Martín · Versión 0.7</footer>
     </main>
     <nav id="bottom-nav" class="bottom-nav" aria-label="Secciones móviles"></nav>
   </div>

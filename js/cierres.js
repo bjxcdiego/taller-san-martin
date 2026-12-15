@@ -1,9 +1,10 @@
+import { abonosActivos, saldoFiado } from './flujos.js';
 import { panelCaja, enlazarCaja } from './arqueo.js';
 import { S, resumenHoy } from './state.js';
 import { filaMovimiento } from './anulaciones.js';
 import { cobrable } from './fiados.js';
 import { abrirOrden, solicitarAnulacion, solicitarCobro } from './ordenes.js';
-import { q, dmy, esc } from './utils.js';
+import { q, dmy, esc, hoyISO, r2 } from './utils.js';
 import { indicadores, fila, panel } from './vistas.js';
 
 function historial(main, hoy) {
@@ -14,6 +15,13 @@ function historial(main, hoy) {
     const registros=filtro==='hoy' ? hoy : filtro==='anulados' ?
       S.registros.filter(r=>r.estado==='Anulado') : S.registros;
     const html=registros.slice(0,limite).map(r=>{
+      if(filtro==='hoy' && r.abonos?.length && r.estado!=='Anulado') {
+        const abonos=abonosActivos(r).filter(a=>a.fecha===hoyISO());
+        const cobrado=r2(abonos.reduce((n,a)=>n+a.monto,0));
+        return fila('Abonos · '+r.concepto,q(cobrado),
+          ['Trabajo '+q(r.monto),'Saldo '+q(saldoFiado(r)),...abonos.map(a=>a.pago+' '+q(a.monto)),
+            'Detalle en Registros'].join(' · '));
+      }
       if (r.id) return filaMovimiento(r);
       return fila(r.concepto,q(r.monto),'Trabajo de taller · Los cobros se registran por separado')+
         '<button class="btn-ghost-sm" data-ver-ot="'+esc(r.ordenId)+'">Ver orden</button>';
@@ -48,7 +56,7 @@ function historial(main, hoy) {
 
 export function renderCierres(main) {
   const { r, registrosHoy, pendientes } = resumenHoy();
-  const linea = x => fila(x.concepto, q(x.monto),
+  const linea = x => fila(x.concepto, q(saldoFiado(x)),
     [dmy(x.fecha), x.perfil, x.pago, x.estado, x.tipo, x.nota].filter(Boolean).join(' · '));
   main.innerHTML = '<h1>Hoy / Caja</h1>' +
     indicadores([['Cobrado hoy',q(r.I)],['Trabajos',r.n],['Gastos',q(r.G)],['Por cobrar',q(r.P)]]) +

@@ -1,3 +1,4 @@
+import { desglosar, fondos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { q, dmy, esc, r2, hoyISO, horaActual, toast, RET } from './utils.js';
@@ -5,9 +6,9 @@ import { Aviso } from './orden-modelo.js';
 import { ventana, enviar } from './dialogo.js';
 import { fila } from './vistas.js';
 
-export function efectivoDia(fecha,registros=S.registros) {
+export function efectivoDia(fecha,registros=S.registros,eventos=S.config.fondos||[]) {
   let ingresos=0,gastos=0,retiros=0;
-  for(const m of registros) {
+  for(const m of desglosar(registros)) {
     if(m.estado==='Anulado' || m.pago!=='Efectivo') continue;
     const centavos=Math.round(100*Number(m.monto));
     if(m.tipo==='Trabajo') {
@@ -17,13 +18,15 @@ export function efectivoDia(fecha,registros=S.registros) {
       else gastos+=centavos;
     }
   }
-  return {ingresos:ingresos/100,gastos:gastos/100,retiros:retiros/100};
+  const traslados=fondos(eventos.filter(e=>e.fecha===fecha)).Caja;
+  return {traslados,ingresos:ingresos/100,gastos:gastos/100,retiros:retiros/100};
 }
 
-const cambio=(c,actual)=>['ingresos','gastos','retiros'].some(k=>c[k]!==actual[k]);
+const cambio=(c,actual)=>['ingresos','gastos','retiros','traslados'].some(k=>(c[k]??0)!==(actual[k]??0));
+const lineaFondos=c=>c.traslados?fila('Aportes y traslados · neto',q(c.traslados)):'';
 const vigente=c=>c && !c.anulado;
 const propio=c=>puedeVerFinanzas() || c.creadoPorUid===S.usuario?.uid;
-const esperado=c=>r2(c.fondo+c.ingresos-c.gastos-c.retiros);
+const esperado=c=>r2(c.fondo+c.ingresos-c.gastos-c.retiros+(c.traslados||0));
 const diferencia=d=>!d?'La caja cuadra.':(d<0?'Faltan ':'Sobran ')+q(Math.abs(d));
 function monto(v) {
   const n=Number(v);
@@ -55,17 +58,18 @@ export async function guardarCierre(vista,datos,anular=false) {
       cierre={...previo,anulado:true,anulacion:{...autor,fecha:hoy,motivo}};
     } else {
       const secuencia=(await tx.get(doc(db,'config','contadores'))).data()?.seqReg || 0;
+      const eventos=(await tx.get(doc(db,'config','general'))).data()?.fondos||[];
       const ultimo=S.registros.reduce((n,r)=>Math.max(n,Number(r.correlativo)||0),0);
-      if(secuencia>ultimo || cambio(vista,efectivoDia(fecha)))
+      if(secuencia>ultimo || cambio(vista,efectivoDia(fecha)) || cambio(vista,efectivoDia(fecha,S.registros,eventos)))
         throw new Aviso('Hay movimientos nuevos. Revisa Caja antes de cerrar.');
       if(previo) {
         const {historial:anteriores,...anterior}=previo;
         historial.push(anterior);
       }
       const fondo=monto(datos.fondo), contado=monto(datos.contado);
-      const {ingresos,gastos,retiros}=vista;
-      const total=esperado({ingresos,gastos,retiros,fondo});
-      cierre={...autor,fecha,ingresos,gastos,retiros,fondo,contado,esperado:total,
+      const {ingresos,gastos,retiros,traslados=0}=vista;
+      const total=esperado({ingresos,gastos,retiros,traslados,fondo});
+      cierre={...autor,fecha,ingresos,gastos,retiros,traslados,fondo,contado,esperado:total,
         diferencia:r2(contado-total),motivo,anulado:false};
     }
     tx.set(ref,{...cierre,historial,revision:revision+1,actualizadoEn:serverTimestamp()});
@@ -78,7 +82,7 @@ function detalle(c) {
     <strong>${esc(c.perfil)} · ${esc(c.hora)}${c.anulado?' · Anulado':''}</strong>
     ${fila('Fondo',q(c.fondo))}${fila('Cobrado en efectivo',q(c.ingresos))}
     ${fila('Gastos',q(c.gastos))}${fila('Retiros',q(c.retiros))}
-    ${fila('Esperado',q(c.esperado))}${fila('Contado',q(c.contado))}
+    ${lineaFondos(c)}${fila('Esperado',q(c.esperado))}${fila('Contado',q(c.contado))}
     <b>${diferencia(c.diferencia)}</b>
     ${c.motivo?`<p>${esc(c.motivo)}</p>`:''}
     ${nota?`<p class="texto-anulado">${esc([nota.perfil,dmy(nota.fecha),nota.hora,nota.motivo].join(' · '))}</p>`:''}
@@ -93,7 +97,7 @@ function formulario(previo,anular=false) {
     ${anular?detalle(previo):`<label>Fondo de apertura (Q)
        <input type="number" min="0" step=".01" name="fondo" value="${esc(previo?.fondo??S.config.fondoCajaSugerido)}" inputmode="decimal" required></label>
        <div>${fila('Cobros en efectivo',q(vista.ingresos))}${fila('Gastos en efectivo',q(vista.gastos))}
-       ${fila('Retiros en efectivo',q(vista.retiros))}<div id="esperado"></div></div>
+       ${fila('Retiros en efectivo',q(vista.retiros))}${lineaFondos(vista)}<div id="esperado"></div></div>
        <label>Efectivo contado (Q)<input type="number" min="0" step=".01" name="contado" inputmode="decimal" required></label>
        <strong role="status"></strong>`}
     ${vigente(previo)?'<label>Motivo<input name="motivo" maxlength="200" required></label>':''}
@@ -132,7 +136,7 @@ export function panelCaja() {
   const fondo=Number(vigente(actual)?actual.fondo:S.config.fondoCajaSugerido);
   return fila(vigente(actual)?'Fondo de apertura':'Fondo sugerido',q(fondo))+
     fila('Cobros en efectivo',q(caja.ingresos))+fila('Gastos en efectivo',q(caja.gastos))+
-    fila('Retiros en efectivo',q(caja.retiros))+
+    fila('Retiros en efectivo',q(caja.retiros))+lineaFondos(caja)+
     '<div class="disponible">'+fila('Debe haber',q(esperado({...caja,fondo})))+'</div>'+
     (actual?resumen(actual):'')+
     (!vigente(actual)||propio(actual)?`<button class="btn-primary full" id="cerrar-caja">${vigente(actual)?'Corregir cierre':'Cerrar caja'}</button>`:'')+
