@@ -11,7 +11,7 @@ registerHooks({
     if (!url.endsWith('/js/firebase.js')) return next(url, ctx);
     return { shortCircuit:true, format:'module', source:
       "export const db={},doc=(...args)=>args.slice(1).join('/')||'registro',collection=doc," +
-      "getDoc=async()=>({exists:()=>true,data:()=>globalThis.cuenta}),getDocs=null," +
+      "getDoc=async()=>({exists:()=>true,data:()=>globalThis.cuenta}),getDocs=async()=>({empty:true})," +
       "onSnapshot=(ref)=>{globalThis.lecturas.push(ref);return ()=>{}},writeBatch=null," +
       "updateDoc=null,serverTimestamp=()=>123,runTransaction=(_,fn)=>fn(globalThis.tx)," +
       "configIncompleta=false,login=null,logout=null,onAuthChange=fn=>fn(null);" };
@@ -166,4 +166,102 @@ test('Transacción simulada de orden con dos teléfonos y pago final', async()=>
   assert.deepEqual(registros.map(x=>x.creadoPorUid),['u1','u2']);
   assert.deepEqual(registros.map(x=>x.correlativo),[1,2]);
   assert.deepEqual(tablas.get('config/contadores'),{seqReg:2,seqOt:1});
+});
+
+const { anularMovimiento, aplicarAnulacion, filaMovimiento } = await import('../js/anulaciones.js');
+const { asegurarDatosIniciales } = await import('../js/state.js');
+const { movimientosOrdenes, aplicarCambio } = await import('../js/orden-modelo.js');
+const responsable={uid:'u1',nombre:'Usuario',perfil:'Usuario',rol:'operador',activo:true,fecha,hora:'13:00'};
+const propio={...ingreso(80),creadoPorUid:'u1',concepto:'Parche',id:'reg1'};
+function prepararUsuario(rol='operador') {
+  reiniciarEstadoSesion();
+  S.usuario={...responsable,rol};
+  S.user={uid:'u1'};
+  S.perfil='Usuario';
+  S.conectado=true;
+}
+function simular(base) {
+  const tablas=new Map(Object.entries(base));
+  globalThis.tx={
+    get:async p=>({data:()=>tablas.get(p),exists:()=>tablas.has(p)}),
+    set:(p,d,opts)=>tablas.set(p,opts?.merge?{...tablas.get(p),...d}:d)
+  };
+  return tablas;
+}
+test('Una cuenta operativa ve instrucciones y el admin puede iniciar desde Registrar',async()=>{
+  prepararUsuario();
+  const cont=vista();
+  renderOperacion(cont);
+  assert.match(cont.innerHTML,/Falta preparar el catálogo/);
+  assert.doesNotMatch(cont.innerHTML,/id="iniciar"/);
+  assert.equal(await asegurarDatosIniciales(),false);
+  prepararUsuario('admin');
+  renderOperacion(cont);
+  assert.match(cont.innerHTML,/id="iniciar"/);
+  const tablas=simular({'config/contadores':{seqReg:11,seqOt:2}});
+  await asegurarDatosIniciales();
+  assert.equal(tablas.get('config/contadores').seqReg,11);
+  S.catalogo=Array.from(tablas).filter(([k,v])=>k.startsWith('catalogo/')&&v.activo)
+    .map(([k,v])=>({...v,id:k.split('/')[1]}));
+  assert.equal(S.catalogo.length,32);
+  renderOperacion(cont);
+  assert.match(cont.innerHTML,/Tarugo vehículo/);
+  assert.equal([...tablas.keys()].some(k=>k.startsWith('registros/')),false);
+  tablas.get('catalogo/svc_01').precioSugerido=29;
+  await asegurarDatosIniciales();
+  assert.equal(tablas.get('catalogo/svc_01').precioSugerido,29);
+});
+test('Se exige motivo y cuenta autorizada y se conserva autor, fecha, estado original y nota',()=>{
+  assert.throws(()=>aplicarAnulacion(propio,null,responsable,'  '),/motivo/);
+  assert.throws(()=>aplicarAnulacion(propio,null,{...responsable,uid:'u2'},'Prueba'),/no puede/);
+  const {cambio}=aplicarAnulacion(propio,null,responsable,'Prueba');
+  assert.deepEqual([cambio.estadoAnterior,cambio.anuladoPorUid,cambio.motivoAnulacion,cambio.fechaAnulacion,
+    cambio.horaAnulacion],['Pagado','u1','Prueba',fecha,'13:00']);
+  const html=filaMovimiento({...propio,...cambio});
+  assert.match(html,/Anulado/);
+  assert.match(html,/Usuario/);
+  assert.match(html,/Prueba/);
+  assert.doesNotMatch(html,/data-anular-reg/);
+});
+test('Trabajos, retiros, gastos y fiados anulados se conservan sin alterar caja ni finanzas',async()=>{
+  prepararUsuario('dueno');
+  const hoy=hoyISO();
+  const filas=[propio,{...propio,tipo:'Gasto',estado:'—'},{...propio,tipo:'Retiro',estado:'—'},
+    {...propio,estado:'Por cobrar',pago:'Pendiente'}].map((r,i)=>({...r,id:'r'+i,fecha:hoy,fechaPago:hoy}));
+  const tablas=simular(Object.fromEntries(filas.map(r=>['registros/'+r.id,r])));
+  for(const r of filas) await anularMovimiento(r,'Prueba');
+  S.registros=Array.from(tablas.values());
+  const {r,registrosHoy}=resumenHoy();
+  assert.equal(registrosHoy.length,4);
+  assert.deepEqual([r.I,r.G,r.Rt,r.P,r.n],[0,0,0,0,0]);
+  assert.equal(informeMensual(S.registros,[],cfg,hoy.slice(0,7)).generado,0);
+});
+test('Revertir un abono modifica la orden y el fiado una sola vez, incluso con dos pantallas',async()=>{
+  prepararUsuario();
+  const pago={...propio,ordenId:'ot',clase:'Abono'};
+  const orden={estado:'Entregado',total:100,pagado:100,revision:4,fechaTrabajo:fecha,entrega:fecha};
+  const tablas=simular({'registros/reg1':pago,'ordenes/ot':orden});
+  const actual=await anularMovimiento(pago,'Duplicado');
+  assert.deepEqual([actual.pagado,actual.saldo,actual.revision],[20,80,5]);
+  assert.equal(movimientosOrdenes([actual]).at(-1).monto,80);
+  assert.equal(actual.bitacora[0].registroId,'reg1');
+  assert.equal(tablas.get('registros/reg1').estado,'Anulado');
+  await assert.rejects(anularMovimiento(pago,'Repetido'),/cambió/);
+  assert.equal(tablas.get('ordenes/ot').saldo,80);
+});
+test('Anular un gasto vinculado deja rastro y no altera cobros del vehículo',()=>{
+  const gasto={...propio,tipo:'Gasto',ordenId:'ot',estado:'—'};
+  const {ajuste}=aplicarAnulacion(gasto,{pagado:90},responsable,'Error');
+  assert.equal(ajuste.pagado,undefined);
+  assert.equal(ajuste.bitacora.length,1);
+});
+test('Una entrega de prueba se cancela solo por gestión sin pagos y conserva su historial',()=>{
+  const o={id:'ot',creadoPorUid:'u1',estado:'Entregado',total:50,pagado:0,fechaTrabajo:fecha};
+  const cancelar={tipo:'estado',estado:'Cancelada',motivo:'Prueba'};
+  assert.throws(()=>aplicarCambio(o,cancelar,responsable),/cerrada/);
+  const {orden}=aplicarCambio(o,cancelar,{...responsable,rol:'admin'});
+  assert.equal(orden.cancelacion.motivo,'Prueba');
+  assert.equal(orden.cancelacion.estadoAnterior,'Entregado');
+  assert.equal(orden.saldo,0);
+  assert.deepEqual(movimientosOrdenes([orden]),[]);
 });

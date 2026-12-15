@@ -1,5 +1,6 @@
 import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
-import { q, dmy, esc, ESTADOS_OT, r2 } from './utils.js';
+import { anularMovimiento, filaMovimiento } from './anulaciones.js';
+import { q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
 import { fila } from './vistas.js';
 import { crearOrden, modificarOrden } from './orden-datos.js';
 import { saldo, cerrada, propias, Aviso } from './orden-modelo.js';
@@ -10,7 +11,9 @@ const gastos = o => r2(S.registros.reduce((n,r)=>r.ordenId === o.id && r.tipo ==
   r.estado !== 'Anulado' ? n+Number(r.monto) : n,0));
 const boton = (id, texto, clase = 'btn-ghost') =>
   `<button type="button" class="${clase}" data-ot="${id}">${texto}</button>`;
-const totales = o => `<div class="ot-totales">
+const totales = o => o.estado==='Cancelada'
+  ? `<p class="texto-anulado">Orden cancelada · Total original ${q(o.total)}</p>`
+  : `<div class="ot-totales">
   <div>Total<b>${q(o.total)}</b></div><div>Pagado<b>${q(o.pagado)}</b></div>
   <div>Saldo<b>${q(saldo(o))}</b></div></div>`;
 
@@ -95,10 +98,29 @@ function nueva(main) {
   });
 }
 
+export function solicitarAnulacion(r,orden=null) {
+  const aviso = r.ordenId && r.tipo==='Trabajo'
+    ? 'El abono se descontará de caja y el saldo del vehículo aumentará en ' + q(r.monto) + '.'
+    : 'Este movimiento dejará de contar en los totales. El original quedará en el historial.';
+  const d=ventana('Anular movimiento', `${fila(r.concepto,q(r.monto),[dmy(r.fecha),r.hora,r.perfil,r.pago].join(' · '))}
+    <p>${esc(aviso)}</p>
+    <form><label>Motivo de anulación<input name="motivo" required maxlength="200" placeholder="Por ejemplo, registro de prueba"></label>
+      <button class="btn-primary full confirmar-anulacion">Confirmar anulación</button>
+      ${boton('volver','Volver sin anular')}</form>`);
+  d.querySelector('[data-ot="volver"]').onclick=()=>orden?abrirOrden(orden):d.close();
+  enviar(d, datos=>anularMovimiento(r,datos.motivo), actual=>{
+    if (orden && actual) abrirOrden(actual);
+    else d.close();
+    toast('Movimiento anulado. Se conservó en el historial.');
+  });
+}
+
 export function abrirOrden(o) {
   const editable=!cerrada(o);
   const cobrable=saldo(o)>0 && o.estado!=='Cancelada';
-  const items=(o.items||[]).filter(x=>!x.anulado);
+  const items=o.items||[];
+  const vinculados=S.registros.filter(r=>r.ordenId===o.id);
+  const puedeCancelar = o.estado!=='Cancelada' && (puedeVerFinanzas() || (editable && propias(S.usuario,o)));
   const d=ventana(o.codigo,`<h3>${etiqueta(o)}</h3>
     <div>${esc(o.cliente)} · ${esc(o.telefono)}</div>
     <p>${esc(o.motivo)}</p>
@@ -106,29 +128,40 @@ export function abrirOrden(o) {
     ${totales(o)}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
     <div class="ot-cab"><h3>Servicios</h3>${editable?boton('servicio','+ Agregar'):''}</div>
-    ${items.map(x=>`<div class="line"><span>${esc(x.concepto)} × ${esc(x.cantidad)}
+    ${items.map(x=>`<div class="line ${x.anulado?'texto-anulado':''}"><span>${esc(x.concepto)} × ${esc(x.cantidad)}
+      ${x.anulado?`<small>Anulado · ${esc([x.anuladoPor,dmy(x.fechaAnulacion),x.horaAnulacion,x.motivoAnulacion].filter(Boolean).join(' · '))}</small>`:''}
       <small>${esc([x.perfil,x.nota].filter(Boolean).join(' · '))}</small></span>
-      <b>${q(x.monto)}</b>${editable && propias(S.usuario,x)?
+      <b>${q(x.monto)}</b>${editable && !x.anulado && propias(S.usuario,x)?
         `<button class="btn-ghost-sm" data-anular="${esc(x.id)}">Anular</button>`:''}</div>`).join('') ||
       '<p class="muted-sm">Puedes agregar los servicios a medida que avance el diagnóstico.</p>'}
+    ${vinculados.length?`<h3>Movimientos de caja</h3>${vinculados.map(r=>filaMovimiento(r)).join('')}`:''}
     ${fila('Gastos vinculados',q(gastos(o)))}
     ${puedeVerFinanzas() && o.estado!=='Cancelada' ? fila('Margen directo',q(o.total-gastos(o)),'Total de servicios menos gastos vinculados.') : ''}
+    ${puedeCancelar ? (o.pagado>0?
+      '<p class="muted-sm">Para cancelar la orden, primero hay que anular sus cobros. Revisa los movimientos de caja.</p>':
+      boton('cancelar','Cancelar orden','btn-ghost anular')):''}
     <div class="ot-cab"><h3>Bitácora</h3>${editable?boton('nota','+ Avance'):''}</div>
     ${[...(o.bitacora || [])].reverse().map(x=>fila(x.texto,x.hora,dmy(x.fecha)+' · '+x.perfil)).join('')}`);
   d.querySelectorAll('[data-ot]').forEach(b=>b.onclick=()=>cambiar(o,b.dataset.ot));
+  d.querySelectorAll('[data-anular-reg]').forEach(b=>b.onclick=()=>{
+    const r=vinculados.find(x=>x.id===b.dataset.anularReg);
+    if (r) solicitarAnulacion(r,o);
+  });
   d.querySelectorAll('[data-anular]').forEach(b=>b.onclick=()=>cambiar(o,'anular',b.dataset.anular));
 }
 
 function cambiar(o,tipo,id) {
   const servicios=serviciosActivos();
   const titulos={estado:'Cambiar estado', nota:'Agregar avance', servicio:'Agregar servicio',
-    cobro:'Registrar cobro', anular:'Anular servicio'};
-  const opciones = ESTADOS_OT.filter(s=>s!==o.estado && (s!=='Cancelada' || (propias(S.usuario,o)&&!o.pagado)));
+    cobro:'Registrar cobro', anular:'Anular servicio',cancelar:'Cancelar orden'};
+  const opciones = ESTADOS_OT.filter(s=>s!==o.estado && s!=='Cancelada');
   const campos={
+    cancelar:`<p>Se conservarán la orden y la bitácora. La orden dejará de sumar a trabajos y fiados.</p>
+      ${gastos(o)>0?`<p class="alert-err">Los gastos vinculados (${q(gastos(o))}) seguirán registrados. Si también eran de prueba, anúlalos por separado.</p>`:''}
+      <label>Motivo de cancelación<input name="motivo" required maxlength="200"></label>`,
     nota:'<label>Avance<textarea name="nota" required maxlength="200"></textarea></label>',
     estado:`<label>Nuevo estado<select name="estado" required><option value="">Selecciona un estado</option>
       ${opciones.map(s=>`<option>${s}</option>`).join('')}</select></label>
-      <label hidden id="motivo">Motivo de cancelación<input name="motivo" maxlength="200"></label>
       <p id="entrega" hidden>El vehículo quedará entregado. El saldo de ${q(saldo(o))} pasará a fiados.</p>`,
     anular:`<p>${esc(o.items?.find(x=>x.id===id)?.concepto)}</p>
       <label>Motivo<input name="motivo" required maxlength="200"></label>`,
@@ -147,13 +180,11 @@ function cambiar(o,tipo,id) {
       <b id="total-servicio"></b><label>Nota<input name="nota" maxlength="200"></label>`
   };
   const d=ventana(titulos[tipo]+' · '+o.codigo,`<form>${campos[tipo]}
-    <button class="btn-primary full">${tipo==='cobro'?'Guardar cobro en caja':'Guardar'}</button>
+    <button class="btn-primary full">${tipo==='cobro'?'Guardar cobro en caja':tipo==='cancelar'?'Confirmar cancelación':tipo==='anular'?'Confirmar anulación':'Guardar'}</button>
     ${boton('volver','Volver a la orden')}</form>`);
   const f=d.querySelector('form').elements;
   d.querySelector('[data-ot="volver"]').onclick=()=>abrirOrden(o);
   if(tipo==='estado') f.estado.onchange=()=>{
-    f.motivo.required=f.estado.value==='Cancelada';
-    d.querySelector('#motivo').hidden=!f.motivo.required;
     d.querySelector('#entrega').hidden=f.estado.value!=='Entregado'||!saldo(o);
   };
   const servicio=()=>servicios.find(s=>s.id===f.catalogoId.value);
@@ -173,7 +204,7 @@ function cambiar(o,tipo,id) {
     };
     f.cantidad.oninput=f.importe.oninput=f.precio.onchange=calcular;
   }
-  enviar(d,datos=>modificarOrden(o,{...datos,tipo,id,unitario:datos.precio==='unidad',
+  enviar(d,datos=>modificarOrden(o,tipo==='cancelar' ? {tipo:'estado',estado:'Cancelada',motivo:datos.motivo} : {...datos,tipo,id,unitario:datos.precio==='unidad',
     precioVisto:tipo==='servicio'?servicio()?.precioSugerido:undefined}),actualizada=>{
       if(S.tab==='ot') filtro=cerrada(actualizada)?2:0;
       if(S.tab==='ot') renderOrdenes(document.getElementById('main-view'));

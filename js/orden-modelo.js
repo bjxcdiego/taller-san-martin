@@ -38,7 +38,9 @@ function importe(n) {
 export function aplicarCambio(original, accion, autor) {
   const o = {...original, items: [...(original.items || [])]};
   let mensaje, cobro;
-  exigir(!cerrada(o) || (o.estado === 'Entregado' && accion.tipo === 'cobro'),
+  const cancelarEntrega = o.estado === 'Entregado' && accion.tipo === 'estado' &&
+    accion.estado === 'Cancelada' && gestionaNegocio(autor.rol);
+  exigir(!cerrada(o) || cancelarEntrega || (o.estado === 'Entregado' && accion.tipo === 'cobro'),
     'La orden ya está cerrada.');
   switch (accion.tipo) {
     case 'estado': {
@@ -48,6 +50,7 @@ export function aplicarCambio(original, accion, autor) {
         exigir(!o.pagado, 'La orden tiene pagos. Revisa la caja antes de cancelarla.');
         exigir(propias(autor, o), 'Solo quien abrió la orden o la administración puede cancelarla.');
         exigir(texto(accion.motivo), 'Escribe el motivo de cancelación.');
+        o.cancelacion = {...autor,motivo:texto(accion.motivo),estadoAnterior:o.estado};
       }
       if (estado === 'Entregado') o.entrega = autor.fecha;
       if (estado === 'Entregado' || estado === 'Listo') {
@@ -83,8 +86,9 @@ export function aplicarCambio(original, accion, autor) {
       exigir(i >= 0 && propias(autor,o.items[i]), 'No puedes anular ese trabajo.');
       const motivo = texto(accion.motivo);
       exigir(motivo, 'Indica por qué se anula el trabajo.');
-      o.items[i] = {...o.items[i], anulado:true, motivoAnulacion:motivo, anuladoPorUid:autor.uid};
-      mensaje = 'Anuló ' + o.items[i].concepto + ' · ' + motivo;
+      o.items[i] = {...o.items[i], anulado:true, motivoAnulacion:motivo, anuladoPorUid:autor.uid,
+        anuladoPor:autor.perfil,fechaAnulacion:autor.fecha,horaAnulacion:autor.hora};
+      mensaje = 'Anuló ' + o.items[i].concepto + ' · ' + q(o.items[i].monto) + ' · ' + motivo;
       break;
     }
     case 'cobro': {
@@ -106,7 +110,7 @@ export function aplicarCambio(original, accion, autor) {
     exigir(o.total >= (o.pagado || 0), 'El total quedaría por debajo de los abonos recibidos.');
     exigir(o.estado !== 'Listo' || o.total > 0, 'Vuelve a En proceso antes de quitar el último servicio.');
   }
-  o.saldo = saldo(o);
+  o.saldo = o.estado === 'Cancelada' ? 0 : saldo(o);
   o.revision = (o.revision || 0) + 1;
   o.bitacora = [...(o.bitacora || []), {...autor, texto:mensaje}];
   return {orden:o, cobro};

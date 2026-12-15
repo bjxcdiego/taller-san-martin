@@ -86,3 +86,16 @@ body:has(.ot-modal[open]) { overflow:hidden }
 .ot-modal :is(form,label) { min-width:0; grid-template-columns:minmax(0,1fr) }
 .ot-modal[aria-busy=true] form { opacity:.55; pointer-events:none }
 .ot-modal .btn-primary:disabled { cursor:progress }
+
+/* Historial y anulaciones */
+.mov { display:grid; gap:5px; padding:14px 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere }
+.mov-cab { display:flex; align-items:baseline; justify-content:space-between; gap:10px }
+.mov-cab b { white-space:nowrap }
+.mov small { color:var(--text-muted) }
+.mov .anular { justify-self:end }
+.anular { color:#a43825; border-color:#e7c4bf; min-height:38px }
+.mov-anulado .mov-cab { color:var(--text-muted); text-decoration:line-through }
+.mov-anulado p, .texto-anulado { color:#8b3020; padding:8px 10px; margin:3px 0; background:#fff4f1; border-radius:8px; font-size:13px }
+.ot-modal .confirmar-anulacion { background:#9f3625; color:#fff }
+.ot-modal .confirmar-anulacion:hover:not(:disabled) { background:#852d1f }
+.inicio-catalogo { max-width:580px }

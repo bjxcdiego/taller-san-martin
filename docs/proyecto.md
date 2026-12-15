@@ -55,8 +55,16 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucursales y gestión compleja de proveedores. Se revisarán los avances antes de integrar en la rama principal.
 
 
-## Prueba de la versión 0.2
+## Prueba de la versión 0.2.1
 
-Para probar sin generar movimientos de dinero, el administrador puede crear una orden con un nombre ficticio, teléfono de prueba, motivo y una placa de ejemplo. Agrega dos tarugos, comprueba el total de Q50 si se mantiene la tarifa original y guarda un avance. Para cerrar la prueba, selecciona Cambiar estado, Cancelada y escribe el motivo. La orden permanece en Cerradas y no se contabiliza. No registres un pago de prueba en la caja de producción.
+Para probar sin generar movimientos de dinero, el administrador puede crear una orden con un nombre ficticio, teléfono de prueba, motivo y una placa de ejemplo. Agrega dos tarugos, comprueba el total de Q50 si se mantiene la tarifa original y guarda un avance. Para cerrar la prueba, selecciona Cancelar orden y escribe el motivo. La orden permanece en Cerradas y no se contabiliza. No registres un pago de prueba en la caja de producción.
 
 En una orden real, Registrar cobro acepta el importe recibido. La entrega es una acción independiente. Para cobrar el resto después de entregar, abre Hoy / Caja, Fiados pendientes y Ver orden y cobrar. Los pagos anteriores se mantienen en la bitácora. Una orden con abonos no permite la cancelación directa.
+
+
+## Historial y anulaciones
+
+- Registrar muestra la preparación inicial si la colección de catálogo está vacía. El administrador crea los documentos faltantes en una transacción. La carga conserva los contadores y las tarifas existentes.
+- Hoy / Caja muestra los movimientos de hoy, el historial y los anulados. El registro original conserva su importe y la corrección añade el estado anterior, autor, fecha, hora y motivo. Los informes excluyen los anulados.
+- Al anular un cobro de una orden, una sola transacción modifica el movimiento, la bitácora y el saldo. Si ya se entregó el vehículo, el importe vuelve a quedar pendiente. Anular un gasto vinculado cambia los gastos y el margen de la orden, sin alterar el dinero cobrado.
+- Cancelar una orden conserva el historial y elimina su saldo de los fiados. Los gastos asociados se mantienen hasta que se revisen por separado. El dueño o el administrador pueden cancelar una entrega sin cobros vigentes. Un operador puede cancelar sus órdenes abiertas sin cobros y anular sus propios servicios, trabajos y gastos.

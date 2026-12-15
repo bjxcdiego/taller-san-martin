@@ -167,7 +167,12 @@ async function renderVistaActiva() {
   if (!main) return;
 
   if (S.tab === 'reg') {
-    renderOperacion(main);
+    try {
+      renderOperacion(main);
+    } catch (error) {
+      console.error('No se pudo abrir Registrar', error);
+      main.textContent = 'No se pudo mostrar Registrar. Actualiza la página y revisa si hay tarifas en Administrar.';
+    }
     return;
   }
 
@@ -312,6 +317,7 @@ function init() {
     document.querySelector?.('#orden-modal')?.remove();
     reiniciarEstadoSesion();
     resetFormulario(false);
+    $('main-view').removeAttribute?.('data-filtro-caja');
     $('main-view').replaceChildren();
     $('form-login').reset();
     $('toast').classList.remove('on');

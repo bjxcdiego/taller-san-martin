@@ -3,6 +3,22 @@ import { db, doc, updateDoc } from './firebase.js';
 import { q, esc, toast } from './utils.js';
 import { panel, fila } from './vistas.js';
 
+export function enlazarInicio(main) {
+  const inicio = main.querySelector('#iniciar');
+  if (!inicio) return;
+  inicio.onclick = async () => {
+    if (!confirm('¿Preparar el catálogo, perfiles, ajustes y gastos fijos que falten? No se crean movimientos de dinero.')) return;
+    inicio.disabled = true;
+    try {
+      await asegurarDatosIniciales();
+      toast('Datos iniciales revisados. Abre Registrar para ver el catálogo.');
+    } catch (error) {
+      toast(error.code === 'permission-denied' ? 'Firebase no permitió preparar el catálogo. Verifica la cuenta administradora.' :
+        'No se completó la carga inicial. Revisa tu conexión.',true);
+    } finally { inicio.disabled = false; }
+  };
+}
+
 export function renderAdmin(main) {
   if (!puedeVerFinanzas()) return main.replaceChildren();
   const tarifas = S.catalogo.filter(i => i.rapido && i.activo !== false);
@@ -16,17 +32,7 @@ export function renderAdmin(main) {
     panel('Configuración actual', fila('Fondo sugerido',q(S.config.fondoCajaSugerido)) +
       fila('Reserva',S.config.reservaPct*100 + '%') + fila('Reinversión',S.config.reinversionPct*100 + '%') +
       fila('Comisión de tarjeta',S.config.comisionPct*100 + '%'));
-  const inicio = main.querySelector('#iniciar');
-  if (inicio) inicio.onclick = async () => {
-    if (!confirm('¿Crear catálogo, perfiles, gastos fijos y ajustes iniciales que falten en Firebase?')) return;
-    inicio.disabled = true;
-    try {
-      await asegurarDatosIniciales();
-      toast('Carga inicial revisada.');
-    } catch {
-      toast('No se completó la carga inicial.',true);
-    } finally { inicio.disabled = false; }
-  };
+  enlazarInicio(main);
   main.querySelectorAll('form').forEach((form,i) => {
     form.onsubmit = async e => {
       e.preventDefault();

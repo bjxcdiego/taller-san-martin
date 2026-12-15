@@ -6,12 +6,12 @@ import {
   db,
   doc,
   runTransaction,
-  updateDoc,
   collection,
   serverTimestamp
 } from './firebase.js';
 import {
   S,
+  esAdmin,
   serviciosActivos,
   gastosActivos,
   puedeVerFinanzas
@@ -33,6 +33,8 @@ import {
   svgIcon
 } from './utils.js';
 
+import { enlazarInicio } from './admin.js';
+import { anularMovimiento } from './anulaciones.js';
 import { ilustracion } from './ilustraciones.js';
 
 const op = {
@@ -110,10 +112,24 @@ function cambiarCantidad(delta) {
 export function renderOperacion(contenedor) {
   if (!contenedor) return;
 
+  if (!S.catalogo.length) {
+    contenedor.innerHTML = `<h1>Registrar</h1><section class="card inicio-catalogo">
+      <h2>Falta preparar el catálogo</h2>
+      <p>${esAdmin() ? 'Carga las 8 tarifas rápidas, los servicios por categoría y los gastos del taller. Esto no registra ventas.' :
+        'Pídele a Diego que entre con su cuenta de administrador y pulse Preparar catálogo inicial. Las tarifas aparecerán aquí.'}</p>
+      ${esAdmin()?'<button id="iniciar" class="btn-primary btn-lg">Preparar catálogo inicial</button>':''}
+    </section>`;
+    enlazarInicio(contenedor);
+    return;
+  }
+
   const esTrabajo = op.modo === 'Trabajo';
   const servicios = serviciosActivos();
   const gastos = gastosActivos().filter(g => g.nombre !== RET || puedeVerFinanzas());
   const rapidos = servicios.filter((s) => s.rapido);
+  const grupos = [...new Set([...CATEGORIAS_SVC,...servicios.map(s=>s.categoria)])]
+    .filter(c=>c && servicios.some(s=>s.categoria===c && !s.rapido));
+  if (grupos.length && !grupos.includes(op.catActiva)) op.catActiva = grupos[0];
   const porCat = servicios.filter((s) => s.categoria === op.catActiva && !s.rapido);
   const todosCat = porCat.length ? porCat : servicios.filter((s) => s.categoria === op.catActiva);
 
@@ -164,7 +180,7 @@ export function renderOperacion(contenedor) {
               <span class="card-title">Por categoría</span>
             </div>
             <div class="pill-row" role="tablist">
-              ${CATEGORIAS_SVC.map((c) => `
+              ${grupos.map((c) => `
                 <button type="button" class="pill ${op.catActiva === c ? 'active' : ''}" data-cat="${esc(c)}">
                   ${esc(c)}
                 </button>
@@ -600,8 +616,7 @@ async function guardarMovimiento(contenedor) {
       fn: async () => {
         if (S.user?.uid !== usuario) return;
         try {
-          await updateDoc(ref, { estado: 'Anulado', motivoAnulacion: 'Deshecho por usuario',
-            anuladoPor: registro.perfil, anuladoPorUid: usuario, anuladoEn: serverTimestamp() });
+          await anularMovimiento({...registro, id:ref.id}, 'Deshacer inmediatamente después de guardar');
           toast('Registro anulado.');
         } catch {
           toast('No se pudo anular. Revisa la caja.', true);

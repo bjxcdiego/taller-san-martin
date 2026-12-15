@@ -9,7 +9,7 @@ import {
   getDocs,
   collection,
   onSnapshot,
-  writeBatch,
+  runTransaction,
   serverTimestamp
 } from './firebase.js';
 import { RET, hoyISO, r2 } from './utils.js';
@@ -392,49 +392,17 @@ export const PERFILES_INICIALES = [
 export async function asegurarDatosIniciales() {
   if (!esAdmin()) return false;
 
-  const [catSnap, perSnap, cfgSnap, cntSnap, fijSnap] = await Promise.all([
-    getDocs(collection(db, 'catalogo')),
-    getDocs(collection(db, 'perfiles')),
-    getDoc(doc(db, 'config', 'general')),
-    getDoc(doc(db, 'config', 'contadores')),
-    getDocs(collection(db, 'gastos_fijos'))
+  if (!S.conectado) throw new Error('Sin conexión');
+  const [catSnap, perSnap, fijSnap] = await Promise.all([
+    getDocs(collection(db,'catalogo')), getDocs(collection(db,'perfiles')),
+    getDocs(collection(db,'gastos_fijos'))
   ]);
-
-  const batch = writeBatch(db);
-  let cambios = 0;
-
-  if (!cfgSnap.exists()) {
-    batch.set(doc(db, 'config', 'general'), {
-      ...CONFIG_DEFECTO,
-      actualizadoEn: serverTimestamp()
-    });
-    cambios++;
-  }
-
-  if (!cntSnap.exists()) {
-    batch.set(doc(db, 'config', 'contadores'), {
-      seqReg: 0,
-      seqOt: 0
-    });
-    cambios++;
-  }
-
-  if (perSnap.empty) {
-    PERFILES_INICIALES.forEach((p) => {
-      const { id, ...datos } = p;
-      batch.set(doc(db, 'perfiles', id), datos);
-      cambios++;
-    });
-  }
-
-  if (catSnap.empty) {
-    CATALOGO_INICIAL.forEach((item) => {
-      const { id, ...datos } = item;
-      batch.set(doc(db, 'catalogo', id), datos);
-      cambios++;
-    });
-  }
-
+  const pendientes = [
+    ['config', {id:'general',...CONFIG_DEFECTO,actualizadoEn:serverTimestamp()}],
+    ['config', {id:'contadores',seqReg:0,seqOt:0}]
+  ];
+  if (perSnap.empty) pendientes.push(...PERFILES_INICIALES.map(p=>['perfiles',p]));
+  if (catSnap.empty) pendientes.push(...CATALOGO_INICIAL.map(c=>['catalogo',c]));
   if (fijSnap.empty) {
     const mesInicio = hoyISO().slice(0, 7) + '-01';
     const fijosBase = [
@@ -444,16 +412,19 @@ export async function asegurarDatosIniciales() {
       { id: 'fij_tel', concepto: 'Teléfono / internet', categoria: 'Servicios', montoMensual: 0, desde: mesInicio, hasta: '', notas: '', activo: true },
       { id: 'fij_sueldo', concepto: 'Sueldo del tío', categoria: 'Sueldos', montoMensual: 0, desde: mesInicio, hasta: '', notas: 'Monto mensual', activo: true }
     ];
-    fijosBase.forEach((f) => {
-      const { id, ...datos } = f;
-      batch.set(doc(db, 'gastos_fijos', id), datos);
-      cambios++;
-    });
+    pendientes.push(...fijosBase.map(f=>['gastos_fijos',f]));
   }
 
-  if (cambios > 0) {
-    await batch.commit();
-    return true;
-  }
-  return false;
+  // Si otro teléfono acaba de guardar algo, nunca reiniciar contadores ni pisar precios.
+  return runTransaction(db,async tx=>{
+    const refs=pendientes.map(([coleccion,item])=>doc(db,coleccion,item.id));
+    const leidos=await Promise.all(refs.map(ref=>tx.get(ref)));
+    let cambios=0;
+    pendientes.forEach(([, {id,...datos}],i)=>{
+      if (leidos[i].exists()) return;
+      tx.set(refs[i],datos);
+      cambios++;
+    });
+    return cambios>0;
+  });
 }
