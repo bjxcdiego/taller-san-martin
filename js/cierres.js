@@ -1,5 +1,6 @@
 import { S, resumenHoy } from './state.js';
-import { q, dmy } from './utils.js';
+import { abrirOrden } from './ordenes.js';
+import { q, dmy, esc } from './utils.js';
 import { indicadores, fila, panel } from './vistas.js';
 
 export function renderCierres(main) {
@@ -17,7 +18,12 @@ export function renderCierres(main) {
       '<input id="contado" type="number" min="0" step="0.01" inputmode="decimal"></div>' +
       '<p role="status" id="diferencia">El recuento es de consulta. Aún no guarda cierres.</p>') +
     panel('Movimientos registrados hoy', registrosHoy.map(linea).join('') || 'Todavía no hay movimientos.') +
-    panel('Fiados pendientes', pendientes.map(linea).join('') || 'No hay fiados pendientes.');
+    panel('Fiados pendientes', pendientes.map(x=>linea(x) + (x.ordenId ?
+      '<button class="btn-ghost" data-cobrar="'+esc(x.ordenId)+'">Ver orden y cobrar</button>' : '')).join('') || 'No hay fiados pendientes.');
+  main.querySelectorAll('[data-cobrar]').forEach(btn=>btn.onclick=()=>{
+    const o = S.ordenes.find(x=>x.id===btn.dataset.cobrar);
+    if(o) abrirOrden(o);
+  });
   main.querySelector('#contado').oninput = e => {
     const diferencia = Math.round((e.target.valueAsNumber - esperado)*100)/100;
     main.querySelector('#diferencia').textContent = !e.target.value || !e.target.validity.valid

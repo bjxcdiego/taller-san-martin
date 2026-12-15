@@ -14,6 +14,7 @@ import {
 } from './firebase.js';
 import { RET, hoyISO, r2 } from './utils.js';
 
+import { movimientosOrdenes } from './orden-modelo.js';
 import { gestionaNegocio, esServicio } from './negocio.js';
 
 export const CONFIG_DEFECTO = {
@@ -92,6 +93,10 @@ export function ordenesActivasCount() {
 
 /* =================== RESUMEN DIARIO (CAJA / HOY) =================== */
 
+export function movimientos() {
+  return [...S.registros, ...movimientosOrdenes(S.ordenes)];
+}
+
 export function resumenHoy() {
   const hoy = hoyISO();
   const r = {
@@ -101,8 +106,8 @@ export function resumenHoy() {
   const registrosHoy = [];
   const pendientes = [];
 
-  for (const reg of S.registros) {
-    if (reg.fecha === hoy) registrosHoy.push(reg);
+  for (const reg of movimientos()) {
+    if (reg.fecha === hoy && !(reg.ordenId && reg.estado === 'Por cobrar')) registrosHoy.push(reg);
     if (reg.estado === 'Anulado') continue;
 
     const m = Number(reg.monto) || 0;

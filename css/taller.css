@@ -56,3 +56,33 @@ details summary { cursor:pointer; font-weight:700; padding:8px 0 }
 .form-card .pay-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .version { color:var(--text-muted); text-align:center; font-size:12px; margin:18px 0 0 }
 .nav-btn.active .nav-badge { background:var(--brand); color:white }
+
+/* Órdenes de trabajo */
+.ot-cab { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px }
+.ot-cab :is(h1,h2,h3) { margin:0 }
+.ot-filtros { margin-bottom:18px }
+.ot-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr)); gap:16px }
+.ot-grid .card { display:flex; flex-direction:column; margin:0 }
+.ot-grid h2 { margin:2px 0 6px }
+.ot-grid p { flex:1; margin:6px 0 0 }
+.ot-grid .card .btn-ghost, .ot-modal button { min-height:42px }
+.ot-listo { color:var(--ok); background:var(--ok-soft) }
+.ot-totales { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; padding:14px 10px; background:var(--surface-2); border-radius:12px; margin:14px 0; color:var(--text-muted); font-size:12px }
+.ot-totales b { display:block; font-size:clamp(14px,2vw,17px); color:var(--brand); margin-top:4px }
+.ot-totales div:last-child b { color:#aa4300 }
+.ot-modal { color:var(--brand); width:min(94vw,488px); max-height:92dvh; border:none; border-radius:18px; padding:20px; box-shadow:var(--shadow-lg); overflow-wrap:anywhere; overscroll-behavior:contain }
+.ot-modal::backdrop { background:rgba(5,30,44,.52) }
+body:has(.ot-modal[open]) { overflow:hidden }
+.ot-modal h3 { margin:10px 0 5px }
+.ot-modal .ot-cab:not(:first-child) { margin:16px 0 6px }
+.ot-modal .line { font-size:14px }
+.ot-modal form,.ot-modal label { display:grid; gap:8px }
+.ot-modal form { gap:14px }
+.ot-modal label { font-size:13px; font-weight:700 }
+.ot-modal :is(input,textarea,select) { width:100%; min-width:0; min-height:44px; font-size:16px; font-weight:400; padding:9px; border:1px solid var(--border-strong); border-radius:10px; background:white; color:var(--brand) }
+.ot-modal :is(input[readonly],select[disabled]) { background:var(--bg) }
+.ot-modal form small { color:var(--text-muted) }
+.ot-par { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:10px }
+.ot-modal :is(form,label) { min-width:0; grid-template-columns:minmax(0,1fr) }
+.ot-modal[aria-busy=true] form { opacity:.55; pointer-events:none }
+.ot-modal .btn-primary:disabled { cursor:progress }

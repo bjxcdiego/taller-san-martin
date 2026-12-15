@@ -1,4 +1,4 @@
-import { S, puedeVerFinanzas } from './state.js';
+import { S, puedeVerFinanzas, movimientos } from './state.js';
 import { q, hoyISO, MESES, esc } from './utils.js';
 import { informeMensual } from './negocio.js';
 import { indicadores, fila, panel } from './vistas.js';
@@ -10,7 +10,7 @@ export function renderFinanzas(main) {
   const mes = periodo || actual;
   const [y, m] = mes.split('-').map(Number);
   const anterior = new Date(Date.UTC(y, m-2, 1)).toISOString().slice(0,7);
-  const informe = p => informeMensual(S.registros, S.gastosFijos, S.config, p);
+  const informe = p => informeMensual(movimientos(), S.gastosFijos, S.config, p);
   const r = informe(mes);
   const previo = informe(anterior);
   const delta = Math.abs(r.cobrado - previo.cobrado);
@@ -26,7 +26,7 @@ export function renderFinanzas(main) {
       ['Gastos puntuales',q(r.gastos)],['Fijos y sueldos',q(r.costos)]]) +
     panel('Cómo va el taller', aviso + '<p>' + esc(resumen) + '</p>' +
       (mes === actual ? '<small>El mes actual sigue abierto. La comparación usa el mes anterior completo.</small>' : '') +
-      fila('Trabajos registrados', r.trabajos, 'Cada operación cuenta una vez, aunque incluya varios servicios.') +
+      fila('Trabajos registrados', r.trabajos, 'Cada orden se cuenta una vez al marcarla lista o entregada. Los pagos no suman trabajos.') +
       fila('Generado en trabajos',q(r.generado),'Incluye fiados del mes. Los abonos solo suman al cobro.') +
       fila('Por cobrar hoy',q(r.pendiente),'Fiados pendientes de todos los meses.') +
       fila('Comisiones de tarjeta',q(r.comisiones),'Ya descontadas de la ganancia neta.')) +

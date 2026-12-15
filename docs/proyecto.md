@@ -30,16 +30,16 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 | usuarios/{uid} | Nombre, rol y estado activo. Roles admin, dueno y operador. |
 | catalogo/{id} | Tipo, nombre, categoría, activo, precioSugerido, rapido y pideNota. El administrador puede inicializar las colecciones vacías explícitamente. |
 | config/general | Fondo sugerido, días retroactivos, días de trabajo y tasas en fracciones. Los valores iniciales aplican cuando falta configuración. |
-| config/contadores | seqReg se incrementa junto con el movimiento. seqOt queda para las órdenes. |
+| config/contadores | seqReg se incrementa junto con el movimiento. seqOt se incrementa al crear cada orden. |
 | registros/{id} | Fecha y hora locales, tipo, estado, monto en Q, pago, fechaPago, comisión, autor, nota, placa, modelo y ordenId opcional. El campo lineas guarda catálogo, concepto, cantidad y monto de cada servicio. Se conservan los totales del formato anterior. |
-| ordenes/{id} | Consulta de vehículos activos. En la fase de edición cada servicio y evento deberá conservar su autor. Estado del vehículo y saldo serán independientes. |
+| ordenes/{id} | Consulta de vehículos activos. Cada servicio y avance conserva su autor. La revisión de la orden se comprueba antes de guardar para evitar cambios sobre una copia anterior. Estado del vehículo y saldo serán independientes. |
 | gastos_fijos/{id} | Se leen los montos mensuales vigentes del esquema anterior. Pendiente registrar la factura real de cada mes y la vigencia de sueldos. |
 | cierres/{id} | Se leen los cierres existentes. Falta guardar el arqueo, la diferencia, la autoría y las correcciones posteriores. |
 
 ## Reglas de operación y dinero
 
 1. El efectivo comienza seleccionado. Los servicios rápidos aplican tarifa por cantidad. En servicios variables se introduce el total. Un fiado requiere identificación del cliente en la nota.
-2. Una operación con varias líneas suma un trabajo en el indicador de operaciones. Los análisis por servicio usarán las líneas y cantidades. Los anticipos, abonos y saldos se identificarán mediante clase. El flujo de órdenes deberá generar el trabajo una sola vez y separar sus cobros.
+2. Una operación con varias líneas suma un trabajo en el indicador de operaciones. Los análisis por servicio usarán las líneas y cantidades. El primer cambio a Listo o Entregado determina el mes del trabajo. Cada orden se cuenta una vez. Cada pago se suma a la caja en su propia fecha. Los saldos de vehículos entregados aparecen en fiados hasta completar los pagos.
 3. Generado usa la fecha del trabajo. Cobrado usa la fecha de pago. Los fiados abiertos se presentan como deuda actual de todos los meses. Un movimiento anulado se excluye de los importes.
 4. Efectivo esperado equivale al fondo más los cobros en efectivo menos gastos y retiros en efectivo. Un gasto vinculado a un vehículo se carga una sola vez en el negocio.
 5. La ganancia del mes usa cobros, gastos puntuales, comisiones y costos fijos. Los retiros reducen el disponible del dueño. La reserva y reinversión se calculan sobre el resultado positivo después del impuesto configurado. Los importes de distribución son estimaciones con los ajustes actuales. Pendiente registrar apartados reales y conservar los porcentajes de cada período.
@@ -48,8 +48,15 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 ## Siguientes comprobaciones
 
 - Verificar la aplicación en navegador móvil y de escritorio y el comportamiento de las tres cuentas en un entorno Firebase de prueba. Confirmar que el dueño puede editar precios y el operador registrar sin modificar datos administrativos. Comprobar la autoría al editar. No se cambiaron las reglas desplegadas.
-- Completar ingreso de vehículos con cliente, teléfono, motivo y placa o descripción. Conservar Recibido, Esp. repuesto, En proceso, Listo, Entregado y Cancelada. Completar bitácora, pagos parciales y fiados sin duplicar ingresos.
+- Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Completar las correcciones de pagos y el cobro de los fiados independientes.
 - Completar el cierre y sus correcciones, fijar datos mensuales de gastos reales y porcentajes, integrar el informe anual, la meta de ahorro y los respaldos.
 - Comprobar simultaneidad y reconexión antes de habilitar registros sin internet. La transacción actual necesita conexión. Las notificaciones quedan como mejora opcional.
 
 El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucursales y gestión compleja de proveedores. Se revisarán los avances antes de integrar en la rama principal.
+
+
+## Prueba de la versión 0.2
+
+Para probar sin generar movimientos de dinero, el administrador puede crear una orden con un nombre ficticio, teléfono de prueba, motivo y una placa de ejemplo. Agrega dos tarugos, comprueba el total de Q50 si se mantiene la tarifa original y guarda un avance. Para cerrar la prueba, selecciona Cambiar estado, Cancelada y escribe el motivo. La orden permanece en Cerradas y no se contabiliza. No registres un pago de prueba en la caja de producción.
+
+En una orden real, Registrar cobro acepta el importe recibido. La entrega es una acción independiente. Para cobrar el resto después de entregar, abre Hoy / Caja, Fiados pendientes y Ver orden y cobrar. Los pagos anteriores se mantienen en la bitácora. Una orden con abonos no permite la cancelación directa.

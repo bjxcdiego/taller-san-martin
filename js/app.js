@@ -309,6 +309,7 @@ function init() {
 
   onAuthChange(async (user) => {
     versionVista++;
+    document.querySelector?.('#orden-modal')?.remove();
     reiniciarEstadoSesion();
     resetFormulario(false);
     $('main-view').replaceChildren();

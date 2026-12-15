@@ -130,3 +130,40 @@ test('Dos tarugos y un parche crean un solo registro y un correlativo en una tra
   assert.deepEqual([r.correlativo,r.lineas.length,r.monto,r.creadoPorUid],[8,2,100,'a']);
   assert.equal(reporte([{...r,fecha,fechaPago:fecha}]).trabajos,1);
 });
+
+test('Transacción simulada de orden con dos teléfonos y pago final', async()=>{
+  const {crearOrden, modificarOrden}=await import('../js/orden-datos.js');
+  const registros=[];
+  const tablas=new Map([['catalogo/svc_01',catalogo[0]]]);
+  globalThis.tx={
+    get:async path=>({data:()=>tablas.get(path)}),
+    set(path,d,opts){
+      if(path==='registro') registros.push(d);
+      tablas.set(path,opts?.merge?{...tablas.get(path),...d}:d);
+    }
+  };
+  S.user={uid:'u1'};
+  S.usuario={uid:'u1',rol:'operador',activo:true};
+  S.perfil='A';
+  S.conectado=true;
+  const inicial=await crearOrden({cliente:'Prueba',telefono:'00000000',placa:'P123ABC',motivo:'Revisión'});
+  assert.equal(inicial.codigo,'OT-001');
+  const detalle=await modificarOrden(inicial,{tipo:'servicio',catalogoId:'svc_01',cantidad:2,precioVisto:25});
+  assert.equal(detalle.total,50);
+  const abono=await modificarOrden(detalle,{tipo:'cobro',importe:20,pago:'Efectivo'});
+  S.perfil='B';S.user={uid:'u2'};
+  await assert.rejects(modificarOrden(detalle,{tipo:'cobro',importe:20,pago:'Efectivo'}),/otro dispositivo/);
+  assert.equal(registros.length,1);
+  const entregada=await modificarOrden(abono,{tipo:'estado',estado:'Entregado'});
+  S.registros=registros;S.ordenes=[entregada];
+  assert.equal(resumenHoy().r.P,30);
+  assert.equal(resumenHoy().r.I,20);
+  const pagada=await modificarOrden(entregada,{tipo:'cobro',importe:30,pago:'Efectivo'});
+  S.ordenes=[pagada];
+  const {r}=resumenHoy();
+  assert.deepEqual([r.P,r.efI,r.n],[0,50,1]);
+  assert.equal(pagada.saldo,0);
+  assert.deepEqual(registros.map(x=>x.creadoPorUid),['u1','u2']);
+  assert.deepEqual(registros.map(x=>x.correlativo),[1,2]);
+  assert.deepEqual(tablas.get('config/contadores'),{seqReg:2,seqOt:1});
+});
