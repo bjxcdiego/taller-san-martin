@@ -1,0 +1,545 @@
+/**
+ * Taller San Martín · Pestaña "Registrar" (Operación rápida de trabajos y gastos)
+ */
+
+import {
+  db,
+  doc,
+  addDoc,
+  updateDoc,
+  collection,
+  serverTimestamp
+} from './firebase.js';
+import {
+  S,
+  serviciosActivos,
+  gastosActivos,
+  siguienteCorrelativo
+} from './state.js';
+import {
+  CATEGORIAS_SVC,
+  PAGOS_TRABAJO,
+  PAGOS_GASTO,
+  RET,
+  esc,
+  normPlaca,
+  num,
+  r2,
+  q,
+  hoyISO,
+  horaActual,
+  diasAtrasISO,
+  toast,
+  svgIcon
+} from './utils.js';
+
+const op = {
+  modo: 'Trabajo',              // 'Trabajo' | 'Gasto'
+  catActiva: CATEGORIAS_SVC[0], // Categoría seleccionada en servicios
+  item: null,                   // Objeto del catálogo seleccionado
+  cantidad: 1,
+  monto: '',
+  pago: 'Efectivo',
+  placa: '',
+  nota: '',
+  usarFechaOtra: false,
+  fecha: hoyISO(),
+  hora: horaActual(),
+  guardando: false
+};
+
+function resetFormulario(mantenerModo = true) {
+  if (!mantenerModo) op.modo = 'Trabajo';
+  op.item = null;
+  op.cantidad = 1;
+  op.monto = '';
+  op.pago = 'Efectivo';
+  op.placa = '';
+  op.nota = '';
+  op.usarFechaOtra = false;
+  op.fecha = hoyISO();
+  op.hora = horaActual();
+}
+
+function seleccionarItem(item) {
+  op.item = item;
+  op.cantidad = 1;
+  op.monto = item.precioSugerido > 0 ? String(r2(item.precioSugerido)) : '';
+}
+
+function cambiarCantidad(delta) {
+  const nueva = Math.max(1, Math.min(99, op.cantidad + delta));
+  if (nueva === op.cantidad) return;
+  op.cantidad = nueva;
+  if (op.item && op.item.precioSugerido > 0) {
+    op.monto = String(r2(op.item.precioSugerido * op.cantidad));
+  }
+}
+
+export function renderOperacion(contenedor) {
+  if (!contenedor) return;
+
+  const esTrabajo = op.modo === 'Trabajo';
+  const servicios = serviciosActivos();
+  const gastos = gastosActivos();
+  const rapidos = servicios.filter((s) => s.rapido);
+  const porCat = servicios.filter((s) => s.categoria === op.catActiva && !s.rapido);
+  const todosCat = porCat.length ? porCat : servicios.filter((s) => s.categoria === op.catActiva);
+
+  const pagos = esTrabajo ? PAGOS_TRABAJO : PAGOS_GASTO;
+  if (!pagos.includes(op.pago)) op.pago = pagos[0];
+
+  const montoNum = num(op.monto);
+  const mostrarMultiplicar =
+    esTrabajo &&
+    op.item &&
+    !(op.item.precioSugerido > 0) &&
+    op.cantidad > 1 &&
+    montoNum > 0;
+
+  const minFecha = diasAtrasISO(S.config.diasAtrasados || 7);
+  const maxFecha = hoyISO();
+  const notaObligatoria = !!op.item?.pideNota;
+
+  contenedor.innerHTML = `
+    <div class="op-layout">
+      <!-- COLUMNA IZQUIERDA: Selector y Catálogo -->
+      <div class="op-col-cat">
+        <div class="seg-control" role="tablist" aria-label="Tipo de movimiento">
+          <button type="button" class="seg-btn ${esTrabajo ? 'active' : ''}" data-modo="Trabajo">
+            Trabajo
+          </button>
+          <button type="button" class="seg-btn ${!esTrabajo ? 'active' : ''}" data-modo="Gasto">
+            Gasto
+          </button>
+        </div>
+
+        ${esTrabajo ? `
+          ${rapidos.length ? `
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Tarifa fija · 1 toque</span>
+                <span class="chip chip-soft">Pinchazos</span>
+              </div>
+              <div class="cat-grid">
+                ${rapidos.map((s) => renderBotonCatalogo(s)).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Por categoría</span>
+            </div>
+            <div class="pill-row" role="tablist">
+              ${CATEGORIAS_SVC.map((c) => `
+                <button type="button" class="pill ${op.catActiva === c ? 'active' : ''}" data-cat="${esc(c)}">
+                  ${esc(c)}
+                </button>
+              `).join('')}
+            </div>
+            <div class="cat-grid">
+              ${todosCat.length
+                ? todosCat.map((s) => renderBotonCatalogo(s)).join('')
+                : '<p class="muted-sm">No hay servicios activos en esta categoría.</p>'
+              }
+            </div>
+          </div>
+        ` : `
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Selecciona el tipo de gasto</span>
+              <span class="chip chip-warn">Salida de caja</span>
+            </div>
+            <div class="cat-grid">
+              ${gastos.length
+                ? gastos.map((g) => renderBotonCatalogo(g)).join('')
+                : '<p class="muted-sm">No hay gastos activos en el catálogo.</p>'
+              }
+            </div>
+          </div>
+        `}
+      </div>
+
+      <!-- COLUMNA DERECHA: Detalle, cobro y guardar -->
+      <div class="op-col-form">
+        <div class="card form-card">
+          <div class="sel-banner ${op.item ? 'has-item' : ''}">
+            <div class="sel-icon">
+              ${op.item ? svgIcon(op.item.icono, 22) : svgIcon('gen', 22)}
+            </div>
+            <div class="sel-info">
+              <div class="sel-label">${esTrabajo ? 'Servicio seleccionado' : 'Gasto seleccionado'}</div>
+              <div class="sel-name">${op.item ? esc(op.item.nombre) : 'Toca una opción del catálogo'}</div>
+            </div>
+            ${op.item ? `<button type="button" class="btn-ghost-sm" id="op-limpiar">Limpiar</button>` : ''}
+          </div>
+
+          <div class="form-row-2">
+            ${esTrabajo ? `
+              <div class="field">
+                <label>Cantidad</label>
+                <div class="qty-box">
+                  <button type="button" class="qty-btn" id="op-q-menos" aria-label="Menos">−</button>
+                  <span class="qty-val" id="op-q-val">${op.cantidad}</span>
+                  <button type="button" class="qty-btn" id="op-q-mas" aria-label="Más">+</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="field ${esTrabajo ? '' : 'span-2'}">
+              <label for="op-monto">Total (Q)</label>
+              <div class="input-prefix">
+                <span>Q</span>
+                <input
+                  id="op-monto"
+                  type="number"
+                  inputmode="decimal"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value="${esc(op.monto)}"
+                >
+              </div>
+            </div>
+          </div>
+
+          ${mostrarMultiplicar ? `
+            <button type="button" class="btn-helper" id="op-mult">
+              ¿Era c/u? ×${op.cantidad} = ${q(r2(montoNum * op.cantidad))}
+            </button>
+          ` : ''}
+
+          <div class="field">
+            <label>Forma de pago</label>
+            <div class="pay-grid">
+              ${pagos.map((p) => `
+                <button type="button" class="pay-btn ${op.pago === p ? 'active' : ''} ${p === 'Pendiente' ? 'is-pend' : ''}" data-pago="${esc(p)}">
+                  ${p === 'Pendiente' ? 'Fiado' : esc(p)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${esTrabajo ? `
+            <div class="field">
+              <label for="op-placa">Placa <span class="opt">(opcional)</span></label>
+              <input
+                id="op-placa"
+                type="text"
+                maxlength="12"
+                autocomplete="off"
+                placeholder="Ej. P 123ABC"
+                value="${esc(op.placa)}"
+              >
+            </div>
+          ` : ''}
+
+          <div class="field">
+            <label for="op-nota">
+              Nota ${notaObligatoria ? '<span class="req">* obligatoria</span>' : '<span class="opt">(opcional)</span>'}
+            </label>
+            <input
+              id="op-nota"
+              type="text"
+              maxlength="180"
+              placeholder="${notaObligatoria ? 'Describe brevemente el trabajo o gasto' : 'Detalle adicional...'}"
+              value="${esc(op.nota)}"
+            >
+          </div>
+
+          <div class="fecha-toggle-row">
+            <label class="check-inline">
+              <input type="checkbox" id="op-fecha-chk" ${op.usarFechaOtra ? 'checked' : ''}>
+              <span>Registrar con fecha/hora atrasada</span>
+            </label>
+          </div>
+
+          ${op.usarFechaOtra ? `
+            <div class="form-row-2">
+              <div class="field">
+                <label for="op-fecha">Fecha</label>
+                <input id="op-fecha" type="date" min="${minFecha}" max="${maxFecha}" value="${esc(op.fecha)}">
+              </div>
+              <div class="field">
+                <label for="op-hora">Hora</label>
+                <input id="op-hora" type="time" value="${esc(op.hora)}">
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="save-bar">
+            <div class="save-total">
+              <span>${esTrabajo ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Total') : 'Gasto'}</span>
+              <strong id="op-total-txt">${q(montoNum)}</strong>
+            </div>
+            <button type="button" class="btn-primary btn-lg" id="op-guardar" ${op.guardando ? 'disabled' : ''}>
+              ${op.guardando ? 'Guardando...' : 'Guardar'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  enlazarEventos(contenedor);
+}
+
+function renderBotonCatalogo(item) {
+  const activo = op.item && op.item.id === item.id;
+  return `
+    <button type="button" class="cat-btn ${activo ? 'active' : ''}" data-item-id="${esc(item.id)}">
+      <span class="cat-ico">${svgIcon(item.icono, 20)}</span>
+      <span class="cat-name">${esc(item.nombre)}</span>
+      ${item.precioSugerido > 0 ? `<span class="cat-price">${q(item.precioSugerido)}</span>` : ''}
+    </button>
+  `;
+}
+
+function enlazarEventos(contenedor) {
+  // Cambiar Trabajo / Gasto
+  contenedor.querySelectorAll('[data-modo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nuevo = btn.dataset.modo;
+      if (nuevo === op.modo) return;
+      op.modo = nuevo;
+      resetFormulario(true);
+      renderOperacion(contenedor);
+    });
+  });
+
+  // Cambiar categoría de servicios
+  contenedor.querySelectorAll('[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      op.catActiva = btn.dataset.cat;
+      renderOperacion(contenedor);
+    });
+  });
+
+  // Seleccionar ítem del catálogo
+  contenedor.querySelectorAll('[data-item-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.itemId;
+      const encontrado = S.catalogo.find((i) => i.id === id);
+      if (!encontrado) return;
+      seleccionarItem(encontrado);
+      renderOperacion(contenedor);
+      // Si es precio variable, enfoca el campo de monto automáticamente
+      if (!(encontrado.precioSugerido > 0)) {
+        const inp = contenedor.querySelector('#op-monto');
+        if (inp) inp.focus();
+      }
+    });
+  });
+
+  // Limpiar selección
+  const btnLimpiar = contenedor.querySelector('#op-limpiar');
+  if (btnLimpiar) {
+    btnLimpiar.addEventListener('click', () => {
+      resetFormulario(true);
+      renderOperacion(contenedor);
+    });
+  }
+
+  // Cantidad
+  const btnMenos = contenedor.querySelector('#op-q-menos');
+  const btnMas = contenedor.querySelector('#op-q-mas');
+  if (btnMenos) {
+    btnMenos.addEventListener('click', () => {
+      cambiarCantidad(-1);
+      renderOperacion(contenedor);
+    });
+  }
+  if (btnMas) {
+    btnMas.addEventListener('click', () => {
+      cambiarCantidad(1);
+      renderOperacion(contenedor);
+    });
+  }
+
+  // Monto (sin re-render completo para no perder el cursor en celular)
+  const inpMonto = contenedor.querySelector('#op-monto');
+  if (inpMonto) {
+    inpMonto.addEventListener('input', (e) => {
+      op.monto = e.target.value;
+      const tot = contenedor.querySelector('#op-total-txt');
+      if (tot) tot.textContent = q(num(op.monto));
+      // Actualiza el botón auxiliar si aplica
+      const mult = contenedor.querySelector('#op-mult');
+      if (mult) {
+        mult.textContent = `¿Era c/u? ×${op.cantidad} = ${q(r2(num(op.monto) * op.cantidad))}`;
+      }
+    });
+  }
+
+  // Botón "¿Era c/u? ×N"
+  const btnMult = contenedor.querySelector('#op-mult');
+  if (btnMult) {
+    btnMult.addEventListener('click', () => {
+      op.monto = String(r2(num(op.monto) * op.cantidad));
+      renderOperacion(contenedor);
+    });
+  }
+
+  // Forma de pago
+  contenedor.querySelectorAll('[data-pago]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      op.pago = btn.dataset.pago;
+      renderOperacion(contenedor);
+    });
+  });
+
+  // Placa
+  const inpPlaca = contenedor.querySelector('#op-placa');
+  if (inpPlaca) {
+    inpPlaca.addEventListener('input', (e) => {
+      op.placa = e.target.value.toUpperCase();
+    });
+    inpPlaca.addEventListener('blur', (e) => {
+      op.placa = normPlaca(e.target.value);
+      e.target.value = op.placa;
+    });
+  }
+
+  // Nota
+  const inpNota = contenedor.querySelector('#op-nota');
+  if (inpNota) {
+    inpNota.addEventListener('input', (e) => {
+      op.nota = e.target.value;
+    });
+  }
+
+  // Fecha/hora atrasada
+  const chkFecha = contenedor.querySelector('#op-fecha-chk');
+  if (chkFecha) {
+    chkFecha.addEventListener('change', (e) => {
+      op.usarFechaOtra = e.target.checked;
+      if (op.usarFechaOtra) {
+        op.fecha = op.fecha || hoyISO();
+        op.hora = op.hora || horaActual();
+      }
+      renderOperacion(contenedor);
+    });
+  }
+
+  const inpFecha = contenedor.querySelector('#op-fecha');
+  if (inpFecha) {
+    inpFecha.addEventListener('change', (e) => {
+      op.fecha = e.target.value || hoyISO();
+    });
+  }
+
+  const inpHora = contenedor.querySelector('#op-hora');
+  if (inpHora) {
+    inpHora.addEventListener('change', (e) => {
+      op.hora = e.target.value || horaActual();
+    });
+  }
+
+  // Guardar
+  const btnGuardar = contenedor.querySelector('#op-guardar');
+  if (btnGuardar) {
+    btnGuardar.addEventListener('click', () => guardarMovimiento(contenedor));
+  }
+}
+
+async function guardarMovimiento(contenedor) {
+  if (op.guardando) return;
+
+  if (!S.perfil) {
+    toast('Primero selecciona tu perfil arriba.', true);
+    return;
+  }
+  if (!op.item) {
+    toast('Selecciona un servicio o gasto del catálogo.', true);
+    return;
+  }
+
+  const monto = r2(num(op.monto));
+  if (!(monto > 0) || monto > 100000) {
+    toast('Ingresa un monto válido mayor a Q0.', true);
+    const inp = contenedor.querySelector('#op-monto');
+    if (inp) inp.focus();
+    return;
+  }
+
+  const nota = String(op.nota || '').trim();
+  if (op.item.pideNota && !nota) {
+    toast('Este concepto requiere una nota breve.', true);
+    const inp = contenedor.querySelector('#op-nota');
+    if (inp) inp.focus();
+    return;
+  }
+
+  const fecha = op.usarFechaOtra ? (op.fecha || hoyISO()) : hoyISO();
+  const hora = op.usarFechaOtra ? (op.hora || horaActual()) : horaActual();
+  const minFecha = diasAtrasISO(S.config.diasAtrasados || 7);
+  if (fecha < minFecha || fecha > hoyISO()) {
+    toast(`La fecha debe estar entre ${minFecha} y hoy.`, true);
+    return;
+  }
+
+  const esTrabajo = op.modo === 'Trabajo';
+  const esRetiro = !esTrabajo && op.item.nombre === RET;
+  const tipo = esTrabajo ? 'Trabajo' : (esRetiro ? 'Retiro' : 'Gasto');
+  const estado = esTrabajo
+    ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Pagado')
+    : '—';
+
+  op.guardando = true;
+  renderOperacion(contenedor);
+
+  try {
+    const correlativo = await siguienteCorrelativo('seqReg');
+    const nuevoDoc = {
+      correlativo,
+      fecha,
+      hora,
+      tipo,
+      categoria: op.item.categoria || (esTrabajo ? 'Pinchazos' : 'Gastos'),
+      concepto: op.item.nombre,
+      cantidad: esTrabajo ? op.cantidad : 1,
+      monto,
+      pago: op.pago,
+      estado,
+      fechaPago: estado === 'Pagado' ? fecha : '',
+      placa: esTrabajo ? normPlaca(op.placa) : '',
+      nota,
+      ordenId: '',
+      perfil: S.perfil,
+      creadoPorUid: S.user?.uid || '',
+      creadoPorNombre: S.usuario?.nombre || '',
+      creadoEn: serverTimestamp()
+    };
+
+    const ref = await addDoc(collection(db, 'registros'), nuevoDoc);
+    const conceptoGuardado = op.item.nombre;
+
+    resetFormulario(true);
+    op.guardando = false;
+    renderOperacion(contenedor);
+
+    toast(`Guardado: ${conceptoGuardado} (${q(monto)})`, false, {
+      label: 'Deshacer',
+      fn: async () => {
+        try {
+          await updateDoc(doc(db, 'registros', ref.id), {
+            estado: 'Anulado',
+            motivoAnulacion: 'Deshecho por usuario',
+            anuladoPor: S.perfil,
+            anuladoEn: serverTimestamp()
+          });
+          toast('Registro anulado.');
+        } catch (err) {
+          console.error(err);
+          toast('No se pudo deshacer el registro.', true);
+        }
+      }
+    });
+  } catch (err) {
+    console.error('Error guardando registro:', err);
+    op.guardando = false;
+    renderOperacion(contenedor);
+    toast('Error al guardar en Firebase. Revisa tu conexión.', true);
+  }
+}
