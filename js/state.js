@@ -9,13 +9,12 @@ import {
   getDocs,
   collection,
   onSnapshot,
-  runTransaction,
   writeBatch,
   serverTimestamp
 } from './firebase.js';
-import { RET, hoyISO, r2, store } from './utils.js';
+import { RET, hoyISO, r2 } from './utils.js';
 
-const KEY_PERFIL = 'tsm_perfil_v1';
+import { gestionaNegocio, esServicio } from './negocio.js';
 
 export const CONFIG_DEFECTO = {
   fondoCajaSugerido: 100,
@@ -24,7 +23,8 @@ export const CONFIG_DEFECTO = {
   reservaPct: 0.10,
   reinversionPct: 0.10,
   metaReservaMeses: 3,
-  diasTrabajoMes: 26
+  comisionPct: 0,
+  diasTrabajoMes: 24
 };
 
 /* =================== ESTADO GLOBAL EN MEMORIA =================== */
@@ -32,13 +32,13 @@ export const CONFIG_DEFECTO = {
 export const S = {
   user: null,         // Usuario de Firebase Auth
   usuario: null,      // Documento de /usuarios/{uid}: { uid, email, nombre, rol, activo }
-  perfil: store.get(KEY_PERFIL, ''), // Perfil operativo elegido en este dispositivo
+  perfil: '',
+  errorCarga: '',
   tab: 'reg',         // Pestaña activa: reg | ot | hoy | fin | admin
   conectado: navigator.onLine,
   cargado: false,
 
   config: { ...CONFIG_DEFECTO },
-  perfiles: [],
   catalogo: [],
   gastosFijos: [],
   registros: [],
@@ -71,26 +71,7 @@ export function esAdmin() {
 }
 
 export function puedeVerFinanzas() {
-  const rol = S.usuario?.rol;
-  return rol === 'admin' || rol === 'dueno';
-}
-
-export function perfilesActivos() {
-  return S.perfiles
-    .filter((p) => p.activo !== false)
-    .sort((a, b) => (Number(a.orden) || 99) - (Number(b.orden) || 99));
-}
-
-export function perfilActualObj() {
-  const activos = perfilesActivos();
-  return activos.find((p) => p.nombre === S.perfil) || null;
-}
-
-export function setPerfil(nombre) {
-  const limpio = String(nombre || '').trim();
-  S.perfil = limpio;
-  store.set(KEY_PERFIL, limpio);
-  notificar('perfil');
+  return gestionaNegocio(S.usuario?.rol);
 }
 
 export function serviciosActivos() {
@@ -132,7 +113,7 @@ export function resumenHoy() {
     }
 
     if (reg.tipo === 'Trabajo') {
-      if (reg.fecha === hoy) r.n++;
+      if (reg.fecha === hoy && esServicio(reg)) r.n++;
       if (reg.estado === 'Pagado' && reg.fechaPago === hoy) {
         r.I += m;
         if (reg.fecha !== hoy) r.late += m;
@@ -188,6 +169,9 @@ export async function cargarUsuarioAutorizado(uid) {
       msg: 'Tu acceso al taller está desactivado.'
     };
   }
+  if (!['admin', 'dueno', 'operador'].includes(data.rol)) {
+    return { ok: false, msg: 'Revisa el rol de la cuenta en Usuarios.' };
+  }
   S.usuario = {
     uid,
     email: String(data.email || ''),
@@ -195,20 +179,8 @@ export async function cargarUsuarioAutorizado(uid) {
     rol: String(data.rol || 'operador'),
     activo: true
   };
+  S.perfil = S.usuario.nombre.trim() || S.usuario.email || uid;
   return { ok: true, usuario: S.usuario };
-}
-
-/* =================== CORRELATIVOS ATÓMICOS =================== */
-
-export async function siguienteCorrelativo(campo = 'seqReg') {
-  const ref = doc(db, 'config', 'contadores');
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const actual = snap.exists() ? Number(snap.data()[campo] || 0) : 0;
-    const siguiente = actual + 1;
-    tx.set(ref, { [campo]: siguiente }, { merge: true });
-    return siguiente;
-  });
 }
 
 /* =================== SINCRONIZACIÓN EN TIEMPO REAL =================== */
@@ -227,10 +199,12 @@ export function detenerSincronizacion() {
 
 export function reiniciarEstadoSesion() {
   detenerSincronizacion();
+  S.perfil = '';
+  S.tab = 'reg';
+  S.errorCarga = '';
   S.user = null;
   S.usuario = null;
   S.config = { ...CONFIG_DEFECTO };
-  S.perfiles = [];
   S.catalogo = [];
   S.gastosFijos = [];
   S.registros = [];
@@ -242,7 +216,8 @@ export function iniciarSincronizacion() {
   detenerSincronizacion();
 
   const pendientesCarga = new Set([
-    'config', 'perfiles', 'catalogo', 'gastosFijos', 'registros', 'ordenes', 'cierres'
+    'config', 'catalogo', 'registros', 'ordenes', 'cierres',
+    ...(puedeVerFinanzas() ? ['gastosFijos'] : [])
   ]);
 
   const marcarLista = (nombre) => {
@@ -257,7 +232,8 @@ export function iniciarSincronizacion() {
 
   const onErr = (nombre) => (err) => {
     console.error(`Error sincronizando ${nombre}:`, err);
-    marcarLista(nombre);
+    S.errorCarga = 'No se pudieron cargar los datos de ' + nombre + '. Revisa la conexión y los permisos de la cuenta.';
+    notificar('error');
   };
 
   // 1) Configuración general
@@ -271,25 +247,6 @@ export function iniciarSincronizacion() {
         marcarLista('config');
       },
       onErr('config')
-    )
-  );
-
-  // 2) Perfiles
-  unsubs.push(
-    onSnapshot(
-      collection(db, 'perfiles'),
-      (snap) => {
-        S.perfiles = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (Number(a.orden) || 99) - (Number(b.orden) || 99));
-        // Si el perfil guardado en el teléfono fue borrado o desactivado, obliga a elegir de nuevo
-        if (S.perfil && S.perfiles.length && !perfilesActivos().some((p) => p.nombre === S.perfil)) {
-          S.perfil = '';
-          store.del(KEY_PERFIL);
-        }
-        marcarLista('perfiles');
-      },
-      onErr('perfiles')
     )
   );
 
@@ -307,8 +264,8 @@ export function iniciarSincronizacion() {
     )
   );
 
-  // 4) Gastos fijos
-  unsubs.push(
+  // El operador solo carga los movimientos necesarios para caja.
+  if (puedeVerFinanzas()) unsubs.push(
     onSnapshot(
       collection(db, 'gastos_fijos'),
       (snap) => {

@@ -11,20 +11,15 @@ import {
 import {
   S,
   suscribir,
-  esAdmin,
   puedeVerFinanzas,
-  perfilesActivos,
-  perfilActualObj,
-  setPerfil,
   ordenesActivasCount,
   resumenHoy,
   cargarUsuarioAutorizado,
   iniciarSincronizacion,
-  reiniciarEstadoSesion,
-  asegurarDatosIniciales
+  reiniciarEstadoSesion
 } from './state.js';
 import { $, esc, rolLabel, toast } from './utils.js';
-import { renderOperacion } from './operacion.js';
+import { renderOperacion, resetFormulario } from './operacion.js';
 
 const TABS_DEF = [
   {
@@ -55,26 +50,26 @@ const TABS_DEF = [
   },
   {
     id: 'admin',
-    label: 'Admin',
-    permiso: () => esAdmin(),
+    label: 'Administrar',
+    permiso: () => puedeVerFinanzas(),
     icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
   }
 ];
 
 const modulosDinamicos = {
-  ot: { ruta: './ordenes.js', fn: 'renderOrdenes', fase: 'Fase 2', titulo: 'En taller (Órdenes de trabajo)' },
-  hoy: { ruta: './cierres.js', fn: 'renderCierres', fase: 'Fase 3', titulo: 'Hoy / Caja (Fiados y cierres)' },
-  fin: { ruta: './finanzas.js', fn: 'renderFinanzas', fase: 'Fase 4', titulo: 'Finanzas (Mensual y Anual)' },
-  admin: { ruta: './admin.js', fn: 'renderAdmin', fase: 'Fase 4', titulo: 'Administración del taller' }
+  ot: { ruta: './ordenes.js', fn: 'renderOrdenes' },
+  hoy: { ruta: './cierres.js', fn: 'renderCierres' },
+  fin: { ruta: './finanzas.js', fn: 'renderFinanzas' },
+  admin: { ruta: './admin.js', fn: 'renderAdmin' }
 };
 
 const cacheModulos = {};
-let eligiendoPerfilManual = false;
+let versionVista = 0;
 
 /* =================== CONTROL DE PANTALLAS =================== */
 
 function mostrarPantalla(id) {
-  ['view-loading', 'view-login', 'view-perfil', 'app-shell'].forEach((v) => {
+  ['view-loading', 'view-login', 'view-error', 'app-shell'].forEach((v) => {
     const el = $(v);
     if (el) el.hidden = v !== id;
   });
@@ -85,49 +80,6 @@ function mostrarErrorLogin(msg) {
   if (!box) return;
   box.textContent = msg || '';
   box.hidden = !msg;
-}
-
-/* =================== SELECTOR DE PERFIL =================== */
-
-function renderSelectorPerfil() {
-  const lista = $('perfil-lista');
-  if (!lista) return;
-
-  const activos = perfilesActivos();
-  const btnCancelar = $('perfil-cancelar');
-  if (btnCancelar) {
-    btnCancelar.hidden = !(eligiendoPerfilManual && S.perfil);
-  }
-
-  if (!activos.length) {
-    lista.innerHTML = '<p class="muted-sm">Cargando perfiles del taller...</p>';
-    return;
-  }
-
-  lista.innerHTML = activos.map((p) => {
-    const inicial = esc((p.nombre || '?').slice(0, 1).toUpperCase());
-    const color = esc(p.color || '#073247');
-    const actual = p.nombre === S.perfil;
-    return `
-      <button type="button" class="perfil-card ${actual ? 'active' : ''}" data-perfil="${esc(p.nombre)}">
-        <span class="perfil-avatar" style="background:${color}">${inicial}</span>
-        <span class="perfil-meta">
-          <strong>${esc(p.nombre)}</strong>
-          <span>${esc(p.descripcion || 'Equipo Taller San Martín')}</span>
-        </span>
-        ${actual ? '<span class="chip chip-soft">Actual</span>' : ''}
-      </button>
-    `;
-  }).join('');
-
-  lista.querySelectorAll('[data-perfil]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      eligiendoPerfilManual = false;
-      setPerfil(btn.dataset.perfil);
-      toast(`Perfil activo: ${btn.dataset.perfil}`);
-      actualizarInterfaz('perfil');
-    });
-  });
 }
 
 /* =================== NAVEGACIÓN (MÓVIL + ESCRITORIO) =================== */
@@ -174,8 +126,7 @@ function renderNavegacion() {
   });
 
   // Actualiza el encabezado y botones de perfil
-  const pObj = perfilActualObj();
-  const color = pObj?.color || '#073247';
+  const color = '#073247';
   const nombrePerfil = S.perfil || 'Sin perfil';
   const rolTexto = rolLabel(S.usuario?.rol);
 
@@ -193,21 +144,25 @@ function renderNavegacion() {
       <span class="perfil-avatar sm" style="background:${esc(color)}">${esc(nombrePerfil.slice(0, 1).toUpperCase())}</span>
       <span class="side-user-txt">
         <strong>${esc(nombrePerfil)}</strong>
-        <span>${esc(S.usuario?.nombre || '')} · ${esc(rolTexto)}</span>
+        <span>${esc(rolTexto)}</span>
       </span>
     `;
   }
 
+  const aviso = $('connection');
+  aviso.hidden = S.conectado;
+  aviso.textContent = 'Sin conexión. Espera a recuperar internet antes de guardar.';
   const netDot = $('net-status');
   if (netDot) {
     netDot.classList.toggle('offline', !S.conectado);
-    netDot.title = S.conectado ? 'Conectado en tiempo real' : 'Sin conexión (guardando en caché local)';
+    netDot.title = S.conectado ? 'Conectado en tiempo real' : 'Sin conexión';
   }
 }
 
 /* =================== RENDER DE PESTAÑA ACTIVA =================== */
 
 async function renderVistaActiva() {
+  const version = ++versionVista;
   const main = $('main-view');
   if (!main) return;
 
@@ -225,50 +180,38 @@ async function renderVistaActiva() {
     return;
   }
 
-  // Intenta cargar el módulo de la fase correspondiente
+  main.textContent = 'Cargando…';
   try {
     const mod = await import(meta.ruta);
-    if (typeof mod[meta.fn] === 'function') {
-      cacheModulos[S.tab] = mod[meta.fn];
-      cacheModulos[S.tab](main);
-      return;
-    }
-  } catch {
-    // Aún no se ha subido el archivo de esta fase
+    if (version !== versionVista || !S.user) return;
+    cacheModulos[S.tab] = mod[meta.fn];
+    mod[meta.fn](main);
+  } catch (error) {
+    if (version !== versionVista) return;
+    console.error(error);
+    main.textContent = 'No se pudo abrir la sección. Intenta recargar la página.';
   }
-
-  main.innerHTML = `
-    <div class="card placeholder-card">
-      <span class="chip chip-soft">${esc(meta.fase)}</span>
-      <h2>${esc(meta.titulo)}</h2>
-      <p class="muted-sm">
-        Esta sección ya está conectada al menú y lista para activarse en cuanto subamos
-        <strong>${esc(meta.ruta.replace('./', 'js/'))}</strong> en la ${esc(meta.fase)}.
-      </p>
-    </div>
-  `;
 }
 
 function actualizarInterfaz(origen = 'general') {
   if (!S.user || !S.usuario) return;
 
-  if (!S.cargado) {
-    mostrarPantalla('view-loading');
+  if (S.errorCarga) {
+    $('load-error').textContent = S.errorCarga;
+    $('exit-error').hidden = false;
+    mostrarPantalla('view-error');
     return;
   }
-
-  if (!S.perfil || eligiendoPerfilManual) {
-    mostrarPantalla('view-perfil');
-    renderSelectorPerfil();
+  if (!S.cargado) {
+    mostrarPantalla('view-loading');
     return;
   }
 
   mostrarPantalla('app-shell');
   renderNavegacion();
 
-  // Evita re-renderizar el formulario de Registrar si el usuario está escribiendo en otro cambio de fondo
+  // Evita re-renderizar un formulario si el usuario está escribiendo en otro cambio de fondo
   const focoEnInput =
-    S.tab === 'reg' &&
     document.activeElement &&
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) &&
     origen !== 'listo' &&
@@ -324,29 +267,19 @@ function enlazarEventosBase() {
     });
   }
 
-  // Abrir selector de perfil manualmente
-  const abrirPerfil = () => {
-    eligiendoPerfilManual = true;
-    actualizarInterfaz('perfil');
-  };
-  $('btn-perfil-mob')?.addEventListener('click', abrirPerfil);
-  $('btn-perfil-desk')?.addEventListener('click', abrirPerfil);
-
-  // Cancelar cambio manual de perfil
-  $('perfil-cancelar')?.addEventListener('click', () => {
-    eligiendoPerfilManual = false;
-    actualizarInterfaz('perfil');
-  });
-
   // Cerrar sesión
   const hacerLogout = async () => {
     if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
-    eligiendoPerfilManual = false;
+
     await logout();
     toast('Sesión cerrada.');
   };
   $('btn-logout-desk')?.addEventListener('click', hacerLogout);
-  $('btn-logout-perfil')?.addEventListener('click', hacerLogout);
+  $('exit-error').addEventListener('click', hacerLogout);
+  for (const id of ['btn-perfil-mob', 'btn-perfil-desk']) {
+    $(id).title = 'Cuenta activa. Toca para cerrar sesión';
+    $(id).addEventListener('click', hacerLogout);
+  }
 
   // Estado de red
   window.addEventListener('online', () => {
@@ -357,23 +290,15 @@ function enlazarEventosBase() {
   window.addEventListener('offline', () => {
     S.conectado = false;
     renderNavegacion();
-    toast('Sin internet. Los cambios se sincronizarán al volver.', true);
+    toast('Sin conexión. Espera antes de guardar.', true);
   });
 }
 
 /* =================== ARRANQUE =================== */
 
-function registrarServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // No bloquea la app si falla el registro del SW
-    });
-  }
-}
-
 function init() {
   enlazarEventosBase();
-  registrarServiceWorker();
+
   suscribir((origen) => actualizarInterfaz(origen));
 
   if (configIncompleta) {
@@ -383,8 +308,14 @@ function init() {
   }
 
   onAuthChange(async (user) => {
+    versionVista++;
+    reiniciarEstadoSesion();
+    resetFormulario(false);
+    $('main-view').replaceChildren();
+    $('form-login').reset();
+    $('toast').classList.remove('on');
+    $('undo').onclick = null;
     if (!user) {
-      reiniciarEstadoSesion();
       mostrarPantalla('view-login');
       return;
     }
@@ -400,16 +331,6 @@ function init() {
       }
 
       S.user = user;
-
-      // Si entra el admin por primera vez con la BD vacía, precarga catálogo, perfiles y config
-      if (esAdmin()) {
-        try {
-          const creo = await asegurarDatosIniciales();
-          if (creo) toast('Catálogo y configuración inicial cargados.');
-        } catch (err) {
-          console.error('Error en carga inicial:', err);
-        }
-      }
 
       iniciarSincronizacion();
     } catch (err) {

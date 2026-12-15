@@ -5,7 +5,7 @@
 import {
   db,
   doc,
-  addDoc,
+  runTransaction,
   updateDoc,
   collection,
   serverTimestamp
@@ -14,7 +14,7 @@ import {
   S,
   serviciosActivos,
   gastosActivos,
-  siguienteCorrelativo
+  puedeVerFinanzas
 } from './state.js';
 import {
   CATEGORIAS_SVC,
@@ -33,9 +33,14 @@ import {
   svgIcon
 } from './utils.js';
 
+import { ilustracion } from './ilustraciones.js';
+
 const op = {
+  anteriores: [],
+  modelo: '',
+  ordenId: '',
   modo: 'Trabajo',              // 'Trabajo' | 'Gasto'
-  catActiva: CATEGORIAS_SVC[0], // Categoría seleccionada en servicios
+  catActiva: 'Escapes', // Categoría seleccionada en servicios
   item: null,                   // Objeto del catálogo seleccionado
   cantidad: 1,
   monto: '',
@@ -48,7 +53,11 @@ const op = {
   guardando: false
 };
 
-function resetFormulario(mantenerModo = true) {
+export function resetFormulario(mantenerModo = true) {
+  op.anteriores = [];
+  op.modelo = '';
+  op.ordenId = '';
+  op.guardando = false;
   if (!mantenerModo) op.modo = 'Trabajo';
   op.item = null;
   op.cantidad = 1;
@@ -61,7 +70,29 @@ function resetFormulario(mantenerModo = true) {
   op.hora = horaActual();
 }
 
+function total() {
+  return r2(op.anteriores.reduce((t, linea) => t + linea.monto, num(op.monto)));
+}
+
 function seleccionarItem(item) {
+  if (op.modo === 'Trabajo' && op.item) {
+    if (op.item.id === item.id) {
+      if (item.rapido) cambiarCantidad(1);
+      return;
+    }
+    if (num(op.monto) > 0) {
+      op.anteriores.push({ item: op.item, monto: r2(op.monto), cantidad: op.cantidad });
+    }
+    const previa = op.anteriores.findIndex(l => l.item.id === item.id);
+    if (previa >= 0) {
+      const l = op.anteriores.splice(previa, 1)[0];
+      op.item = item;
+      op.cantidad = l.cantidad;
+      op.monto = String(l.monto);
+      return;
+    }
+  }
+  if (item.nombre === RET) op.ordenId = '';
   op.item = item;
   op.cantidad = 1;
   op.monto = item.precioSugerido > 0 ? String(r2(item.precioSugerido)) : '';
@@ -81,7 +112,7 @@ export function renderOperacion(contenedor) {
 
   const esTrabajo = op.modo === 'Trabajo';
   const servicios = serviciosActivos();
-  const gastos = gastosActivos();
+  const gastos = gastosActivos().filter(g => g.nombre !== RET || puedeVerFinanzas());
   const rapidos = servicios.filter((s) => s.rapido);
   const porCat = servicios.filter((s) => s.categoria === op.catActiva && !s.rapido);
   const todosCat = porCat.length ? porCat : servicios.filter((s) => s.categoria === op.catActiva);
@@ -94,14 +125,15 @@ export function renderOperacion(contenedor) {
     esTrabajo &&
     op.item &&
     !(op.item.precioSugerido > 0) &&
-    op.cantidad > 1 &&
-    montoNum > 0;
+    op.cantidad > 1;
 
-  const minFecha = diasAtrasISO(S.config.diasAtrasados || 7);
+  const minFecha = diasAtrasISO(S.config.diasAtrasados ?? 7);
   const maxFecha = hoyISO();
-  const notaObligatoria = !!op.item?.pideNota;
+  const notaObligatoria = op.pago === 'Pendiente' || op.item?.pideNota ||
+    op.anteriores.some(l => l.item.pideNota);
 
   contenedor.innerHTML = `
+    <h1>Registrar</h1>
     <div class="op-layout">
       <!-- COLUMNA IZQUIERDA: Selector y Catálogo -->
       <div class="op-col-cat">
@@ -121,7 +153,7 @@ export function renderOperacion(contenedor) {
                 <span class="card-title">Tarifa fija · 1 toque</span>
                 <span class="chip chip-soft">Pinchazos</span>
               </div>
-              <div class="cat-grid">
+              <div class="cat-grid fixed-rates">
                 ${rapidos.map((s) => renderBotonCatalogo(s)).join('')}
               </div>
             </div>
@@ -164,6 +196,10 @@ export function renderOperacion(contenedor) {
       <!-- COLUMNA DERECHA: Detalle, cobro y guardar -->
       <div class="op-col-form">
         <div class="card form-card">
+          <h2>${esTrabajo ? 'Detalle del cobro' : 'Detalle del gasto'}</h2>
+          ${op.anteriores.map((l,i) => `
+            <div class="line"><span>${esc(l.item.nombre)} × ${l.cantidad} · ${q(l.monto)}</span>
+            <button class="btn-ghost-sm" data-quitar="${i}">Quitar</button></div>`).join('')}
           <div class="sel-banner ${op.item ? 'has-item' : ''}">
             <div class="sel-icon">
               ${op.item ? svgIcon(op.item.icono, 22) : svgIcon('gen', 22)}
@@ -192,7 +228,7 @@ export function renderOperacion(contenedor) {
               <div class="input-prefix">
                 <span>Q</span>
                 <input
-                  id="op-monto"
+                  id="op-monto" ${op.item?.rapido ? 'readonly' : ''}
                   type="number"
                   inputmode="decimal"
                   step="0.01"
@@ -205,7 +241,7 @@ export function renderOperacion(contenedor) {
           </div>
 
           ${mostrarMultiplicar ? `
-            <button type="button" class="btn-helper" id="op-mult">
+            <button type="button" class="btn-helper" id="op-mult" ${montoNum > 0 ? '' : 'hidden'}>
               ¿Era c/u? ×${op.cantidad} = ${q(r2(montoNum * op.cantidad))}
             </button>
           ` : ''}
@@ -223,6 +259,10 @@ export function renderOperacion(contenedor) {
 
           ${esTrabajo ? `
             <div class="field">
+              <label for="op-modelo">Modelo (opcional)</label>
+              <input type="text" maxlength="80" id="op-modelo" value="${esc(op.modelo)}" placeholder="Ej. Civic 2015">
+            </div>
+            <div class="field">
               <label for="op-placa">Placa <span class="opt">(opcional)</span></label>
               <input
                 id="op-placa"
@@ -235,9 +275,16 @@ export function renderOperacion(contenedor) {
             </div>
           ` : ''}
 
+          ${!esTrabajo && op.item?.nombre !== RET ? `
+            <div class="field"><label for="op-orden">Vincular a vehículo (opcional)</label>
+            <select id="op-orden"><option value="">Sin vincular</option>
+              ${S.ordenes.filter(o => !['Entregado','Cancelada'].includes(o.estado)).map(o =>
+                `<option value="${esc(o.id)}" ${op.ordenId === o.id ? 'selected' : ''}>
+                ${esc([o.codigo || o.id, o.placa, o.vehiculo].filter(Boolean).join(' · '))}</option>`).join('')}
+            </select></div>` : ''}
           <div class="field">
             <label for="op-nota">
-              Nota ${notaObligatoria ? '<span class="req">* obligatoria</span>' : '<span class="opt">(opcional)</span>'}
+              ${op.pago === 'Pendiente' ? 'Cliente y teléfono' : 'Nota'} ${notaObligatoria ? '<span class="req">* obligatoria</span>' : '<span class="opt">(opcional)</span>'}
             </label>
             <input
               id="op-nota"
@@ -271,9 +318,10 @@ export function renderOperacion(contenedor) {
           <div class="save-bar">
             <div class="save-total">
               <span>${esTrabajo ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Total') : 'Gasto'}</span>
-              <strong id="op-total-txt">${q(montoNum)}</strong>
+              <strong id="op-total-txt">${q(total())}</strong>
             </div>
-            <button type="button" class="btn-primary btn-lg" id="op-guardar" ${op.guardando ? 'disabled' : ''}>
+            <button type="button" class="btn-ghost-sm" id="op-detalle">Detalle</button>
+            <button type="button" class="btn-primary btn-lg" id="op-guardar" ${op.guardando || !op.item ? 'disabled' : ''}>
               ${op.guardando ? 'Guardando...' : 'Guardar'}
             </button>
           </div>
@@ -282,14 +330,17 @@ export function renderOperacion(contenedor) {
     </div>
   `;
 
+  contenedor.querySelector('.op-layout').inert = op.guardando;
   enlazarEventos(contenedor);
 }
 
 function renderBotonCatalogo(item) {
-  const activo = op.item && op.item.id === item.id;
+  const activo = op.item?.id === item.id || op.anteriores.some(l => l.item.id === item.id);
+  const icono = /^svc_0[1-8]$/.test(item.id)
+    ? ilustracion(Number(item.id.slice(-1))-1) : svgIcon(item.icono,20);
   return `
     <button type="button" class="cat-btn ${activo ? 'active' : ''}" data-item-id="${esc(item.id)}">
-      <span class="cat-ico">${svgIcon(item.icono, 20)}</span>
+      <span class="cat-ico">${icono}</span>
       <span class="cat-name">${esc(item.nombre)}</span>
       ${item.precioSugerido > 0 ? `<span class="cat-price">${q(item.precioSugerido)}</span>` : ''}
     </button>
@@ -297,6 +348,14 @@ function renderBotonCatalogo(item) {
 }
 
 function enlazarEventos(contenedor) {
+  contenedor.querySelectorAll('[data-quitar]').forEach(btn => {
+    btn.onclick = () => {
+      op.anteriores.splice(Number(btn.dataset.quitar), 1);
+      renderOperacion(contenedor);
+    };
+  });
+  contenedor.querySelector('#op-modelo')?.addEventListener('input', e => op.modelo = e.target.value);
+  contenedor.querySelector('#op-orden')?.addEventListener('change', e => op.ordenId = e.target.value);
   // Cambiar Trabajo / Gasto
   contenedor.querySelectorAll('[data-modo]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -363,10 +422,11 @@ function enlazarEventos(contenedor) {
     inpMonto.addEventListener('input', (e) => {
       op.monto = e.target.value;
       const tot = contenedor.querySelector('#op-total-txt');
-      if (tot) tot.textContent = q(num(op.monto));
+      if (tot) tot.textContent = q(total());
       // Actualiza el botón auxiliar si aplica
       const mult = contenedor.querySelector('#op-mult');
       if (mult) {
+        mult.hidden = !(num(op.monto) > 0);
         mult.textContent = `¿Era c/u? ×${op.cantidad} = ${q(r2(num(op.monto) * op.cantidad))}`;
       }
     });
@@ -436,6 +496,9 @@ function enlazarEventos(contenedor) {
     });
   }
 
+  contenedor.querySelector('#op-detalle').onclick = () =>
+    contenedor.querySelector('.form-card').scrollIntoView({ block:'start' });
+
   // Guardar
   const btnGuardar = contenedor.querySelector('#op-guardar');
   if (btnGuardar) {
@@ -446,7 +509,7 @@ function enlazarEventos(contenedor) {
 async function guardarMovimiento(contenedor) {
   if (op.guardando) return;
 
-  if (!S.perfil) {
+  if (!S.perfil || !S.user) {
     toast('Primero selecciona tu perfil arriba.', true);
     return;
   }
@@ -464,7 +527,7 @@ async function guardarMovimiento(contenedor) {
   }
 
   const nota = String(op.nota || '').trim();
-  if (op.item.pideNota && !nota) {
+  if ((op.pago === 'Pendiente' || op.item.pideNota || op.anteriores.some(l => l.item.pideNota)) && !nota) {
     toast('Este concepto requiere una nota breve.', true);
     const inp = contenedor.querySelector('#op-nota');
     if (inp) inp.focus();
@@ -473,8 +536,8 @@ async function guardarMovimiento(contenedor) {
 
   const fecha = op.usarFechaOtra ? (op.fecha || hoyISO()) : hoyISO();
   const hora = op.usarFechaOtra ? (op.hora || horaActual()) : horaActual();
-  const minFecha = diasAtrasISO(S.config.diasAtrasados || 7);
-  if (fecha < minFecha || fecha > hoyISO()) {
+  const minFecha = diasAtrasISO(S.config.diasAtrasados ?? 7);
+  if (fecha < minFecha || fecha > hoyISO() || (fecha === hoyISO() && hora > horaActual())) {
     toast(`La fecha debe estar entre ${minFecha} y hoy.`, true);
     return;
   }
@@ -486,60 +549,70 @@ async function guardarMovimiento(contenedor) {
     ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Pagado')
     : '—';
 
+  if (!S.conectado) return toast('Se necesita conexión para guardar. Conservamos el formulario.', true);
+  if (esRetiro && !puedeVerFinanzas()) return toast('Solo el dueño y el administrador registran retiros.', true);
+  if (op.ordenId && !S.ordenes.some(o => o.id === op.ordenId && !['Entregado','Cancelada'].includes(o.estado))) {
+    return toast('Revisa la orden vinculada.', true);
+  }
+  const seleccion = [...op.anteriores, { item: op.item, cantidad: op.cantidad, monto }];
+  const lineas = [];
+  for (const l of seleccion) {
+    const actual = S.catalogo.find(c => c.id === l.item.id && c.activo !== false);
+    if (!actual || actual.nombre !== l.item.nombre || (actual.rapido && r2(actual.precioSugerido*l.cantidad) !== l.monto)
+        || !(l.monto > 0) || l.monto > 100000 || (actual.pideNota && !nota)) {
+      return toast('Revisa los precios y notas del catálogo antes de guardar.', true);
+    }
+    lineas.push({ catalogoId: actual.id, concepto: actual.nombre, categoria: actual.categoria,
+      cantidad: l.cantidad, monto: l.monto });
+  }
+  const suma = total();
+  if (suma > 100000) return toast('El total supera Q100,000.', true);
+  const usuario = S.user.uid;
+  const registro = {
+    fecha, hora, tipo, estado, lineas, nota, perfil: S.perfil, pago: op.pago, monto: suma,
+    categoria: lineas.length === 1 ? lineas[0].categoria : 'Varios',
+    concepto: lineas.map(l => l.concepto).join(' + '),
+    cantidad: lineas.reduce((n,l) => n + l.cantidad, 0),
+    fechaPago: estado === 'Pagado' ? fecha : '',
+    comision: op.pago === 'Tarjeta' ? r2(suma * S.config.comisionPct) : 0,
+    placa: esTrabajo ? normPlaca(op.placa) : '',
+    modelo: esTrabajo ? op.modelo.trim() : '',
+    ordenId: tipo === 'Gasto' ? op.ordenId : '',
+    creadoPorUid: usuario, creadoPorNombre: S.usuario.nombre, creadoEn: serverTimestamp()
+  };
   op.guardando = true;
   renderOperacion(contenedor);
-
   try {
-    const correlativo = await siguienteCorrelativo('seqReg');
-    const nuevoDoc = {
-      correlativo,
-      fecha,
-      hora,
-      tipo,
-      categoria: op.item.categoria || (esTrabajo ? 'Pinchazos' : 'Gastos'),
-      concepto: op.item.nombre,
-      cantidad: esTrabajo ? op.cantidad : 1,
-      monto,
-      pago: op.pago,
-      estado,
-      fechaPago: estado === 'Pagado' ? fecha : '',
-      placa: esTrabajo ? normPlaca(op.placa) : '',
-      nota,
-      ordenId: '',
-      perfil: S.perfil,
-      creadoPorUid: S.user?.uid || '',
-      creadoPorNombre: S.usuario?.nombre || '',
-      creadoEn: serverTimestamp()
-    };
-
-    const ref = await addDoc(collection(db, 'registros'), nuevoDoc);
-    const conceptoGuardado = op.item.nombre;
-
-    resetFormulario(true);
-    op.guardando = false;
-    renderOperacion(contenedor);
-
-    toast(`Guardado: ${conceptoGuardado} (${q(monto)})`, false, {
+    // Una transacción confirma el registro completo junto con su número.
+    const ref = doc(collection(db, 'registros'));
+    const contador = doc(db, 'config', 'contadores');
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(contador);
+      const correlativo = Number(snap.data()?.seqReg || 0) + 1;
+      tx.set(contador, {seqReg: correlativo}, {merge: true});
+      tx.set(ref, {...registro, correlativo});
+    });
+    if (S.user?.uid !== usuario) return;
+    resetFormulario();
+    toast('Guardado · ' + q(suma), false, {
       label: 'Deshacer',
       fn: async () => {
+        if (S.user?.uid !== usuario) return;
         try {
-          await updateDoc(doc(db, 'registros', ref.id), {
-            estado: 'Anulado',
-            motivoAnulacion: 'Deshecho por usuario',
-            anuladoPor: S.perfil,
-            anuladoEn: serverTimestamp()
-          });
+          await updateDoc(ref, { estado: 'Anulado', motivoAnulacion: 'Deshecho por usuario',
+            anuladoPor: registro.perfil, anuladoPorUid: usuario, anuladoEn: serverTimestamp() });
           toast('Registro anulado.');
-        } catch (err) {
-          console.error(err);
-          toast('No se pudo deshacer el registro.', true);
+        } catch {
+          toast('No se pudo anular. Revisa la caja.', true);
         }
       }
     });
-  } catch (err) {
-    console.error('Error guardando registro:', err);
-    op.guardando = false;
-    renderOperacion(contenedor);
-    toast('Error al guardar en Firebase. Revisa tu conexión.', true);
+  } catch {
+    if (S.user?.uid === usuario) toast('No se guardó. Revisa tu conexión y los permisos.', true);
+  } finally {
+    if (S.user?.uid === usuario) {
+      op.guardando = false;
+      if (S.tab === 'reg') renderOperacion(contenedor);
+    }
   }
 }

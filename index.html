@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es-GT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#073247">
+  <title>Taller San Martín · Control</title>
+  <link rel="icon" href="./assets/logo.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/taller.css">
+</head>
+<body>
+  <section id="view-loading" class="center-screen" role="status">
+    <div class="loading-box"><div class="spinner"></div> Abriendo el taller…</div>
+    <noscript>Activa JavaScript para continuar.</noscript>
+  </section>
+  <section id="view-login" class="center-screen" hidden>
+    <form class="auth-card" id="form-login">
+      <img class="logo" alt="Taller San Martín" src="./assets/logo.svg">
+      <h1>Iniciar sesión</h1>
+      <div class="field"><label for="login-email">Correo electrónico</label>
+        <input required type="email" autocomplete="username" id="login-email"></div>
+      <div class="field"><label for="login-pass">Contraseña</label>
+        <input required type="password" autocomplete="current-password" id="login-pass"></div>
+      <p class="alert-err" id="login-err" role="alert" hidden></p>
+      <button class="btn-primary btn-lg full" id="login-btn">Entrar al taller</button>
+    </form>
+  </section>
+  <section id="view-error" class="center-screen" hidden>
+    <div class="auth-card"><h1>No se pudo abrir el taller</h1>
+      <p id="load-error" role="alert"></p>
+      <button type="button" id="retry" class="btn-primary full">Reintentar</button>
+      <button type="button" id="exit-error" class="btn-ghost" hidden>Cerrar sesión</button>
+    </div>
+  </section>
+  <div class="app-shell" id="app-shell" hidden>
+    <header class="topbar-mob">
+      <img src="./assets/logo-neg.svg" alt="Taller San Martín" width="85">
+      <div class="topbar-right"><span class="net-dot" id="net-status"></span>
+        <button id="btn-perfil-mob" class="perfil-chip-mob"></button></div>
+    </header>
+    <aside class="sidebar-desk">
+      <div class="side-brand"><img class="logo" src="./assets/logo-neg.svg" alt="Taller San Martín"></div>
+      <nav id="side-nav" class="side-nav" aria-label="Secciones"></nav>
+      <div class="side-footer">
+        <button id="btn-perfil-desk" class="side-user-btn"><span id="side-user-info"></span></button>
+        <button id="btn-logout-desk" class="side-logout">Cerrar sesión</button>
+      </div>
+    </aside>
+    <main class="main-view">
+      <p id="connection" class="alert-err" role="status" hidden></p>
+      <div id="main-view"></div>
+    </main>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Secciones móviles"></nav>
+  </div>
+  <div id="toast" class="toast" role="status"><span id="tmsg"></span>
+    <button class="toast-btn" id="undo" hidden>Deshacer</button></div>
+  <script type="module">
+    document.getElementById('retry').onclick = () => location.reload();
+    import('./js/app.js').catch(() => {
+      document.getElementById('view-loading').hidden = true;
+      document.getElementById('view-error').hidden = false;
+      document.getElementById('load-error').textContent =
+        'Comprueba tu conexión para cargar la aplicación e intenta de nuevo.';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# Taller San Martín · Decisiones y arquitectura
+
+## Objetivo
+
+Sustituir el cuaderno y el control en hojas de cálculo por una sola aplicación familiar. El celular Android se usa para trabajar y cobrar. El dueño revisa el negocio en computadora o tablet. La primera pantalla es Registrar. Se conserva la marca azul y naranja, la navegación inferior en celular y el menú lateral en escritorio.
+
+Los ejemplos del Excel y del prototipo son ficticios. Solo se conserva como base el catálogo de ocho tarifas rápidas, veinte opciones adicionales y cuatro conceptos de gasto activos. Los importes de prueba nunca se migran.
+
+## Cuentas y alcance
+
+| Cuenta | Operación | Gestión |
+|---|---|---|
+| Operador | Registra trabajos y gastos propios, colabora en órdenes y participa en caja | Sin acceso a finanzas ni ajustes del negocio |
+| Dueño | Control de los movimientos del negocio | Finanzas, servicios, precios, gastos y sueldos |
+| Administrador | Acceso completo | Incluye la configuración técnica |
+
+El identificador de la cuenta es la referencia de autoría. El nombre mostrado puede cambiar. Los perfiles antiguos se conservan por compatibilidad, sin selector de identidad en la operación diaria. El acceso efectivo en Firestore todavía requiere comprobación. Las restricciones de interfaz solo organizan las vistas.
+
+## Componentes
+
+- index.html y css contienen la entrada, la estructura adaptable y los estilos. Los SVG originales se guardan en assets.
+- js/app.js enlaza autenticación, navegación y carga de vistas. js/firebase.js conserva la integración existente. js/state.js gestiona las suscripciones y el catálogo inicial.
+- js/operacion.js convierte un cobro con varias líneas en un solo registro. El número de registro se actualiza en la misma transacción. Una escritura fallida conserva el formulario.
+- js/negocio.js agrupa reglas de negocio y cálculos independientes de la pantalla. js/finanzas.js, js/ordenes.js, js/cierres.js y js/admin.js presentan los datos. js/utils.js mantiene moneda, hora de Guatemala y formato de placas.
+
+## Datos y compatibilidad
+
+| Ruta | Uso actual y evolución |
+|---|---|
+| usuarios/{uid} | Nombre, rol y estado activo. Roles admin, dueno y operador. |
+| catalogo/{id} | Tipo, nombre, categoría, activo, precioSugerido, rapido y pideNota. El administrador puede inicializar las colecciones vacías explícitamente. |
+| config/general | Fondo sugerido, días retroactivos, días de trabajo y tasas en fracciones. Los valores iniciales aplican cuando falta configuración. |
+| config/contadores | seqReg se incrementa junto con el movimiento. seqOt queda para las órdenes. |
+| registros/{id} | Fecha y hora locales, tipo, estado, monto en Q, pago, fechaPago, comisión, autor, nota, placa, modelo y ordenId opcional. El campo lineas guarda catálogo, concepto, cantidad y monto de cada servicio. Se conservan los totales del formato anterior. |
+| ordenes/{id} | Consulta de vehículos activos. En la fase de edición cada servicio y evento deberá conservar su autor. Estado del vehículo y saldo serán independientes. |
+| gastos_fijos/{id} | Se leen los montos mensuales vigentes del esquema anterior. Pendiente registrar la factura real de cada mes y la vigencia de sueldos. |
+| cierres/{id} | Se leen los cierres existentes. Falta guardar el arqueo, la diferencia, la autoría y las correcciones posteriores. |
+
+## Reglas de operación y dinero
+
+1. El efectivo comienza seleccionado. Los servicios rápidos aplican tarifa por cantidad. En servicios variables se introduce el total. Un fiado requiere identificación del cliente en la nota.
+2. Una operación con varias líneas suma un trabajo en el indicador de operaciones. Los análisis por servicio usarán las líneas y cantidades. Los anticipos, abonos y saldos se identificarán mediante clase. El flujo de órdenes deberá generar el trabajo una sola vez y separar sus cobros.
+3. Generado usa la fecha del trabajo. Cobrado usa la fecha de pago. Los fiados abiertos se presentan como deuda actual de todos los meses. Un movimiento anulado se excluye de los importes.
+4. Efectivo esperado equivale al fondo más los cobros en efectivo menos gastos y retiros en efectivo. Un gasto vinculado a un vehículo se carga una sola vez en el negocio.
+5. La ganancia del mes usa cobros, gastos puntuales, comisiones y costos fijos. Los retiros reducen el disponible del dueño. La reserva y reinversión se calculan sobre el resultado positivo después del impuesto configurado. Los importes de distribución son estimaciones con los ajustes actuales. Pendiente registrar apartados reales y conservar los porcentajes de cada período.
+6. Referencias iniciales editables del libro original son Q100 de fondo, siete días retroactivos, 24 días laborables, 10 % de reserva, 10 % de reinversión y tres meses de gastos fijos como meta. Impuestos y comisión parten en cero. Una cifra faltante de gastos fijos se avisa expresamente.
+
+## Siguientes comprobaciones
+
+- Verificar la aplicación en navegador móvil y de escritorio y el comportamiento de las tres cuentas en un entorno Firebase de prueba. Confirmar que el dueño puede editar precios y el operador registrar sin modificar datos administrativos. Comprobar la autoría al editar. No se cambiaron las reglas desplegadas.
+- Completar ingreso de vehículos con cliente, teléfono, motivo y placa o descripción. Conservar Recibido, Esp. repuesto, En proceso, Listo, Entregado y Cancelada. Completar bitácora, pagos parciales y fiados sin duplicar ingresos.
+- Completar el cierre y sus correcciones, fijar datos mensuales de gastos reales y porcentajes, integrar el informe anual, la meta de ahorro y los respaldos.
+- Comprobar simultaneidad y reconexión antes de habilitar registros sin internet. La transacción actual necesita conexión. Las notificaciones quedan como mejora opcional.
+
+El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucursales y gestión compleja de proveedores. Se revisarán los avances antes de integrar en la rama principal.

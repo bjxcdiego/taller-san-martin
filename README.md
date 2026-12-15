@@ -1,1 +1,24 @@
-# taller-san-martin
+# Taller San Martín
+
+Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 de la aplicación modular existente. La versión de GitHub Pages se mantiene separada hasta aprobar la integración.
+
+## Estado del desarrollo
+
+- Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
+- Registro de servicios agrupados, gastos y retiros con anulación inmediata. Catálogo del taller y tarifas fijas.
+- Consulta de órdenes activas, vinculación de gastos, consulta de caja, recuento y resumen financiero mensual.
+- Ajuste de tarifas por el dueño y el administrador. Preparación explícita de los datos iniciales por el administrador.
+
+Las vistas de caja y órdenes son parciales. Aún faltan la gestión completa de reparaciones, cobros diferidos, cierres guardados, edición con historial, sueldos y gastos fijos reales por mes, informe anual, funcionamiento sin conexión y pruebas contra Firebase. No usar todavía para llevar la caja real.
+
+## Desarrollo
+
+La interfaz utiliza HTML, CSS y módulos JavaScript del navegador. No requiere compilación. Las rutas relativas admiten el subdirectorio de GitHub Pages. Para una revisión local se puede servir el directorio por HTTP. Abrir el HTML como archivo local impide cargar los módulos en algunos navegadores.
+
+La aplicación usa el proyecto configurado en js/firebase.js. Iniciar sesión ya no crea datos automáticamente. Guardar movimientos, cambiar precios o preparar el catálogo sí escribe datos. Para pruebas de integración usar un entorno de prueba separado.
+
+## Pruebas
+
+En un entorno de desarrollo con Node 24 se ejecuta `node --test tests/*.test.mjs`. Las pruebas sustituyen Firebase en memoria. No necesitan una cuenta, paquetes de npm ni datos reales.
+
+[Decisiones del proyecto y arquitectura](docs/proyecto.md)

@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { gestionaNegocio, puedeEditar, informeMensual } from '../js/negocio.js';
+import { hoyISO, RET } from '../js/utils.js';
+
+// No se importa el SDK real ni se abre una conexión de red.
+registerHooks({
+  load(url, ctx, next) {
+    if (!url.endsWith('/js/firebase.js')) return next(url, ctx);
+    return { shortCircuit:true, format:'module', source:
+      "export const db={},doc=(...args)=>args.slice(1).join('/')||'registro',collection=doc," +
+      "getDoc=async()=>({exists:()=>true,data:()=>globalThis.cuenta}),getDocs=null," +
+      "onSnapshot=(ref)=>{globalThis.lecturas.push(ref);return ()=>{}},writeBatch=null," +
+      "updateDoc=null,serverTimestamp=()=>123,runTransaction=(_,fn)=>fn(globalThis.tx)," +
+      "configIncompleta=false,login=null,logout=null,onAuthChange=fn=>fn(null);" };
+  }
+});
+Object.defineProperty(navigator,'onLine',{value:true,configurable:true});
+const { S, CONFIG_DEFECTO: cfg, CATALOGO_INICIAL: catalogo, resumenHoy, cargarUsuarioAutorizado,
+  iniciarSincronizacion, reiniciarEstadoSesion } = await import('../js/state.js');
+const { renderOperacion, resetFormulario } = await import('../js/operacion.js');
+const fecha = '2026-12-10';
+const ingreso = (monto, pago='Efectivo', extra={}) => ({
+  tipo:'Trabajo', fecha, fechaPago:fecha, estado:'Pagado', pago, monto, ...extra
+});
+const reporte = (datos, fijos=[], opciones={}) =>
+  informeMensual(datos,fijos,{...cfg,...opciones},'2026-12');
+
+test('Se conserva el catálogo activo del libro', () => {
+  assert.equal(catalogo.filter(x=>x.activo).length,32);
+  assert.deepEqual(catalogo.filter(x=>x.rapido).map(x=>x.precioSugerido),[25,50,80,125,50,125,10,25]);
+});
+test('El operador no puede editar registros ajenos ni retiros', () => {
+  const u={activo:true,uid:'a',rol:'operador'};
+  assert.ok(puedeEditar(u,{creadoPorUid:'a',tipo:'Gasto'}));
+  assert.ok(!puedeEditar(u,{creadoPorUid:'b',tipo:'Trabajo'}));
+  assert.ok(!puedeEditar(u,{creadoPorUid:'a',tipo:'Retiro'}));
+  assert.ok(!gestionaNegocio('operador'));
+  assert.ok(gestionaNegocio('dueno') && gestionaNegocio('admin'));
+});
+test('Perfil según la cuenta, consulta de gastos fijos solo para gestión',async()=>{
+  for(const rol of ['operador','dueno','admin','sinRol']) {
+    reiniciarEstadoSesion();
+    globalThis.lecturas=[];
+    globalThis.cuenta={rol,nombre:'Usuario de prueba',activo:true};
+    const {ok}=await cargarUsuarioAutorizado('uid1');
+    if(rol==='sinRol') { assert.equal(ok,false); continue; }
+    assert.equal(S.perfil,cuenta.nombre);
+    iniciarSincronizacion();
+    assert.equal(lecturas.includes('gastos_fijos'),rol!=='operador');
+  }
+  reiniciarEstadoSesion();
+  assert.equal(S.perfil,'');
+});
+test('Cierre del Excel con fondo de 100, efectivo de 850 y gasto de 75',()=>{
+  const hoy=hoyISO();
+  S.registros=[200,300,350,150,1200].map((n,i)=>ingreso(n,i<3?'Efectivo':'Tarjeta',{fecha:hoy,fechaPago:hoy}));
+  S.registros.push({tipo:'Gasto',monto:75,pago:'Efectivo',fecha:hoy});
+  const {r}=resumenHoy();
+  assert.equal(r.I,2200);
+  assert.equal(r.tj,1350);
+  assert.equal(100+r.efI-r.efG-r.efR,875);
+});
+test('Fiado antiguo cobrado en diciembre y abono no duplican trabajos',()=>{
+  const r=reporte([ingreso(100,'Efectivo',{fecha:'2026-11-30'}),ingreso(50,'Efectivo',{clase:'Abono'}),
+    ingreso(200,'Pendiente',{estado:'Por cobrar'}),ingreso(25,'Tarjeta',{estado:'Anulado'})]);
+  assert.deepEqual([r.trabajos,r.generado,r.cobrado,r.pendiente],[1,200,150,200]);
+});
+test('Comisiones, gasto vinculado, vigencias, reservas y retiro se descuentan una vez',()=>{
+  const r=reporte([ingreso(1000,'Tarjeta',{comision:20}),{fecha,tipo:'Gasto',monto:80,ordenId:'ot'},
+    {fecha,tipo:'Retiro',concepto:RET,monto:50}], [{desde:fecha,montoMensual:200},
+    {hasta:'2026-11-30',montoMensual:500}],{impuestosPct:0.05});
+  assert.deepEqual([r.neta,r.impuestos,r.reserva,r.reinversion,r.disponible],[700,50,65,65,470]);
+});
+test('Las pérdidas no crean apartados de dinero y los faltantes se indican',()=>{
+  const r=reporte([{tipo:'Gasto',fecha,monto:35}]);
+  assert.deepEqual([r.neta,r.reserva,r.disponible,r.faltanFijos],[-35,0,0,true]);
+});
+
+// Doble mínimo de las entradas y botones para probar los eventos del formulario.
+function vista() {
+  const nodos = new Map();
+  function nodo(id) {
+    if(!nodos.has(id)) nodos.set(id, {
+      dataset:{},classList:{add(){},remove(){},toggle(){}}, reset(){}, replaceChildren(){},
+      addEventListener(evento, fn){this[evento]=fn},focus(){}
+    });
+    return nodos.get(id);
+  }
+  return {innerHTML:'',querySelector:nodo,querySelectorAll(selector){
+    if(selector==='[data-item-id]')return catalogo.map(x=>{
+      const btn=nodo(x.id);btn.dataset.itemId=x.id;return btn;
+    });
+    return [];
+  }};
+}
+test('Arranque sin sesión y pantallas con datos simulados',async()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const cont=vista();
+  globalThis.document={getElementById(id){
+    assert.ok(html.includes('id="'+id+'"'),id);
+    return cont.querySelector(id);
+  }};
+  globalThis.window={addEventListener(){}};
+  await import('../js/app.js');
+  assert.equal(cont.querySelector('view-login').hidden,false);
+  S.usuario={rol:'dueno',activo:true,uid:'a'};
+  for (const [archivo,fn,titulo] of [['finanzas','renderFinanzas','Finanzas'],
+    ['admin','renderAdmin','Administrar'],['ordenes','renderOrdenes','En taller'],
+    ['cierres','renderCierres','Hoy / Caja']]){
+    (await import('../js/'+archivo+'.js'))[fn](cont);
+    assert.ok(cont.innerHTML.includes('<h1>'+titulo+'</h1>'));
+  }
+});
+test('Dos tarugos y un parche crean un solo registro y un correlativo en una transacción',async()=>{
+  globalThis.document={getElementById(){return null}};
+  const writes=[];
+  globalThis.tx={get:async()=>({data:()=>({seqReg:7})}),set:(ref,v)=>writes.push([ref,v])};
+  S.user={uid:'a'};S.perfil='Prueba';S.catalogo=catalogo;
+  const cont=vista();
+  resetFormulario(false);
+  renderOperacion(cont);
+  for(const id of ['svc_01','svc_01','svc_02'])cont.querySelector(id).click();
+  const guardar=cont.querySelector('#op-guardar').click;
+  await Promise.all([guardar(),guardar()]);
+  assert.equal(writes.length,2);
+  const r=writes[1][1];
+  assert.deepEqual([r.correlativo,r.lineas.length,r.monto,r.creadoPorUid],[8,2,100,'a']);
+  assert.equal(reporte([{...r,fecha,fechaPago:fecha}]).trabajos,1);
+});
