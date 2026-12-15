@@ -115,3 +115,95 @@
 .en-cola .line { flex-wrap:wrap; border:0; padding-top:0 }
 .en-cola .line span { flex:1 1 120px }
 .en-cola .line small { font-size:14px }
+
+/* Resumen mensual y consulta de importes */
+.finanzas { container-type:inline-size; position:relative }
+.fin-titulo .gestion-tabs { padding:4px; gap:3px; border-radius:15px; background:#e3ebf0 }
+.fin-titulo .pill { min-height:42px; border-radius:11px; border-color:transparent; font-size:16px }
+.fin-titulo .pill:not(.active) { background:transparent; color:var(--brand-2) }
+.fin-titulo .pill:not(.active):hover { background:white }
+.finanzas .periodo { border-color:var(--border); box-shadow:var(--shadow) }
+.periodo select { font-size:16px }
+.periodo button { width:44px; min-height:44px; font-size:27px }
+.finanzas .meses { margin:12px 0 16px }
+.totales-mes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px }
+.total-mes { container-type:inline-size; display:flex; flex-direction:column; justify-content:space-between; gap:9px;
+  padding:clamp(13px,1.5vw,22px); text-align:left; background:white; color:var(--brand);
+  border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); font-weight:650 }
+.total-mes>span { display:flex; width:100%; align-items:center; justify-content:space-between; gap:4px; line-height:1.25 }
+.total-mes i,.calculo-mes i { display:grid; place-items:center; background:#eff5f8; color:#305974;
+  font:600 21px/1 system-ui; width:25px; height:25px; border-radius:50%; flex-shrink:0 }
+.total-mes strong { white-space:nowrap; font-variant-numeric:tabular-nums; letter-spacing:-.035em;
+  font-size:clamp(16px,12cqi,34px); font-size:min(34px,clamp(22px,16cqi,34px),calc(155cqi / var(--digitos))); line-height:1.18 }
+.total-mes:first-child { background:var(--brand); border-color:var(--brand); color:white }
+.total-mes:first-child strong { color:#ffb580 }
+.total-mes:first-child i { background:#ffffff1c; color:white }
+.total-mes:nth-child(2) strong { color:#067368 }
+.total-mes:hover,.total-mes:focus-visible { border-color:#ff8a43; box-shadow:0 3px 10px #123b5614 }
+.calculo-mes { font-variant-numeric:tabular-nums }
+.calculo-mes button[data-partida] { display:grid; width:100%; padding:15px 0; gap:9px; background:white;
+  grid-template-columns:minmax(0,1fr) auto auto; text-align:left; align-items:center; border:none; border-bottom:1px solid var(--border) }
+.calculo-mes button[data-partida]:hover { color:var(--teal) }
+.calculo-mes b { white-space:nowrap }
+.importe-mes { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; font-weight:600;
+  background:var(--brand); color:white; border-radius:12px; padding:15px; gap:8px }
+.importe-mes b { color:#ffb580; font-size:22px }
+.volver-neto { background:transparent; border:0; padding:0 0 10px; color:#075b55; font-weight:650 }
+.finanzas .line,.calculo-mes .line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; font-size:16px }
+.calculo-mes .line small,.finanzas .line small { font-size:14px }
+.finanzas .line b { font-size:17px }
+.finanzas .disponible .line,.finanzas .disponible b { font-size:19px }
+.disponible.deficit { color:#982d20; background:#fff0ea }
+.finanzas .comparacion b { white-space:normal; font-variant-numeric:tabular-nums }
+.finanzas .anual { overflow-x:auto }
+.finanzas .fin-grid>.card { container-type:inline-size }
+.finanzas .proyeccion { margin-top:12px; padding:14px 16px }
+.finanzas .proyeccion .line:last-child { padding-bottom:1px }
+.finanzas .por-dia { overflow-x:auto }
+.finanzas .cobertura { margin-top:0 }
+.finanzas .cobertura .barra { margin-bottom:6px }
+.finanzas .barra>div { height:10px }
+.finanzas #lectura { padding:10px 12px; background:#eaf5f4; color:#075d57 }
+.finanzas .columnas span { height:126px }
+.finanzas .paneles-mes>.card { min-width:0 }
+@container (width >= 900px) {
+  .finanzas>.fin-titulo { justify-content:flex-start; gap:28px; margin-bottom:18px }
+  .finanzas>.meses { position:absolute; top:0; right:0; margin:0 }
+  .finanzas>.fin-titulo:has(+.meses) { min-height:50px }
+}
+@container (width < 720px) {
+  .totales-mes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:12px }
+  .total-mes { font-size:15px; padding:12px; gap:6px; border-radius:13px }
+  .total-mes i { background:none; font-size:20px; width:12px; height:21px }
+  .total-mes:first-child i { background:none }
+  .finanzas .fin-grid { gap:12px }
+  .finanzas .meses { margin:10px 0 12px }
+  .finanzas .gestion-tabs .pill { font-size:15px }
+}
+@container (width < 375px) {
+  .totales-mes:has(.extenso) { grid-template-columns:minmax(0,1fr) }
+  .totales-mes:has(.extenso) .total-mes { flex-direction:row; align-items:center; gap:8px }
+  .totales-mes:has(.extenso) .total-mes span { width:auto }
+  .totales-mes:has(.extenso) .total-mes strong { font-size:17px }
+  .finanzas .line { font-size:15px }
+  .finanzas .line b { font-size:16px }
+  .finanzas .proyeccion { padding:12px }
+  .finanzas .line,.finanzas .barra { column-gap:8px }
+  .finanzas .columnas span { height:110px }
+  .finanzas .gestion-tabs:has([data-ranking]) { display:grid; grid-template-columns:auto 1fr }
+  .finanzas #lectura { display:grid; grid-template-columns:1fr; gap:5px }
+  .finanzas #lectura span { display:flex; justify-content:space-between }
+  .finanzas .comparacion { gap:5px }
+}
+@media(min-width:1450px) {
+  #main-view:has(.finanzas) { max-width:1650px }
+  .finanzas .card h2 { font-size:21px }
+  .finanzas .paneles-mes>.card { padding:20px }
+}
+@media(max-width:380px) {
+  .total-mes { padding:10px; font-size:14px }
+  .finanzas .gestion-tabs .pill { padding:8px 6px }
+  .finanzas .periodo select { padding-inline:0 }
+  .finanzas .periodo button { width:37px }
+  .calculo-mes button[data-partida] { gap:6px; font-size:15px }
+}

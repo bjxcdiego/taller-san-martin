@@ -3,7 +3,8 @@ import { estimacion, produccion, desglosar } from './flujos.js';
 import { S, puedeVerFinanzas, movimientos } from './state.js';
 import { q, hoyISO, MESES, esc, r2 } from './utils.js';
 import { informeMensual, actividadMensual } from './negocio.js';
-import { indicadores, fila, panel } from './vistas.js';
+import { tarjetasMes, abrirTotal, importe } from './detalle-mes.js';
+import { fila, panel } from './vistas.js';
 
 import { mostrarAnual } from './anual.js';
 import { costosMes, ajustesMes, desplazar, selector, enlazarPeriodo } from './periodos.js';
@@ -43,10 +44,10 @@ export function renderFinanzas(main) {
   const mes=main.mesInforme || actual;
   const anterior=desplazar(mes,-1);
   const datos=movimientos();
-  const cabecera=`<div class="fin-cab"><h1>Finanzas</h1><div class="gestion-tabs">
-    <button data-modo-fin="mes" class="pill ${!main.anual&&!main.fondos?'active':''}">Mensual</button>
-    <button data-modo-fin="anual" class="pill ${main.anual?'active':''}">Anual</button>
-    <button data-modo-fin="fondos" class="pill ${main.fondos?'active':''}">Fondos</button></div></div>`;
+  const cabecera=`<div class="fin-cab fin-titulo"><h1>Finanzas</h1><div class="gestion-tabs" role="group" aria-label="Vista de finanzas">
+    <button data-modo-fin="mes" aria-pressed="${!main.anual&&!main.fondos}" class="pill ${!main.anual&&!main.fondos?'active':''}">Mensual</button>
+    <button data-modo-fin="anual" aria-pressed="${!!main.anual}" class="pill ${main.anual?'active':''}">Anual</button>
+    <button data-modo-fin="fondos" aria-pressed="${!!main.fondos}" class="pill ${main.fondos?'active':''}">Fondos</button></div></div>`;
   function abrir(p,anual,fondos=false) {
     main.fondos=fondos;
     main.anual=anual;
@@ -96,33 +97,32 @@ export function renderFinanzas(main) {
     <span>Fijos cubiertos</span><b>${avance}%</b>
     <div><i style="width:${avance}%"></i></div></div>
     ${faltante?fila('Falta cubrir',q(faltante)):''}
-    ${proy.equilibrio!==null?fila('Punto de equilibrio',q(proy.equilibrio),'Cobros estimados con el margen actual')+
+    ${proy.equilibrio!==null?fila('Punto de equilibrio',q(proy.equilibrio))+
       fila('Meta diaria · '+cfg.diasTrabajoMes+' días',q(proy.meta)):''}</div>`:'';
   const proyeccion=parcial && (r.cobrado||r.gastos)?`<div class="proyeccion">
-      <strong>Proyección al cierre</strong>${fila('Cobros',q(proy.cobrado))}${fila('Ganancia neta',q(proy.neta))}</div>`:'';
+      <strong>Proyección al cierre</strong>${fila('Cobros',q(proy.cobrado))}${fila('Ganancia neta',importe(proy.neta))}</div>`:'';
   const pendientes=fijos.filter(f=>f.importe && !f.pagoMes);
   const ranking=`<div class="gestion-tabs">
     <button class="pill active" data-ranking="cantidad" aria-pressed="true">Cantidad</button>
     <button class="pill" data-ranking="importe" aria-pressed="false">Importe generado</button></div>
     <div id="ranking">${barras(a.servicios.slice(0,8),String,'verde')}</div>
     ${margenes.length?`<details><summary>Margen por orden con gastos</summary>
-      ${margenes.map(o=>fila(o.codigo,q(o.margen),q(o.importe)+' de trabajo − '+q(o.costo)+' en gastos vinculados')).join('')}</details>`:''}`;
+      ${margenes.map(o=>fila(o.codigo,importe(o.margen),q(o.importe)+' de trabajo − '+q(o.costo)+' en gastos vinculados')).join('')}</details>`:''}`;
   main.innerHTML=`<div class="finanzas">
     ${cabecera}${meses}
-    ${indicadores([['Ganancia neta',q(r.neta)],['Cobrado',q(r.cobrado)],
-      ['Gastos puntuales',q(r.gastos)],['Fijos y sueldos',q(r.costos)]])}
+    ${tarjetasMes(r)}
     ${aviso}
-    <div class="fin-grid">
+    <div class="fin-grid paneles-mes">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
-    ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
-    ${panel('Distribución estimada',fila('Ganancia neta',q(r.neta))+
+    ${panel('Distribución estimada',fila('Ganancia neta',importe(r.neta))+
       fila('Impuestos · '+porcentaje(cfg.impuestosPct),q(r.impuestos))+
       fila('Reserva · '+porcentaje(cfg.reservaPct),q(r.reserva))+
       fila('Reinversión · '+porcentaje(cfg.reinversionPct),q(r.reinversion))+
       fila('Retiros',q(r.retiros))+
-      '<div class="disponible">'+fila(r.disponible<0?'Exceso de retiros':'Disponible',q(Math.abs(r.disponible)))+'</div>')}
+      '<div class="disponible'+(r.disponible<0?' deficit':'')+'">'+fila(r.disponible<0?'Exceso de retiros':'Disponible',q(Math.abs(r.disponible)))+'</div>')}
+    ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
-      fila('Fiados pendientes · total actual',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
+      fila('Fiados pendientes · hoy',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
       '<h3>Formas de pago</h3>'+barras(a.pagos,q,'azul'))}
     ${panel('Servicios destacados',ranking)}
 
@@ -134,6 +134,7 @@ export function renderFinanzas(main) {
     </div></div>`;
   enlazar();
   enlazarPeriodo(main,mes,p=>abrir(p,false));
+  main.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>abrirTotal(b.dataset.total,mes,r,fijos));
   const modos=main.querySelectorAll('[data-ranking]');
   modos.forEach(b=>b.onclick=()=>{
     modos.forEach(btn=>{btn.classList.toggle('active',btn===b);btn.setAttribute('aria-pressed',String(btn===b));});

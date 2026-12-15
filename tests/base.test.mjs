@@ -755,3 +755,39 @@ test('El reintento se detiene si se cambia de cuenta o persiste la colisión',as
     assert.equal(intentos,cambio?1:3);
   }
 });
+
+const {partidasMes,tarjetasMes,abrirTotal}=await import('../js/detalle-mes.js');
+test('Las cifras del detalle mensual coinciden con el informe, incluidos abonos y comisiones',()=>{
+  const datos=[
+    ingreso(500,'Tarjeta',{comision:15}),
+    ingreso(350,'Pendiente',{fecha:'2026-11-02',estado:'Por cobrar',abonos:[
+      {monto:30,fecha,pago:'Tarjeta',comision:0.90},{monto:90,fecha,pago:'Efectivo',baja:{}},
+      {monto:80,fecha:'2026-11-05',pago:'Efectivo'}]}),
+    ingreso(200,'Tarjeta',{comision:5,estado:'Anulado'}),
+    {fecha,tipo:'Gasto',monto:40,estado:'—',ordenId:'ot'},
+    {fecha,tipo:'Retiro',monto:50},
+    {fecha,tipo:'Gasto',monto:300,fijoId:'f1',mesCosto:'2026-11'},
+    {fecha,tipo:'Gasto',monto:80,estado:'Anulado'}];
+  const fijos=[{desde:'2026-11-01',montoMensual:175,concepto:'Luz'}];
+  const r=reporte(datos,fijos);
+  const detalle=k=>partidasMes(k,'2026-12',datos,fijos.map(f=>({...f,importe:175})));
+  for(const k of ['cobrado','gastos','costos','comisiones']) {
+    assert.equal(detalle(k).reduce((s,x)=>s+x.monto,0),r[k],k);
+  }
+  assert.equal(r.neta,299.10);
+  assert.deepEqual(detalle('comisiones').map(f=>f.monto).sort((a,b)=>a-b),[0.9,15]);
+});
+test('El desglose de fijos distingue lo pagado, pendiente y sin definir',()=>{
+  const filas=partidasMes('costos','2026-12',[],[
+    {importe:0,pendiente:true},{importe:50},{importe:60,pagoMes:{fecha:'2027-01-05',pago:'Transferencia'}}]);
+  assert.deepEqual(filas.map(x=>x.detalle),['Sin definir','Por pagar','Pagado · Transferencia · 05/01/2027']);
+  assert.deepEqual(filas.map(x=>x.monto),[null,50,60]);
+});
+test('Las cuatro tarjetas son accesibles y conservan el signo y los centavos',()=>{
+  const html=tarjetasMes({neta:-1234567.89,cobrado:0,gastos:0,costos:1234567.89});
+  assert.equal(html.match(/aria-haspopup="dialog"/g).length,4);
+  assert.match(html,/−Q1,234,567.89/);
+  assert.match(html,/total-mes extenso/);
+  prepararUsuario('operador');
+  assert.equal(abrirTotal('neta','2026-12',null,[]),undefined);
+});
