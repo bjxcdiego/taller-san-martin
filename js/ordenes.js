@@ -10,6 +10,8 @@ import { crearOrden, modificarOrden } from './orden-datos.js';
 import { saldo, cerrada, propias, sugerencias, buscarOrdenes } from './orden-modelo.js';
 
 let filtro = 0;
+const nombreEstado = estado => estado==='Esp. repuesto'?'Esperando repuesto':esc(estado);
+const insignia = estado => `<span class="chip estado-ot" data-estado-ot="${esc(estado)}">${nombreEstado(estado)}</span>`;
 const etiqueta = o => esc([o.placa,o.vehiculo].filter(Boolean).join(' · '));
 const gastos = o => r2(S.registros.reduce((n,r)=>r.ordenId === o.id && r.tipo === 'Gasto' &&
   r.estado !== 'Anulado' ? n+Number(r.monto) : n,0));
@@ -17,9 +19,9 @@ const boton = (id, texto, clase = 'btn-ghost') =>
   `<button type="button" class="${clase}" data-ot="${id}">${texto}</button>`;
 const totales = o => o.estado==='Cancelada'
   ? `<p class="texto-anulado">Orden cancelada · Total original ${q(o.total)}</p>`
-  : `<div class="ot-totales">
+  : `<div class="ot-totales${[o.total,o.pagado,saldo(o)].some(n=>q(n).length>8)?' importes-largos':''}">
   <div>Total<b>${q(o.total)}</b></div><div>Pagado<b>${q(o.pagado)}</b></div>
-  <div>Saldo<b>${q(saldo(o))}</b></div></div>`;
+  <div class="${o.total>0&&!saldo(o)?'saldado':''}">Saldo<b>${q(saldo(o))}</b></div></div>`;
 
 export function renderOrdenes(main) {
   const vistas = [S.ordenes.filter(o=>!cerrada(o)), S.ordenes.filter(o=>o.estado==='Listo'),
@@ -28,10 +30,10 @@ export function renderOrdenes(main) {
   const enfocado=main.querySelector('#buscar-ot')===document.activeElement;
   const cursor=enfocado?document.activeElement.selectionStart:null;
   main.innerHTML = `<div class="ot-cab"><h1>En taller</h1>${boton('nueva','+ Nueva orden','btn-primary')}</div>
-    <label class="busca-servicio buscador-ot">Buscar en todas las órdenes
+    <div class="barra-ordenes"><label class="busca-servicio buscador-ot">Buscar en todas las órdenes
       <input id="buscar-ot" type="search" placeholder="Placa, cliente, teléfono o vehículo" value="${esc(busqueda)}"></label>
     <div class="pill-row ot-filtros">${['Activas','Listas','Cerradas'].map((s,i)=>
-      boton(i,s+' · '+vistas[i].length,'pill'+(filtro===i?' active':''))).join('')}</div>
+      boton(i,s+' · '+vistas[i].length,'pill'+(filtro===i?' active':''))).join('')}</div></div>
     <div class="ot-grid"></div>`;
   const entrada=main.querySelector('#buscar-ot');
   const cont=main.querySelector('.ot-grid');
@@ -42,7 +44,7 @@ export function renderOrdenes(main) {
     main.querySelector('.ot-filtros').hidden=!!texto;
     cont.innerHTML=lista.map(o=>`<article class="card">
       <div class="ot-cab"><b>${esc(o.codigo)}</b>
-        <span class="chip ${o.estado==='Listo'?'ot-listo':'chip-soft'}">${esc(o.estado)}</span></div>
+        ${insignia(o.estado)}</div>
       <h2>${etiqueta(o)}</h2><span>${esc(o.cliente)}</span>
       <p class="muted-sm">${o.ingreso?esc(dmy(o.ingreso))+' · ':''}${esc(o.motivo)}</p>${totales(o)}
       <button class="btn-ghost full" data-ver="${esc(o.id)}">Ver orden</button>
@@ -171,7 +173,7 @@ export function abrirOrden(o) {
     <p>${esc(o.motivo)}</p>
     ${editable && propias(S.usuario,o)?boton('datos','Corregir ingreso','btn-ghost-sm'):''}
     ${historialPlaca(o)}
-    <div class="ot-cab"><b>${esc(o.estado)}</b>${editable?boton('estado','Cambiar estado'):''}</div>
+    <div class="ot-cab">${insignia(o.estado)}${editable?boton('estado','Cambiar estado'):''}</div>
     ${totales(o)}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
     <div class="ot-cab"><h3>Servicios</h3>${editable?boton('servicio','+ Agregar'):''}</div>
@@ -212,9 +214,9 @@ function cambiar(o,tipo,id) {
       ${gastos(o)>0?`<p class="alert-err">Los gastos vinculados (${q(gastos(o))}) seguirán registrados. Si también eran de prueba, anúlalos por separado.</p>`:''}
       <label>Motivo de cancelación<input name="motivo" required maxlength="200"></label>`,
     nota:'<label>Avance<textarea name="nota" required maxlength="200"></textarea></label>',
-    estado:`<fieldset class="opciones"><legend>Estado actual · ${esc(o.estado)}</legend>
+    estado:`<fieldset class="opciones"><legend>Estado actual · ${nombreEstado(o.estado)}</legend>
       ${opciones.map(s=>`<label><input type="radio" required name="estado" value="${esc(s)}">
-        ${s==='Esp. repuesto'?'Esperando repuesto':esc(s)}</label>`).join('')}</fieldset>
+        ${nombreEstado(s)}</label>`).join('')}</fieldset>
       <p id="entrega" hidden>El vehículo quedará entregado. El saldo de ${q(saldo(o))} pasará a fiados.</p>`,
     anular:`<p>${esc(o.items?.find(x=>x.id===id)?.concepto)}</p>
       <label>Motivo<input name="motivo" required maxlength="200"></label>`,

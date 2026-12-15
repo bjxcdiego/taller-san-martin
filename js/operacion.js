@@ -162,11 +162,11 @@ export function renderOperacion(contenedor) {
     <div class="op-layout">
       <!-- COLUMNA IZQUIERDA: Selector y Catálogo -->
       <div class="op-col-cat">
-        <div class="seg-control" role="tablist" aria-label="Tipo de movimiento">
-          <button type="button" class="seg-btn ${esTrabajo ? 'active' : ''}" data-modo="Trabajo">
+        <div class="seg-control" role="group" aria-label="Tipo de movimiento">
+          <button type="button" class="seg-btn ${esTrabajo ? 'active' : ''}" data-modo="Trabajo" aria-pressed="${esTrabajo}">
             Trabajo
           </button>
-          <button type="button" class="seg-btn ${!esTrabajo ? 'active' : ''}" data-modo="Gasto">
+          <button type="button" class="seg-btn ${!esTrabajo ? 'active' : ''}" data-modo="Gasto" aria-pressed="${!esTrabajo}">
             Gasto
           </button>
         </div>
@@ -188,9 +188,9 @@ export function renderOperacion(contenedor) {
             <div class="card-head">
               <span class="card-title">Por categoría</span>
             </div>
-            <div class="pill-row" role="tablist">
+            <div class="pill-row" role="group" aria-label="Categorías de servicio">
               ${grupos.map((c) => `
-                <button type="button" class="pill ${op.catActiva === c ? 'active' : ''}" data-cat="${esc(c)}">
+                <button type="button" class="pill ${op.catActiva === c ? 'active' : ''}" data-cat="${esc(c)}" aria-pressed="${op.catActiva===c}">
                   ${esc(c)}
                 </button>
               `).join('')}
@@ -275,7 +275,7 @@ export function renderOperacion(contenedor) {
             <label>Forma de pago</label>
             <div class="pay-grid">
               ${pagos.map((p) => `
-                <button type="button" class="pay-btn ${op.pago === p ? 'active' : ''} ${p === 'Pendiente' ? 'is-pend' : ''}" data-pago="${esc(p)}">
+                <button type="button" class="pay-btn ${op.pago === p ? 'active' : ''} ${p === 'Pendiente' ? 'is-pend' : ''}" data-pago="${esc(p)}" aria-pressed="${op.pago===p}">
                   ${p === 'Pendiente' ? 'Fiado' : esc(p)}
                 </button>
               `).join('')}

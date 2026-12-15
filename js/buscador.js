@@ -12,8 +12,8 @@ export function opcionesServicio(servicios,consulta) {
     grupos.get(cat).push(s);
   }
   return [...grupos].map(([grupo,items])=>`<h4>${esc(grupo)}</h4>
-    ${items.map(s=>`<button type="button" data-elegir="${esc(s.id)}">${esc(s.nombre)}
-      <b>${s.rapido?q(s.precioSugerido):'›'}</b></button>`).join('')}`).join('') ||
+    ${items.map(s=>`<button type="button" data-elegir="${esc(s.id)}"><span>${esc(s.nombre)}</span>
+      <b>${s.rapido?q(s.precioSugerido):'Variable'}</b><i aria-hidden="true">›</i></button>`).join('')}`).join('') ||
     '<p class="muted-sm">Sin coincidencias.</p>';
 }
 
