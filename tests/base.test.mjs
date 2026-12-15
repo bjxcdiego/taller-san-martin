@@ -10,7 +10,7 @@ registerHooks({
   load(url, ctx, next) {
     if (!url.endsWith('/js/firebase.js')) return next(url, ctx);
     return { shortCircuit:true, format:'module', source:
-      "export const db={},doc=(...args)=>args.slice(1).join('/')||'registro',collection=doc," +
+      "export const db={},doc=(...args)=>args.slice(1).join('/')||{id:'registro'},collection=doc," +
       "getDoc=async()=>({exists:()=>true,data:()=>globalThis.cuenta}),getDocs=async()=>({empty:true})," +
       "onSnapshot=(ref)=>{globalThis.lecturas.push(ref);return ()=>{}},writeBatch=null," +
       "updateDoc=null,serverTimestamp=()=>123,runTransaction=(_,fn)=>fn(globalThis.tx)," +
@@ -138,7 +138,7 @@ test('Transacción simulada de orden con dos teléfonos y pago final', async()=>
   globalThis.tx={
     get:async path=>({data:()=>tablas.get(path)}),
     set(path,d,opts){
-      if(path==='registro') registros.push(d);
+      if(path.id==='registro') registros.push(d);
       tablas.set(path,opts?.merge?{...tablas.get(path),...d}:d);
     }
   };
@@ -151,7 +151,8 @@ test('Transacción simulada de orden con dos teléfonos y pago final', async()=>
   const detalle=await modificarOrden(inicial,{tipo:'servicio',catalogoId:'svc_01',cantidad:2,precioVisto:25});
   assert.equal(detalle.total,50);
   const abono=await modificarOrden(detalle,{tipo:'cobro',importe:20,pago:'Efectivo'});
-  S.perfil='B';S.user={uid:'u2'};
+  assert.equal(abono.bitacora.at(-1).registroId,'registro');
+  S.perfil='B';S.user={uid:'u2'};S.usuario={uid:'u2',rol:'operador',activo:true};
   await assert.rejects(modificarOrden(detalle,{tipo:'cobro',importe:20,pago:'Efectivo'}),/otro dispositivo/);
   assert.equal(registros.length,1);
   const entregada=await modificarOrden(abono,{tipo:'estado',estado:'Entregado'});
@@ -184,7 +185,7 @@ function simular(base) {
   const tablas=new Map(Object.entries(base));
   globalThis.tx={
     get:async p=>({data:()=>tablas.get(p),exists:()=>tablas.has(p)}),
-    set:(p,d,opts)=>tablas.set(p,opts?.merge?{...tablas.get(p),...d}:d)
+    set:(p,d,opts)=>tablas.set(p.id||p,opts?.merge?{...tablas.get(p.id||p),...d}:d)
   };
   return tablas;
 }
@@ -710,4 +711,47 @@ test('Los recursos de instalación corresponden a la versión de la página',()=
   for(const [,ruta] of html.matchAll(/"([.][/](?:js|css)[/][^"]+[?]v=[^"]+)"/g)) assert.ok(locales.includes(ruta),ruta);
   for(const ruta of locales) assert.ok(leer(ruta.split('?')[0]).length>0);
   for(const icono of JSON.parse(leer('app.webmanifest')).icons) assert.ok(locales.includes(icono.src));
+});
+
+const {conSecuencia}=await import('../js/secuencia.js');
+test('Relee el contador solo si falla una escritura que reservó número',async()=>{
+  prepararUsuario();
+  let numero=15,intentos=0;
+  globalThis.tx={
+    get:async()=>({data:()=>({seqReg:numero})}),
+    set(_,d){
+      intentos++;
+      if(intentos===1) {
+        numero++;
+        throw Object.assign(new Error('Colisión'),{code:'permission-denied'});
+      }
+      numero=d.seqReg;
+    }
+  };
+  assert.equal(await conSecuencia('seqReg',(_,siguiente)=>siguiente()),17);
+  assert.equal(intentos,2);
+});
+test('Un rechazo de permisos con contador sin cambios no se reintenta',async()=>{
+  prepararUsuario();
+  let intentos=0;
+  const rechazo=Object.assign(new Error('Sin permiso'),{code:'permission-denied'});
+  globalThis.tx={
+    get:async()=>({data:()=>({seqReg:8,seqOt:4})}),
+    set(){intentos++;throw rechazo;}
+  };
+  await assert.rejects(conSecuencia('seqOt',(_,siguiente)=>siguiente()),e=>e===rechazo);
+  assert.equal(intentos,1);
+});
+test('El reintento se detiene si se cambia de cuenta o persiste la colisión',async()=>{
+  for(const cambio of [true,false]) {
+    prepararUsuario();
+    let intentos=0;
+    const rechazo=Object.assign(new Error('Colisión'),{code:'permission-denied'});
+    globalThis.tx={
+      get:async()=>({data:()=>({seqReg:intentos})}),
+      set(){intentos++;if(cambio) S.user={uid:'otro'};throw rechazo;}
+    };
+    await assert.rejects(conSecuencia('seqReg',(_,siguiente)=>siguiente()),e=>e===rechazo);
+    assert.equal(intentos,cambio?1:3);
+  }
 });

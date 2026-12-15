@@ -1,5 +1,6 @@
+import { conSecuencia } from './secuencia.js';
 import { S } from './state.js';
-import { doc,db,runTransaction,serverTimestamp } from './firebase.js';
+import { doc,db,serverTimestamp } from './firebase.js';
 import { q,esc,dmy,r2,toast,hoyISO,horaActual,RET } from './utils.js';
 import { Aviso } from './orden-modelo.js';
 import { ventana,enviar } from './dialogo.js';
@@ -45,8 +46,8 @@ export async function confirmarPendiente(p) {
   const {uid,id,registro:r}=p;
   validarLocal(r,uid);
   if(!activo(uid) || !S.conectado) throw new Aviso('Se necesita conexión con la cuenta original.');
-  const ref=doc(db,'registros',id),control=doc(db,'config','contadores');
-  return runTransaction(db,async tx=>{
+  const ref=doc(db,'registros',id);
+  return conSecuencia('seqReg',async (tx,siguiente)=>{
     const cuenta=(await tx.get(doc(db,'usuarios',uid))).data();
     if(!activo(uid) || !cuenta?.activo || !['admin','dueno','operador'].includes(cuenta.rol))
       throw new Aviso('Verifica el acceso de tu cuenta.');
@@ -69,12 +70,10 @@ export async function confirmarPendiente(p) {
           throw new Aviso('La orden ya está cerrada. Revisa el gasto vinculado.');
       }
     }
-    const c=(await tx.get(control)).data();
     if(!activo(uid)) throw new Aviso('Cambió la cuenta.');
-    const correlativo=Number(c?.seqReg||0)+1;
+    const correlativo=await siguiente();
     const baja=p.baja?{estado:'Anulado',estadoAnterior:r.estado,anuladoPorUid:uid,anuladoPor:r.perfil,
       motivoAnulacion:p.baja.motivo,fechaAnulacion:p.baja.fecha,horaAnulacion:p.baja.hora,anuladoEn:serverTimestamp()}:{};
-    tx.set(control,{seqReg:correlativo},{merge:true});
     tx.set(ref,{...r,...baja,idOperacion:id,correlativo,creadoEn:serverTimestamp(),guardadoLocal:true});
     return 'creado';
   });

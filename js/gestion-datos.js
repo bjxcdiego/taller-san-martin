@@ -1,3 +1,4 @@
+import { conSecuencia } from './secuencia.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { S, CONFIG_DEFECTO, puedeVerFinanzas } from './state.js';
 import { Aviso } from './orden-modelo.js';
@@ -124,12 +125,12 @@ export async function cambiarServicio(s,activo) {
 export async function pagarFijo(vista,mes,datos,anular=false) {
   const por=autor();
   exigir(vista?.id && /^20\d\d-(0[1-9]|1[0-2])$/.test(mes) && mes<=mesActual(),'Revisa el mes.');
-  const ref=doc(db,'gastos_fijos',vista.id), contador=doc(db,'config','contadores');
+  const ref=doc(db,'gastos_fijos',vista.id);
   const id=anular?vista.pagoMes?.id:uid('pago');
   exigir(id,conflicto);
   const reg=doc(db,'registros',id);
   const nota=String(datos.nota||'').trim().slice(0,160);
-  return runTransaction(db,async tx=>{
+  return conSecuencia('seqReg',async (tx,siguiente)=>{
     const actual=(await tx.get(ref)).data();
     exigir(actual && revision(actual)===revision(vista),conflicto);
     const f=costoMes(actual,mes);
@@ -149,10 +150,9 @@ export async function pagarFijo(vista,mes,datos,anular=false) {
       exigir(!f.pagoMes && !movimiento,conflicto);
       const monto=numero(datos.monto,100000,0.01),pago=datos.pago;
       exigir(['Transferencia','Efectivo'].includes(pago),'Elige cómo pagaste.');
-      const correlativo=Number((await tx.get(contador)).data()?.seqReg||0)+1;
+      const correlativo=await siguiente();
       pagos=[...pagos,{...por,id,mes,monto,pago,anterior:f.real}];
       evento={accion:'real',monto,nota:'Pagado · '+pago+(nota?' · '+nota:'')};
-      tx.set(contador,{seqReg:correlativo},{merge:true});
       tx.set(reg,{fecha:por.fecha,hora:por.hora,perfil:por.perfil,creadoPorUid:por.uid,
         tipo:'Gasto',clase:'Pago fijo',concepto:'Pago de gasto fijo · '+mes,estado:'—',
         pago,monto,fijoId:vista.id,mesCosto:mes,correlativo,creadoEn:serverTimestamp()});

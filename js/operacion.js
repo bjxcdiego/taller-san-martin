@@ -1,3 +1,4 @@
+import { conSecuencia } from './secuencia.js';
 import { encolar, sinRed } from './pendientes.js';
 import { Aviso } from './orden-modelo.js';
 import { buscarServicios } from './buscador.js';
@@ -9,7 +10,6 @@ import { ventana } from './dialogo.js';
 import {
   db,
   doc,
-  runTransaction,
   collection,
   serverTimestamp
 } from './firebase.js';
@@ -629,16 +629,13 @@ async function guardarMovimiento(contenedor) {
   try {
     // Una transacción confirma el registro completo junto con su número.
     if(!S.conectado) { await guardarLocal(false); return; }
-    const contador = doc(db, 'config', 'contadores');
-    await runTransaction(db, async tx => {
+    await conSecuencia('seqReg',async (tx,siguiente)=>{
       if (registro.pago==='Tarjeta') {
         const cfg=(await tx.get(doc(db,'config','general'))).data()||{};
         registro.tasaComision=ajustesMes(cfg,fecha.slice(0,7)).comisionPct??0;
         registro.comision=r2(suma*registro.tasaComision);
       }
-      const snap = await tx.get(contador);
-      const correlativo = Number(snap.data()?.seqReg || 0) + 1;
-      tx.set(contador, {seqReg: correlativo}, {merge: true});
+      const correlativo=await siguiente();
       tx.set(ref, {...registro, correlativo, creadoEn:serverTimestamp(), ...(id?{idOperacion:id}:{})});
     });
     if (S.user?.uid !== usuario) return;

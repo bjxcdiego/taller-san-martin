@@ -107,3 +107,8 @@ Registro rápido y órdenes usan el mismo buscador de servicios. Las consultas d
 - La interfaz excluye los pendientes de los totales. La sincronización requiere abrir la app con la misma cuenta y conexión. Un cambio de precio o una orden cerrada requiere revisión.
 - El archivo sw.js se limita a las páginas de entrada y al listado de archivos estáticos, incluidos tres módulos públicos del SDK. La persistencia de datos de Firestore se gestiona aparte. En cada versión hay que actualizar la lista, el nombre de la caché y el mapa de importaciones.
 - La exportación JSON contiene los datos de negocio en memoria. Es una descarga manual. No restaura datos ni sustituye una copia completa de la base y sus reglas.
+
+## Versión 0.9.1
+
+- El número se reserva al final de las lecturas. Cuando un envío coincide con el de otro dispositivo y el servidor rechaza la escritura, se comprueba si avanzó ese contador. Solo si avanzó, con la misma cuenta, se repite la transacción hasta dos veces. Se conserva la referencia original y se vuelve a comprobar la versión de la orden o del gasto.
+- Los cobros de órdenes conservan en la bitácora el identificador del movimiento asociado. Las reglas de esta versión comprueban la relación al guardar o anular el cobro. Actualizar todos los dispositivos antes de probar estos cambios.

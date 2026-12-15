@@ -1,4 +1,5 @@
-import { db, doc, collection, runTransaction, serverTimestamp } from './firebase.js';
+import { conSecuencia } from './secuencia.js';
+import { db, doc, collection, serverTimestamp } from './firebase.js';
 import { S } from './state.js';
 import { hoyISO, horaActual, uid, r2 } from './utils.js';
 import { nuevaOrden, aplicarCambio, Aviso } from './orden-modelo.js';
@@ -9,18 +10,14 @@ function autorActual() {
   }
   return {uid:S.user.uid, perfil:S.perfil, rol:S.usuario.rol, fecha:hoyISO(), hora:horaActual()};
 }
-const contador = () => doc(db,'config','contadores');
 
 export async function crearOrden(datos) {
   const autor = autorActual();
   const id = uid('ot');
   const ref = doc(db,'ordenes',id);
-  const control = contador();
-  return runTransaction(db,async tx=>{
-    const secuencia = await tx.get(control);
-    const numero = Number(secuencia.data()?.seqOt || 0) + 1;
+  return conSecuencia('seqOt',async (tx,siguiente)=>{
+    const numero=await siguiente();
     const orden = nuevaOrden(datos,numero,autor);
-    tx.set(control,{seqOt:numero},{merge:true});
     tx.set(ref,{...orden, creadoEn:serverTimestamp(), actualizadoEn:serverTimestamp()});
     return {...orden,id};
   });
@@ -30,10 +27,9 @@ export async function modificarOrden(vista, comando) {
   const autor = autorActual();
   const ref = doc(db,'ordenes',vista.id);
   const ingreso = comando.tipo === 'cobro' ? doc(collection(db,'registros')) : null;
-  const control = contador();
   const accion = {...comando};
   if (accion.tipo === 'servicio') accion.id = uid('detalle');
-  return runTransaction(db,async tx=>{
+  return conSecuencia('seqReg',async (tx,siguiente)=>{
     const snap = await tx.get(ref);
     const actual = snap.data();
     if (!actual || actual.revision !== vista.revision)
@@ -47,9 +43,8 @@ export async function modificarOrden(vista, comando) {
     const {orden,cobro} = aplicarCambio(actual,accion,autor);
     if (cobro) {
       const tasa=cobro.pago==='Tarjeta' ? (await tx.get(doc(db,'config','general'))).data()?.comisionPct??0 : 0;
-      const secuencia = await tx.get(control);
-      const correlativo = Number(secuencia.data()?.seqReg || 0) + 1;
-      tx.set(control,{seqReg:correlativo},{merge:true});
+      const correlativo=await siguiente();
+      orden.bitacora.at(-1).registroId=ingreso.id;
       tx.set(ingreso,{...cobro, correlativo, ordenId:vista.id, creadoEn:serverTimestamp(),
         comision:cobro.pago === 'Tarjeta' ? r2(cobro.monto*tasa) : 0});
     }
