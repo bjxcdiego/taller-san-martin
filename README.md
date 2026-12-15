@@ -1,6 +1,8 @@
 # Taller San Martín
 
-Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 de la aplicación modular existente. La versión de GitHub Pages se mantiene separada hasta aprobar la integración.
+Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 de la aplicación modular existente. El sitio de GitHub Pages utiliza la raíz de main. El acceso a los datos requiere una cuenta activa del taller.
+
+[Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
 ## Estado del desarrollo
 

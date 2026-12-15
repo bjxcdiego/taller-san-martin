@@ -509,6 +509,7 @@ function enlazarEventos(contenedor) {
 async function guardarMovimiento(contenedor) {
   if (op.guardando) return;
 
+  if (S.tab !== 'reg' || S.errorCarga) return;
   if (!S.perfil || !S.user) {
     toast('Primero selecciona tu perfil arriba.', true);
     return;

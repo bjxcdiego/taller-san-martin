@@ -52,3 +52,7 @@ details summary { cursor:pointer; font-weight:700; padding:8px 0 }
   .save-total strong { font-size:17px }
   .nav-lbl { font-size:10px; letter-spacing:-.3px }
 }
+.main-view,.op-col-cat,.op-col-form,.card,.cat-btn,.pay-btn { min-width:0 }
+.form-card .pay-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.version { color:var(--text-muted); text-align:center; font-size:12px; margin:18px 0 0 }
+.nav-btn.active .nav-badge { background:var(--brand); color:white }
