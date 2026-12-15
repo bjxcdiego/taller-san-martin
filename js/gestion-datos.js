@@ -4,7 +4,7 @@ import { S, CONFIG_DEFECTO, puedeVerFinanzas } from './state.js';
 import { Aviso } from './orden-modelo.js';
 import { CATS_FIJ, CATEGORIAS_SVC, horaActual, hoyISO, r2, uid } from './utils.js';
 import { cuentas } from './flujos.js';
-import { mesActual, costoMes } from './periodos.js';
+import { mesActual, costoMes, nombreCosto } from './periodos.js';
 
 function exigir(ok,texto) { if(!ok) throw new Aviso(texto); }
 function autor() {
@@ -39,9 +39,9 @@ export async function guardarCosto(f,mes,datos) {
   const evento={...por,mes,accion,monto,nota};
   let inicial;
   if(!f) {
-    const concepto=nombre(datos.concepto);
+    const concepto=nombreCosto(nombre(datos.concepto));
     exigir(CATS_FIJ.includes(datos.categoria),'Elige una categoría.');
-    exigir(!S.gastosFijos.some(x=>clave(x.concepto)===clave(concepto) && x.activo!==false &&
+    exigir(!S.gastosFijos.some(x=>clave(nombreCosto(x.concepto))===clave(concepto) && x.activo!==false &&
       (!x.hasta||x.hasta.slice(0,7)>=mes)),'Ya existe ese concepto. Busca su nombre para actualizarlo.');
     inicial={concepto,categoria:datos.categoria,montoMensual:monto,desde:mes+'-01',
       hasta:'',activo:true,creadoPorUid:por.uid,creadoEn:serverTimestamp()};

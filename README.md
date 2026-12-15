@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.10.0 · En pruebas
+## Versión 0.10.1 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -28,7 +28,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.10.0
+## Cómo probar la versión 0.10.1
 
 En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
@@ -55,7 +55,7 @@ En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Eli
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
 - Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
-Para probar la sincronización, abre la versión 0.10.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
+Para probar la sincronización, abre la versión 0.10.1 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
 Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 

@@ -202,6 +202,7 @@ test('Una cuenta operativa ve instrucciones y el admin puede iniciar desde Regis
   const tablas=simular({'config/contadores':{seqReg:11,seqOt:2}});
   await asegurarDatosIniciales();
   assert.equal(tablas.get('config/contadores').seqReg,11);
+  assert.equal(tablas.get('gastos_fijos/fij_sueldo').concepto,'Sueldos');
   S.catalogo=Array.from(tablas).filter(([k,v])=>k.startsWith('catalogo/')&&v.activo)
     .map(([k,v])=>({...v,id:k.split('/')[1]}));
   assert.equal(S.catalogo.length,32);
@@ -457,7 +458,9 @@ test('El operador no administra gastos fijos, ajustes ni servicios desde la apli
 test('Sueldos antiguos sin categoría se desglosan sin modificar documentos',()=>{
   const original={concepto:'Sueldo del tío',montoMensual:300};
   assert.equal(costoMes(original,mesActual()).categoria,'Sueldos');
+  assert.equal(costoMes(original,mesActual()).concepto,'Sueldos');
   assert.equal(original.categoria,undefined);
+  assert.equal(original.concepto,'Sueldo del tío');
 });
 
 const {anularAbono}=await import('../js/fiados.js');
@@ -790,4 +793,18 @@ test('Las cuatro tarjetas son accesibles y conservan el signo y los centavos',()
   assert.match(html,/total-mes extenso/);
   prepararUsuario('operador');
   assert.equal(abrirTotal('neta','2026-12',null,[]),undefined);
+});
+
+test('Sueldos conserva el pago del mes y evita crear un segundo gasto con el mismo nombre',async()=>{
+  prepararUsuario('dueno');
+  const mes=mesActual();
+  const pago={id:'test',mes,monto:315,fecha:mes+'-01',pago:'Efectivo'};
+  const f={id:'fij_sueldo',concepto:'Sueldo del tío',montoMensual:300,
+    cambios:[{mes,accion:'real',monto:315}],pagos:[pago]};
+  S.gastosFijos=[f];
+  const vista=costoMes(f,mes);
+  assert.deepEqual([vista.concepto,vista.id,vista.importe,vista.pagoMes],['Sueldos',f.id,315,pago]);
+  assert.equal(costoMes({...f,concepto:'Sueldo de ayudante'},mes).concepto,'Sueldo de ayudante');
+  await assert.rejects(guardarCosto(null,mes,{concepto:'Sueldos',categoria:'Sueldos',monto:300}),/Ya existe/);
+  reiniciarEstadoSesion();
 });

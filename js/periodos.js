@@ -29,6 +29,9 @@ export function enlazarPeriodo(main,mes,cambiar) {
   if(mes!==mesActual()) main.querySelector('#actual').onclick=()=>ir(mesActual());
 }
 
+// El concepto inicial cambió de nombre. Conservamos el documento y sus pagos.
+export const nombreCosto=texto=>/^sueldo del t[ií]o$/i.test(String(texto).trim())?'Sueldos':texto;
+
 // Las revisiones se aplican por mes de vigencia. Una factura real afecta solo ese mes.
 export function costoMes(f,mes) {
   const desde=f.desde?.slice(0,7);
@@ -43,8 +46,9 @@ export function costoMes(f,mes) {
     vigente=e.accion==='mensual';
     if (vigente) { habitual=e.monto; definido=true; }
   }
-  const categoria=f.categoria || (/^sueldos?\b/i.test(f.concepto)?'Sueldos':'Otros');
-  return {...f,pagoMes:f.pagos?.find(p=>p.mes===mes && !p.baja),categoria,habitual,real,vigente,pendiente:vigente && !definido && real===null,
+  const concepto=nombreCosto(f.concepto);
+  const categoria=f.categoria || (/^sueldos?\b/i.test(concepto)?'Sueldos':'Otros');
+  return {...f,concepto,pagoMes:f.pagos?.find(p=>p.mes===mes && !p.baja),categoria,habitual,real,vigente,pendiente:vigente && !definido && real===null,
     importe:vigente?(real??habitual):0};
 }
 

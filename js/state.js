@@ -417,7 +417,7 @@ export async function asegurarDatosIniciales() {
       { id: 'fij_luz', concepto: 'Luz', categoria: 'Servicios', montoMensual: 0, desde: mesInicio, hasta: '', notas: 'Promedio mensual', activo: true },
       { id: 'fij_agua', concepto: 'Agua', categoria: 'Servicios', montoMensual: 0, desde: mesInicio, hasta: '', notas: '', activo: true },
       { id: 'fij_tel', concepto: 'Teléfono / internet', categoria: 'Servicios', montoMensual: 0, desde: mesInicio, hasta: '', notas: '', activo: true },
-      { id: 'fij_sueldo', concepto: 'Sueldo del tío', categoria: 'Sueldos', montoMensual: 0, desde: mesInicio, hasta: '', notas: 'Monto mensual', activo: true }
+      { id: 'fij_sueldo', concepto: 'Sueldos', categoria: 'Sueldos', montoMensual: 0, desde: mesInicio, hasta: '', notas: 'Monto mensual', activo: true }
     ];
     pendientes.push(...fijosBase.map(f=>['gastos_fijos',f]));
   }
