@@ -108,3 +108,10 @@
   .form-card .sel-icon { display:none }
   .form-card .form-row-2 { grid-template-columns:minmax(0,1fr) }
 }
+
+#pendientes-locales { padding:12px; background:#fff5df; border:1px solid #efc381; color:#78420d; margin-bottom:14px; font-size:16px }
+#connection { font-size:15px; line-height:1.45; margin:0 0 12px }
+.en-cola { padding:10px 0; border-bottom:1px solid var(--border); margin-bottom:12px }
+.en-cola .line { flex-wrap:wrap; border:0; padding-top:0 }
+.en-cola .line span { flex:1 1 120px }
+.en-cola .line small { font-size:14px }

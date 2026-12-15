@@ -633,3 +633,81 @@ test('La evolución anual representa pérdidas bajo cero y resuelve series vací
   assert.match(html,/negativo.*bottom:0%;height:25%/);
   assert.doesNotMatch(tendencia([{...meses[0],neta:0}],'neta'),/NaN|Infinity/);
 });
+
+const { confirmarPendiente, validarLocal }=await import('../js/pendientes.js');
+const { copiaTaller }=await import('../js/admin.js');
+function simularCola() {
+  prepararUsuario();
+  const s=catalogo.find(c=>c.rapido);
+  const l={catalogoId:s.id,fija:true,cantidad:1,monto:s.precioSugerido,concepto:s.nombre};
+  const registro=ingreso(l.monto,'Efectivo',{creadoPorUid:'u1',perfil:'Usuario',lineas:[l],concepto:s.nombre});
+  const p={id:'abc',uid:'u1',registro};
+  const tablas=simular({'usuarios/u1':responsable,['catalogo/'+s.id]:s,'config/contadores':{seqReg:9,seqOt:5}});
+  return {s,p,tablas};
+}
+test('El reintento de un envío confirmado conserva el número y los cambios posteriores',async()=>{
+  const {p,tablas}=simularCola();
+  assert.equal(await confirmarPendiente(p),'creado');
+  const r=tablas.get('registros/abc');
+  assert.equal(r.fecha,fecha);
+  assert.equal(r.correlativo,10);
+  r.nota='Corregido';
+  assert.equal(await confirmarPendiente(p),'existente');
+  assert.deepEqual(tablas.get('config/contadores'),{seqReg:10,seqOt:5});
+  assert.equal(tablas.get('registros/abc').nota,'Corregido');
+});
+test('Pendientes bloquea retiros, cuentas distintas e inactivas',async()=>{
+  const {p,tablas}=simularCola();
+  assert.throws(()=>validarLocal({...p.registro,tipo:'Retiro'},p.uid));
+  assert.throws(()=>validarLocal({...p.registro,monto:0},p.uid));
+  S.user.uid='u2';
+  await assert.rejects(confirmarPendiente(p),/cuenta original/);
+  S.user.uid='u1';
+  tablas.set('usuarios/u1',{...responsable,activo:false});
+  await assert.rejects(confirmarPendiente(p),/acceso/);
+  assert.equal(tablas.get('config/contadores').seqReg,9);
+});
+test('Una tarifa distinta requiere revisión y admite anulación con motivo',async()=>{
+  const {p,s,tablas}=simularCola();
+  tablas.set('catalogo/'+s.id,{...s,precioSugerido:300});
+  await assert.rejects(confirmarPendiente(p),/tarifa/);
+  assert.equal(tablas.has('registros/abc'),false);
+  await confirmarPendiente({...p,baja:{fecha,hora:'15:00',motivo:'Prueba'}});
+  const r=tablas.get('registros/abc');
+  assert.deepEqual([r.estado,r.estadoAnterior,r.motivoAnulacion,r.anuladoPorUid],['Anulado','Pagado','Prueba','u1']);
+  assert.equal(reporte([r]).cobrado,0);
+});
+test('Un gasto guardado sin conexión comprueba de nuevo la orden vinculada',async()=>{
+  const {p,tablas}=simularCola();
+  const g=catalogo.find(c=>c.tipo==='Gasto' && !c.pideNota && c.nombre!==RET);
+  tablas.set('catalogo/'+g.id,g);
+  Object.assign(p.registro,{tipo:'Gasto',ordenId:'ot',estado:'—',concepto:g.nombre});
+  Object.assign(p.registro.lineas[0],{catalogoId:g.id,concepto:g.nombre,fija:false});
+  tablas.set('ordenes/ot',{estado:'Entregado'});
+  await assert.rejects(confirmarPendiente(p),/cerrada/);
+  tablas.set('ordenes/ot',{estado:'En proceso'});
+  assert.equal(await confirmarPendiente(p),'creado');
+});
+test('La copia excluye la sesión, los perfiles y la cola local, y requiere administrador',()=>{
+  for(const rol of ['operador','dueno','admin']) {
+    prepararUsuario(rol);
+    S.cargado=true;
+    if(rol!=='admin') { assert.throws(copiaTaller); continue; }
+    assert.deepEqual(Object.keys(copiaTaller()),['formato','fecha','config','catalogo','gastosFijos','registros','ordenes','cierres']);
+    S.pendientes=[{}];
+    assert.throws(copiaTaller);
+    S.pendientes=[];
+    S.conectado=false;
+    assert.throws(copiaTaller);
+  }
+  reiniciarEstadoSesion();
+});
+test('Los recursos de instalación corresponden a la versión de la página',()=>{
+  const leer=r=>readFileSync(new URL('../'+r,import.meta.url),'utf8');
+  const sw=leer('sw.js');
+  const html=leer('index.html');
+  const locales=JSON.parse(sw.split('const locales=')[1].split('.map(url)')[0]);
+  for(const [,ruta] of html.matchAll(/"([.][/](?:js|css)[/][^"]+[?]v=[^"]+)"/g)) assert.ok(locales.includes(ruta),ruta);
+  for(const ruta of locales) assert.ok(leer(ruta.split('?')[0]).length>0);
+  for(const icono of JSON.parse(leer('app.webmanifest')).icons) assert.ok(locales.includes(icono.src));
+});

@@ -1,0 +1,88 @@
+// El alcance incluye únicamente la carpeta de esta aplicación en GitHub Pages.
+const prefijo='taller-san-martin-'+self.registration.scope+'-';
+const version=prefijo+'0.9';
+const url=r=>new URL(r,self.registration.scope).href;
+const locales=[
+  "./index.html",
+  "./app.webmanifest",
+  "./assets/logo.svg",
+  "./assets/logo-neg.svg",
+  "./assets/icono-192.png",
+  "./assets/icono-512.png",
+  "./css/styles.css?v=0.9",
+  "./css/taller.css?v=0.9",
+  "./css/control.css?v=0.9",
+  "./css/gestion.css?v=0.9",
+  "./css/economia.css?v=0.9",
+  "./js/admin.js?v=0.9",
+  "./js/anual.js?v=0.9",
+  "./js/anulaciones.js?v=0.9",
+  "./js/app.js?v=0.9",
+  "./js/arqueo.js?v=0.9",
+  "./js/buscador.js?v=0.9",
+  "./js/cierres.js?v=0.9",
+  "./js/correcciones.js?v=0.9",
+  "./js/dialogo.js?v=0.9",
+  "./js/fiados.js?v=0.9",
+  "./js/finanzas.js?v=0.9",
+  "./js/firebase.js?v=0.9",
+  "./js/flujos.js?v=0.9",
+  "./js/gestion-datos.js?v=0.9",
+  "./js/ilustraciones.js?v=0.9",
+  "./js/negocio.js?v=0.9",
+  "./js/operacion.js?v=0.9",
+  "./js/orden-datos.js?v=0.9",
+  "./js/orden-modelo.js?v=0.9",
+  "./js/ordenes.js?v=0.9",
+  "./js/pendientes.js?v=0.9",
+  "./js/periodos.js?v=0.9",
+  "./js/registros.js?v=0.9",
+  "./js/state.js?v=0.9",
+  "./js/tarifas.js?v=0.9",
+  "./js/tesoreria.js?v=0.9",
+  "./js/utils.js?v=0.9",
+  "./js/vistas.js?v=0.9"
+].map(url);
+const externos=['app','auth','firestore'].map(m=>'https://www.gstatic.com/firebasejs/10.14.1/firebase-'+m+'.js');
+const permitidos=new Set([...locales,...externos]);
+
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(version);
+  await cache.addAll(locales.map(u=>new Request(u,{cache:'reload'})));
+  await Promise.allSettled(externos.map(u=>cache.add(new Request(u,{mode:'cors',credentials:'omit'}))));
+})()));
+
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  const claves=await caches.keys();
+  await Promise.all(claves.filter(k=>k.startsWith(prefijo)&&k!==version).map(k=>caches.delete(k)));
+  await self.clients.claim();
+})()));
+
+async function navegar(req) {
+  try {
+    const res=await fetch(req,{cache:'no-cache'});
+    if(res.ok) return res;
+    if(res.status<500) return res;
+  } catch {}
+  return (await (await caches.open(version)).match(url('./index.html'))) || Response.error();
+}
+async function recurso(req) {
+  const cache=await caches.open(version);
+  const local=await cache.match(req);
+  if(local) return local;
+  const res=await fetch(req);
+  if(res.ok && !res.redirected) await cache.put(req,res.clone()).catch(()=>{});
+  return res;
+}
+self.addEventListener('fetch',e=>{
+  const r=e.request;
+  if(r.method!=='GET') return;
+  if(r.mode==='navigate') {
+    const pagina=new URL(r.url);
+    pagina.search='';
+    pagina.hash='';
+    if([url('./'),url('./index.html')].includes(pagina.href)) e.respondWith(navegar(r));
+  } else if(permitidos.has(r.url)) {
+    e.respondWith(recurso(r));
+  }
+});

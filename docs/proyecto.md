@@ -50,7 +50,7 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 - Verificar la aplicación en navegador móvil y de escritorio y el comportamiento de las tres cuentas en un entorno Firebase de prueba. Confirmar que el dueño puede editar precios y el operador registrar sin modificar datos administrativos. Comprobar la autoría al editar. No se cambiaron las reglas desplegadas.
 - Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Verificar los fiados independientes en Firebase y completar las correcciones de pagos.
 - Verificar cierres concurrentes, cambios de costos y porcentajes en Firebase. Incorporar los apartados reales y respaldos.
-- Comprobar simultaneidad y reconexión antes de habilitar registros sin internet. La transacción actual necesita conexión. Las notificaciones quedan como mejora opcional.
+- Comprobar la reconexión en los teléfonos del taller antes de usar datos reales. Las notificaciones quedan como mejora opcional.
 
 El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucursales y gestión compleja de proveedores. Se revisarán los avances antes de integrar en la rama principal.
 
@@ -100,3 +100,10 @@ Los datos de usuarios y ajustes técnicos se mantienen separados del editor del 
 El libro de Fondos comparte el cálculo de flujo mensual y el detalle por día. Cada abono figura en su fecha efectiva. Las comisiones se desglosan y reducen lo que entra al banco. Los traslados internos son una salida en origen y una entrada en destino. Las anulaciones quedan en los historiales y se excluyen del flujo. El CSV de Registros conserva una fila por registro original y el de Fondos usa una fila por movimiento efectivo.
 
 Registro rápido y órdenes usan el mismo buscador de servicios. Las consultas de fecha de Registros usan el calendario de Guatemala. Las barras anuales de ganancia distinguen las pérdidas por color y posición bajo el eje.
+
+## Versión 0.9
+
+- La cola de Registrar se guarda en IndexedDB por cuenta. Reutiliza la referencia del movimiento, incluso tras una respuesta perdida. En una transacción comprueba que la cuenta siga activa, verifica tarifas y órdenes vinculadas, asigna correlativo y guarda el documento. Una anulación local conserva el motivo al sincronizarse.
+- La interfaz excluye los pendientes de los totales. La sincronización requiere abrir la app con la misma cuenta y conexión. Un cambio de precio o una orden cerrada requiere revisión.
+- El archivo sw.js se limita a las páginas de entrada y al listado de archivos estáticos, incluidos tres módulos públicos del SDK. La persistencia de datos de Firestore se gestiona aparte. En cada versión hay que actualizar la lista, el nombre de la caché y el mapa de importaciones.
+- La exportación JSON contiene los datos de negocio en memoria. Es una descarga manual. No restaura datos ni sustituye una copia completa de la base y sus reglas.

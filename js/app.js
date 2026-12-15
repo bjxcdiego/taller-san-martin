@@ -1,3 +1,4 @@
+import { iniciarCola, sincronizar, sinRed } from './pendientes.js';
 /**
  * Taller San Martín · Controlador principal (Login, Perfiles, Navegación y Vistas)
  */
@@ -160,7 +161,7 @@ function renderNavegacion() {
 
   const aviso = $('connection');
   aviso.hidden = S.conectado;
-  aviso.textContent = 'Sin conexión. Espera a recuperar internet antes de guardar.';
+  aviso.textContent = 'Sin conexión · Puedes guardar trabajos y gastos en Registrar. Los datos pueden estar desactualizados.';
   const netDot = $('net-status');
   if (netDot) {
     netDot.classList.toggle('offline', !S.conectado);
@@ -221,6 +222,7 @@ function actualizarInterfaz(origen = 'general') {
     return;
   }
 
+  if(origen==='listo') iniciarCola();
   mostrarPantalla('app-shell');
   renderNavegacion();
 
@@ -283,7 +285,8 @@ function enlazarEventosBase() {
 
   // Cerrar sesión
   const hacerLogout = async () => {
-    if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
+    const aviso=S.pendientes.length?'Hay envíos pendientes. Se conservarán aquí hasta que vuelvas a entrar con esta cuenta. ':'';
+    if (!confirm(aviso+'¿Cerrar sesión en este dispositivo?')) return;
 
     await logout();
     toast('Sesión cerrada.');
@@ -300,11 +303,13 @@ function enlazarEventosBase() {
     S.conectado = true;
     renderNavegacion();
     toast('Conexión restaurada.');
+    sincronizar(true);
   });
+  window.addEventListener('focus',()=>{ if(S.pendientes.length) sincronizar(); });
   window.addEventListener('offline', () => {
     S.conectado = false;
     renderNavegacion();
-    toast('Sin conexión. Espera antes de guardar.', true);
+    toast('Sin conexión · Guardado local disponible en Registrar.');
   });
 }
 
@@ -325,6 +330,7 @@ function init() {
     versionVista++;
     document.querySelector?.('#orden-modal')?.remove();
     reiniciarEstadoSesion();
+    $('pendientes-locales').hidden=true;
     resetFormulario(false);
     $('main-view').removeAttribute?.('data-filtro-caja');
     delete $('main-view').filtrosRegistro;
@@ -359,6 +365,12 @@ function init() {
 
       iniciarSincronizacion();
     } catch (err) {
+      if(!S.conectado||sinRed(err)) {
+        $('load-error').textContent='Conéctate para verificar esta cuenta y vuelve a intentarlo. Los pendientes siguen en este dispositivo.';
+        $('exit-error').hidden=false;
+        mostrarPantalla('view-error');
+        return;
+      }
       console.error('Error verificando usuario:', err);
       await logout();
       mostrarPantalla('view-login');

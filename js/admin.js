@@ -1,3 +1,5 @@
+import { comprobarCola } from './pendientes.js';
+import { hoyISO } from './utils.js';
 import { ventana, enviar } from './dialogo.js';
 import { pagarFijo, guardarCosto, opcionesAjustes, valorCampo, guardarAjustes, crearServicio, cambiarServicio } from './gestion-datos.js';
 import { costoMes, nombreMes, mesActual, selector, enlazarPeriodo } from './periodos.js';
@@ -255,7 +257,29 @@ function mostrarAjustes(main,mostrar) {
       '<p>Los porcentajes de reserva, reinversión e impuestos se aplican desde este mes.</p>'+
       '<p>La comisión de tarjeta se aplica a los próximos cobros. Los anteriores conservan su comisión.</p>'+
       (v.historialAjustes?.length?`<small>Último cambio · ${esc(v.historialAjustes.at(-1).perfil)} · ${esc(dmy(v.historialAjustes.at(-1).fecha))}</small>`:''))}
+    ${esAdmin()?panel('Copia de datos',`<p>Guarda en este dispositivo los datos del taller cargados en la app, incluidos los de clientes.</p>
+      <button class="btn-ghost" id="copia-taller">Descargar copia de datos</button>`):''}
     </div>`);
+  const boton=main.querySelector('#copia-taller');
+  if(esAdmin() && boton) boton.onclick=()=>{
+    const d=ventana('Descargar copia',`<form><p>El archivo JSON contiene información personal y financiera. Guárdalo en un lugar privado.</p>
+      ${fila('Registros',S.registros.length)}${fila('Órdenes',S.ordenes.length)}${fila('Cierres',S.cierres.length)}
+      <p>Incluye catálogo, gastos fijos y ajustes. No incluye cuentas ni envíos pendientes en otros dispositivos.</p>
+      <button class="btn-primary">Descargar JSON</button></form>`);
+    const uid=S.user.uid;
+    enviar(d,async()=>{
+      await comprobarCola();
+      if(uid!==S.user?.uid) throw new Aviso('Cambió la cuenta.');
+      return JSON.stringify(copiaTaller(),null,2);
+    },json=>{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      a.download='taller-san-martin-'+hoyISO()+'.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      d.close();
+    });
+  };
   main.querySelector('.config-negocio').onsubmit=e=>{
     e.preventDefault();
     const datos=Object.fromEntries(new FormData(e.target));
@@ -266,4 +290,12 @@ function mostrarAjustes(main,mostrar) {
       <button class="btn-primary">Guardar ajustes</button></form>`);
     enviar(d,()=>guardarAjustes(v,datos),alGuardar(main,d,'Ajustes guardados.'));
   };
+}
+
+export function copiaTaller() {
+  if(!esAdmin() || !S.usuario.activo || !S.user || S.usuario.uid!==S.user.uid || !S.cargado ||
+    !S.conectado || S.errorCarga || S.pendientes.length)
+    throw new Aviso('Revisa la cuenta, la conexión y los envíos pendientes.');
+  const {config,catalogo,gastosFijos,registros,ordenes,cierres}=S;
+  return {formato:1,fecha:new Date().toISOString(),config,catalogo,gastosFijos,registros,ordenes,cierres};
 }

@@ -45,6 +45,7 @@ export const S = {
   gastosFijos: [],
   registros: [],
   ordenes: [],
+  pendientes: [],
   cierres: []
 };
 
@@ -220,6 +221,7 @@ export function reiniciarEstadoSesion() {
   S.registros = [];
   S.ordenes = [];
   S.cierres = [];
+  S.pendientes = [];
 }
 
 export function iniciarSincronizacion() {

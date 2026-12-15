@@ -1,3 +1,4 @@
+import { comprobarCola } from './pendientes.js';
 import { desglosar, fondos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
@@ -43,6 +44,7 @@ export async function guardarCierre(vista,datos,anular=false) {
   const motivo=String(datos.motivo||'').trim().slice(0,200);
   if(!anular && fecha!==hoy) throw new Aviso('Cambió el día. Vuelve a abrir Caja.');
   if(anular && !revision) throw new Aviso('No hay cierre para anular.');
+  if(!anular) await comprobarCola(fecha);
   const ref=doc(db,'cierres',fecha);
   return runTransaction(db,async tx=>{
     const previo=(await tx.get(ref)).data();

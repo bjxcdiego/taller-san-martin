@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.8 · En pruebas
+## Versión 0.9 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -16,7 +16,9 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 - Proyección mensual, punto de equilibrio, comparación por días equivalentes y desglose de servicios.
 - Búsqueda de órdenes, historial por placa y reutilización de datos de ingreso.
 
-Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. Falta la captura sin conexión. No usar todavía para llevar la caja real.
+- Registro de trabajos y gastos sin conexión en dispositivos con almacenamiento disponible. Instalación desde el navegador y copia local para administración.
+
+Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. No usar todavía para llevar la caja real.
 
 ## Primer ingreso
 
@@ -26,7 +28,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.8
+## Cómo probar la versión 0.9
 
 1. En **Registrar → Buscar servicio**, prueba con una categoría o parte del nombre. Si agregas varios servicios, puedes quitar el último y conservar los demás. En **Registros** usa Hoy, Este mes o Mes anterior para acotar por fecha de registro. Después, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
 2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario y selecciona un día para revisar Caja y Banco. Los fiados pendientes reflejan el saldo actual de todos los meses.
@@ -41,6 +43,15 @@ Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Regi
 10. En **Administrar → Gastos y sueldos → Pagar** confirma el total de la factura del mes elegido. La salida se registra hoy. Usa **Anular pago** allí mismo para revertirla.
 11. En **Finanzas → Fondos**, registra un aporte externo o un traslado entre caja, banco y fondos apartados. En **Ver movimientos** puedes revisar cada cuenta. **Exportar CSV** descarga las variaciones de cada una por fecha de pago. Los movimientos son apuntes internos. La vista indica cambios de caja y banco durante el mes, y saldos acumulados de reserva y reinversión.
 12. En **En taller**, busca por placa, nombre, teléfono o número de orden. En **Nueva orden**, busca una visita anterior para reutilizar los datos. Para una orden abierta, usa **Corregir ingreso** con un motivo.
+
+13. Abre la app con conexión en tu dispositivo personal. En **Registrar**, corta la señal, guarda dos trabajos ficticios y anula uno desde **Pendientes**. Al volver la señal, mantén la app abierta con la misma cuenta. Revisa en Registros que aparezcan ambos y que solo uno sume en Caja. Si cambió una tarifa, revisa el pendiente antes de registrarlo otra vez.
+14. En **Administrar → Ajustes**, la cuenta administradora puede descargar una copia JSON de los datos cargados. El archivo contiene datos privados y no se debe subir al repositorio. No incluye otras cuentas, credenciales ni pendientes de otros dispositivos. La app todavía no importa copias.
+
+### Uso sin conexión
+
+- El primer ingreso necesita internet. Si el navegador lo permite, utiliza su menú para instalar la aplicación en el teléfono. El inicio sin señal depende de que el navegador conserve los recursos y la sesión.
+- Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
+- Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
 La versión de las reglas que permitía al dueño editar solo tarifas necesita actualizarse por separado en Firebase para el resto de la administración. Publicar en GitHub Pages no modifica las reglas.
 

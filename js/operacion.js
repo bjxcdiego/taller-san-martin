@@ -1,3 +1,5 @@
+import { encolar, sinRed } from './pendientes.js';
+import { Aviso } from './orden-modelo.js';
 import { buscarServicios } from './buscador.js';
 import { ventana } from './dialogo.js';
 /**
@@ -345,7 +347,7 @@ export function renderOperacion(contenedor) {
             </div>
             <button type="button" class="btn-ghost-sm" id="op-detalle">Detalle${op.anteriores.length?' ('+(op.anteriores.length+1)+')':''}</button>
             <button type="button" class="btn-primary btn-lg" id="op-guardar" ${op.guardando || !op.item ? 'disabled' : ''}>
-              ${op.guardando ? 'Guardando...' : 'Guardar'}
+              ${op.guardando ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
         </div>
@@ -579,7 +581,7 @@ async function guardarMovimiento(contenedor) {
     ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Pagado')
     : '—';
 
-  if (!S.conectado) return toast('Se necesita conexión para guardar. Conservamos el formulario.', true);
+  if (!S.conectado && esRetiro) return toast('Los retiros requieren conexión.', true);
   if (esRetiro && !puedeVerFinanzas()) return toast('Solo el dueño y el administrador registran retiros.', true);
   if (op.ordenId && !S.ordenes.some(o => o.id === op.ordenId && !['Entregado','Cancelada'].includes(o.estado))) {
     return toast('Revisa la orden vinculada.', true);
@@ -608,13 +610,25 @@ async function guardarMovimiento(contenedor) {
     placa: esTrabajo ? normPlaca(op.placa) : '',
     modelo: esTrabajo ? op.modelo.trim() : '',
     ordenId: tipo === 'Gasto' ? op.ordenId : '',
-    creadoPorUid: usuario, creadoPorNombre: S.usuario.nombre, creadoEn: serverTimestamp()
+    creadoPorUid: usuario, creadoPorNombre: S.usuario.nombre || S.perfil
   };
+  const ref=doc(collection(db,'registros'));
+  const id=ref.id;
+  const guardarLocal=async intento=>{
+    await encolar(registro,id,intento);
+    if(S.user?.uid!==usuario) return;
+    resetFormulario();
+    toast('Guardado en este dispositivo · Pendiente de envío.');
+  };
+  if(registro.pago==='Tarjeta') {
+    registro.tasaComision=ajustesMes(S.config,fecha.slice(0,7)).comisionPct??0;
+    registro.comision=r2(suma*registro.tasaComision);
+  }
   op.guardando = true;
   renderOperacion(contenedor);
   try {
     // Una transacción confirma el registro completo junto con su número.
-    const ref = doc(collection(db, 'registros'));
+    if(!S.conectado) { await guardarLocal(false); return; }
     const contador = doc(db, 'config', 'contadores');
     await runTransaction(db, async tx => {
       if (registro.pago==='Tarjeta') {
@@ -625,7 +639,7 @@ async function guardarMovimiento(contenedor) {
       const snap = await tx.get(contador);
       const correlativo = Number(snap.data()?.seqReg || 0) + 1;
       tx.set(contador, {seqReg: correlativo}, {merge: true});
-      tx.set(ref, {...registro, correlativo});
+      tx.set(ref, {...registro, correlativo, creadoEn:serverTimestamp(), ...(id?{idOperacion:id}:{})});
     });
     if (S.user?.uid !== usuario) return;
     resetFormulario();
@@ -641,8 +655,13 @@ async function guardarMovimiento(contenedor) {
         }
       }
     });
-  } catch {
-    if (S.user?.uid === usuario) toast('No se guardó. Revisa tu conexión y los permisos.', true);
+  } catch (error) {
+    if (S.user?.uid !== usuario) return;
+    if(!esRetiro && sinRed(error)) {
+      try { await guardarLocal(true); return; }
+      catch(local) { error=local; }
+    }
+    toast(error instanceof Aviso?error.message:'No se guardó. Revisa tu conexión y los permisos.',true);
   } finally {
     if (S.user?.uid === usuario) {
       op.guardando = false;
