@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.7 · En pruebas
+## Versión 0.8 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -26,20 +26,20 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.7
+## Cómo probar la versión 0.8
 
-1. Abre **Registros**, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
-2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario. Los fiados pendientes reflejan el saldo actual de todos los meses.
+1. En **Registrar → Buscar servicio**, prueba con una categoría o parte del nombre. Si agregas varios servicios, puedes quitar el último y conservar los demás. En **Registros** usa Hoy, Este mes o Mes anterior para acotar por fecha de registro. Después, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
+2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario y selecciona un día para revisar Caja y Banco. Los fiados pendientes reflejan el saldo actual de todos los meses.
 3. En **En taller** abre una orden para buscar servicios por nombre o categoría. Selecciona un estado y confirma el cambio.
 4. En **Caja** el recuento usa el fondo de apertura y los movimientos en efectivo. Cada corrección conserva la versión previa. Un cierre no impide registrar después. Una variación en los totales muestra un aviso.
 5. En **Administrar → Servicios y tarifas**, cambia los precios o agrega un servicio. Pausarlo conserva sus registros anteriores. En móvil se accede desde el engranaje superior.
 6. En **Administrar → Gastos y sueldos**, define el importe habitual o el valor real de una factura. El valor real sustituye al habitual durante el mes seleccionado. El importe se descuenta en Finanzas, sin crear una salida de caja. Evita registrar el mismo gasto dos veces.
 7. En **Administrar → Ajustes** puedes cambiar los porcentajes y el fondo de caja. Revisa los importes antes de confirmar. El informe mensual aplica el reparto vigente en cada mes. Los cobros anteriores conservan su comisión.
-8. En **Finanzas → Anual** elige un año, abre un mes o exporta el resumen. La vista muestra los meses con actividad. El CSV incluye también los meses sin movimientos hasta el mes actual.
+8. En **Finanzas → Anual** elige un año y alterna entre cobros y ganancia neta. Toca la barra de un mes y luego su nombre para abrir el informe. También puedes exportar el resumen. La vista muestra los meses con actividad. El CSV incluye también los meses sin movimientos hasta el mes actual.
 
 9. En **Registros → Cobrar**, cambia el importe para aplicar un abono. Abre **Abonos** para anular solo ese pago. **Editar** permite corregir datos y precios variables elegibles con motivo. Los registros antiguos sin líneas conservan el importe.
 10. En **Administrar → Gastos y sueldos → Pagar** confirma el total de la factura del mes elegido. La salida se registra hoy. Usa **Anular pago** allí mismo para revertirla.
-11. En **Finanzas → Fondos**, registra un aporte externo o un traslado entre caja, banco y fondos apartados. Los movimientos son apuntes internos. La vista indica cambios de caja y banco durante el mes, y saldos acumulados de reserva y reinversión.
+11. En **Finanzas → Fondos**, registra un aporte externo o un traslado entre caja, banco y fondos apartados. En **Ver movimientos** puedes revisar cada cuenta. **Exportar CSV** descarga las variaciones de cada una por fecha de pago. Los movimientos son apuntes internos. La vista indica cambios de caja y banco durante el mes, y saldos acumulados de reserva y reinversión.
 12. En **En taller**, busca por placa, nombre, teléfono o número de orden. En **Nueva orden**, busca una visita anterior para reutilizar los datos. Para una orden abierta, usa **Corregir ingreso** con un motivo.
 
 La versión de las reglas que permitía al dueño editar solo tarifas necesita actualizarse por separado en Firebase para el resto de la administración. Publicar en GitHub Pages no modifica las reglas.

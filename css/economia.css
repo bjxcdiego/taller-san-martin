@@ -32,3 +32,79 @@
 .visitas button { width:100%; display:grid; padding:12px; gap:4px; margin:6px 0; text-align:left; background:#f2f8fa; color:var(--brand); border:1px solid var(--border); border-radius:10px; font-size:15px }
 .visitas button:hover { border-color:var(--brand-2) }
 .visitas small { color:var(--text-muted) }
+
+/* Consultas de caja y comparaciones */
+.atajos-reg { display:flex; gap:7px; margin-bottom:18px; flex-wrap:wrap }
+.tendencia { margin-bottom:18px }
+.tendencia h2 { margin:0 }
+.serie { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; margin:18px 0 10px }
+.serie button { font-weight:650; color:var(--brand-2); border:none; background:none; border-radius:8px; padding:5px 0; font-size:15px }
+.serie button[aria-pressed=true], .serie button:hover { background:#e7f4f3; color:#075e55 }
+.serie button span { position:relative; display:block; height:135px; margin-bottom:6px; background:repeating-linear-gradient(transparent 0 32px,var(--border) 32px 33px) }
+.serie span:after { content:''; position:absolute; left:0; right:0; bottom:var(--eje); border-bottom:1px solid #94acb8 }
+.serie i { position:absolute; width:58%; max-width:38px; left:50%; transform:translateX(-50%); background:var(--teal); border-radius:5px 5px 0 0 }
+.serie i.negativo { background:var(--coral); border-radius:0 0 5px 5px }
+#lectura-anual { display:flex; align-items:center; gap:8px 20px; padding:10px 14px; background:var(--surface-2); border-radius:12px; flex-wrap:wrap; font-size:15px }
+#lectura-anual b { white-space:nowrap }
+.dia-flujo { background:var(--surface-2); border:1px solid var(--border); border-radius:8px; color:var(--brand-2); font-weight:bold; min-height:42px; min-width:54px }
+.dia-flujo:hover { background:var(--accent-soft) }
+.resumen-flujo { margin-top:12px; padding:2px 14px; border-radius:12px; background:#e7f4f3 }
+#detalle-flujo .line span { flex:1 1 110px }
+#detalle-flujo .line small { font-weight:400; font-size:14px }
+#op-buscar { display:inline-flex; align-items:center; gap:8px; min-height:44px }
+.cat-btn { position:relative }
+.cat-btn .unidades { position:absolute; top:3px; right:3px; background:var(--brand-2); color:white; font-size:13px; font-weight:750; border-radius:12px; padding:3px 7px }
+.cat-btn.active:not(.fixed-rates .cat-btn) { padding-top:13px }
+.fixed-rates .cat-btn.active .cat-price { background:transparent; color:#a43c00 }
+.form-card .pay-btn { padding-inline:3px; min-height:46px; overflow-wrap:normal }
+@media(max-width:689px) {
+  .fixed-rates .cat-btn { grid-template-columns:40px minmax(0,1fr); grid-template-rows:34px auto; gap:2px 4px; padding:8px; align-content:center; text-align:center }
+  .fixed-rates .cat-ico { grid-row:1; grid-column:1 }
+  .fixed-rates .cat-ico svg { height:34px }
+  .fixed-rates .cat-price { grid-row:1; grid-column:2; white-space:nowrap; font-size:16px; text-align:left }
+  .fixed-rates .cat-btn .cat-name { grid-column:1/-1; grid-row:2; text-wrap:balance; min-height:2.5em; display:grid; align-items:center }
+  .fixed-rates .unidades { top:-7px; right:0; font-size:12px; padding:2px 5px }
+  .fixed-rates .cat-btn:has(.cat-price.largo) { grid-template-columns:1fr }
+  .fixed-rates .cat-price.largo { grid-column:1; text-align:center }
+  .fixed-rates .cat-btn:has(.cat-price.largo) .cat-ico { display:none }
+}
+@media(max-width:355px) {
+  .form-card .pay-grid { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr) }
+  .form-card .pay-btn { font-size:14px }
+  .fixed-rates .cat-btn { padding:7px 4px; grid-template-columns:34px minmax(0,1fr) }
+}
+.sel-info .sel-name { white-space:normal; overflow-wrap:anywhere }
+#op-total-txt { white-space:nowrap; font-variant-numeric:tabular-nums }
+.save-total { flex:1 1 auto; min-width:0; container-type:inline-size }
+.save-total #op-total-txt { font-size:clamp(15px,16cqi,24px); letter-spacing:-.035em }
+.form-card .form-row-2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.form-card .field,.form-card input { min-width:0 }
+@media(min-width:1450px) {
+  .registros .registro { grid-template-columns:130px minmax(0,1fr) 140px 140px 240px }
+  .finanzas .fin-grid:has(#ranking) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:600px) {
+  .atajos-reg { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  .atajos-reg .pill { padding:7px; border-radius:11px; font-size:15px }
+  .serie { grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px }
+  .serie button span { height:90px }
+  #lectura-anual { display:grid; gap:8px }
+  #lectura-anual span { display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between }
+  .reg-acciones button,.ot-filtros button { min-height:44px }
+  .reg-acciones button { flex:1 }
+  .servicios-ot button { min-height:48px; font-size:16px }
+  .ot-filtros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+  .ot-filtros .pill { padding:7px 1px; border-radius:10px; font-size:14px }
+  .save-bar { gap:6px }
+  .save-bar .btn-ghost-sm { font-size:14px; padding:8px }
+  .save-bar .btn-lg { padding-inline:12px }
+  .fixed-rates .cat-btn .cat-name { font-size:14px }
+  .form-card .sel-label { font-size:12px }
+  .form-card .sel-name { font-size:16px }
+  .finanzas .line small { font-size:14px }
+}
+@media(max-width:355px) {
+  .save-bar .btn-ghost-sm,.save-bar .btn-lg { padding-inline:6px }
+  .form-card .sel-icon { display:none }
+  .form-card .form-row-2 { grid-template-columns:minmax(0,1fr) }
+}

@@ -10,7 +10,8 @@ export function* desglosar(datos) {
     if(!r.abonos?.length || r.ordenId || r.estado==='Anulado') { yield r; continue; }
     yield {...r,estado:'Realizado',fechaPago:''};
     for(const a of abonosActivos(r)) yield {tipo:'Trabajo',clase:'Abono',estado:'Pagado',
-      fecha:r.fecha,fechaPago:a.fecha,monto:a.monto,pago:a.pago,comision:a.comision};
+      fecha:r.fecha,fechaPago:a.fecha,monto:a.monto,pago:a.pago,comision:a.comision,
+      horaPago:a.hora,perfil:a.perfil,concepto:'Abono · '+r.concepto,correlativo:r.correlativo};
     if(saldoFiado(r)>0) yield {...r,clase:'Saldo',monto:saldoFiado(r),original:r};
   }
 }
@@ -26,22 +27,41 @@ export function fondos(eventos=[],mes='9999-12') {
   return saldos;
 }
 
-export function flujoMes(datos,eventos=[],mes) {
-  const parcial=eventos.filter(e=>e.fecha.slice(0,7)===mes && !e.baja);
-  const movimiento=fondos(parcial);
-  const total=fondos(eventos,mes);
-  let pagos=0;
+// Libro de movimientos efectivos. El día siempre es el de la entrada o salida.
+export function libroMes(datos,eventos=[],mes) {
+  const filas=[];
   for(const r of desglosar(datos)) {
-    if(r.estado==='Anulado') continue;
     const cobro=r.tipo==='Trabajo';
-    if(cobro && r.estado!=='Pagado') continue;
-    if((cobro?r.fechaPago:r.fecha)?.slice(0,7)!==mes) continue;
+    if(r.estado==='Anulado' || (cobro && r.estado!=='Pagado')) continue;
+    const fecha=cobro?r.fechaPago:r.fecha;
+    if(fecha?.slice(0,7)!==mes) continue;
     const cuenta=r.pago==='Efectivo'?'Caja':'Banco';
-    const importe=cobro?r.monto-(r.pago==='Tarjeta'?Number(r.comision||0):0):-r.monto;
-    movimiento[cuenta]=r2(movimiento[cuenta]+importe);
-    if(r.fijoId) pagos=r2(pagos+r.monto);
+    const comision=cobro && r.pago==='Tarjeta'?Number(r.comision||0):0;
+    const tipo=cobro?'Cobro':r.fijoId?'Pago fijo':r.tipo==='Retiro'||r.concepto===RET?'Retiro':'Gasto';
+    filas.push({fecha,hora:(cobro && r.horaPago)||r.hora||'',perfil:(cobro && r.cobradoPor)||r.perfil,
+      tipo,concepto:r.concepto,numero:r.correlativo,medio:r.pago,monto:Number(r.monto),comision,
+      origen:cobro?'':cuenta,destino:cobro?cuenta:''});
   }
-  return {movimiento,total,pagos,aportes:r2(parcial.filter(e=>e.origen==='Aporte').reduce((n,e)=>n+e.monto,0))};
+  for(const e of eventos) {
+    if(e.baja || e.fecha.slice(0,7)!==mes) continue;
+    filas.push({fecha:e.fecha,hora:e.hora,perfil:e.perfil,tipo:e.origen==='Aporte'?'Aporte':'Traslado',
+      concepto:e.origen+' → '+e.destino,origen:e.origen,destino:e.destino,monto:e.monto,comision:0});
+  }
+  return filas.sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora));
+}
+
+export function variacion(fila,cuenta) {
+  if(fila.origen===cuenta) return -fila.monto;
+  if(fila.destino===cuenta) return r2(fila.monto-fila.comision);
+  return 0;
+}
+
+export function flujoMes(datos,eventos=[],mes) {
+  const filas=libroMes(datos,eventos,mes);
+  const sumar=valor=>filas.reduce((s,f)=>s+Math.round(100*valor(f)),0)/100;
+  const movimiento=Object.fromEntries(cuentas.map(c=>[c,sumar(f=>variacion(f,c))]));
+  return {movimiento,total:fondos(eventos,mes),filas,pagos:sumar(f=>f.tipo==='Pago fijo'?f.monto:0),
+    aportes:sumar(f=>f.tipo==='Aporte'?f.monto:0)};
 }
 
 export function estimacion(r,mes,hoy,diasTrabajo) {

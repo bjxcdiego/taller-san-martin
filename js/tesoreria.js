@@ -1,14 +1,14 @@
 import { S } from './state.js';
-import { q, esc, toast, dmy, r2, hoyISO } from './utils.js';
+import { descargarCSV, q, esc, toast, dmy, r2, hoyISO } from './utils.js';
 import { fila, panel } from './vistas.js';
 import { ventana, enviar } from './dialogo.js';
 import { moverFondos } from './gestion-datos.js';
-import { cuentas, flujoMes, fondos } from './flujos.js';
+import { cuentas, flujoMes, fondos, variacion, libroMes } from './flujos.js';
 import { mesActual } from './periodos.js';
 
 export function panelFondos(mes,meta) {
   const eventos=S.config.fondos||[];
-  const {movimiento,total,aportes,pagos}=flujoMes(S.registros,eventos,mes);
+  const {movimiento,total,aportes,pagos,filas}=flujoMes(S.registros,eventos,mes);
   const progreso=meta>0?Math.min(100,Math.floor(100*total.Reserva/meta)):0;
   const lista=eventos.filter(x=>x.fecha.slice(0,7)===mes).reverse();
   const lineas=lista.map(e=>`<div class="evento-fondo ${e.baja?'baja':''}">
@@ -18,7 +18,9 @@ export function panelFondos(mes,meta) {
   return panel('Flujo del mes',fila('Efectivo · cambio neto',q(movimiento.Caja))+
     fila('Banco · cambio neto',q(movimiento.Banco),'Transferencias y tarjetas, descontando comisiones')+
     fila('Aportes recibidos',q(aportes))+fila('Pagos de fijos y sueldos',q(pagos))+
-    '<small class="muted-sm">Movimientos del período sin saldos iniciales.</small>')+
+    '<small class="muted-sm">Movimientos del período sin saldos iniciales.</small>'+
+    (filas.length?`<div class="acciones"><button class="btn-ghost" id="libro">Ver movimientos</button>
+      <button class="btn-ghost" id="exportar-flujo">Exportar CSV</button></div>`:''))+
     panel('Fondos del taller',fila('Reserva acumulada',q(total.Reserva))+
       (meta?`<div class="barra verde"><span>Meta de ${q(meta)}</span><b>${progreso}%</b>
       <div><i style="width:${progreso}%"></i></div></div>`:'')+
@@ -57,7 +59,56 @@ function formulario(e) {
   enviar(d,datos=>moverFondos(vista,datos,e?.id),()=>{d.close();toast(e?'Movimiento anulado.':'Movimiento guardado.');});
 }
 
-export function enlazarFondos(main) {
+export function detalleFlujo(mes,dia='') {
+  if(!['admin','dueno'].includes(S.usuario?.rol)) return;
+  const filas=libroMes(S.registros,S.config.fondos,mes).filter(f=>!dia||f.fecha===dia);
+  const d=ventana(dia?dmy(dia):'Movimientos del mes',`<div class="gestion-tabs">
+    ${['Todos',...cuentas].map(c=>`<button class="pill" data-cuenta="${c}">${c}</button>`).join('')}
+    </div><div id="detalle-flujo"></div>`);
+  const botones=d.querySelectorAll('[data-cuenta]');
+  function ver(cuenta) {
+    const todos=cuenta==='Todos';
+    botones.forEach(b=>{
+      const activo=b.dataset.cuenta===cuenta;
+      b.classList.toggle('active',activo);
+      b.setAttribute('aria-pressed',String(activo));
+    });
+    const lista=filas.filter(f=>todos||variacion(f,cuenta));
+    const suma=fn=>r2(lista.reduce((s,f)=>s+fn(f),0));
+    const saldo=todos?fila('Cobros',q(suma(f=>f.tipo==='Cobro'?f.monto:0)))+
+      fila('Gastos puntuales',q(suma(f=>f.tipo==='Gasto'?f.monto:0))):
+      fila('Cambio neto',q(suma(f=>variacion(f,cuenta))));
+    let limite=40;
+    function pintar() {
+      const detalle=d.querySelector('#detalle-flujo');
+      detalle.innerHTML=`<div class="resumen-flujo">${saldo}</div>`+
+        (lista.slice(0,limite).map(f=>{
+          const monto=todos?f.monto:variacion(f,cuenta);
+          const signo=todos?(f.tipo==='Traslado'?'':f.destino?'+':'−'):monto>0?'+':'−';
+          const texto=[!dia&&dmy(f.fecha),f.hora,f.perfil,f.numero&&'#'+f.numero,f.medio,
+            f.comision?'Comisión '+q(f.comision):''].filter(Boolean).join(' · ');
+          return fila(f.concepto,signo+q(Math.abs(monto)),texto);
+        }).join('')||'<p>Sin movimientos en esta cuenta.</p>')+
+        (limite<lista.length?'<button id="mas-flujo" class="btn-ghost full">Ver más</button>':'');
+      const mas=d.querySelector('#mas-flujo');
+      if(mas) mas.onclick=()=>{limite+=40;pintar();};
+    }
+    pintar();
+  }
+  botones.forEach(b=>b.onclick=()=>ver(b.dataset.cuenta));
+  ver('Todos');
+}
+
+export function enlazarFondos(main,mes) {
+  const libro=main.querySelector('#libro');
+  if(libro) libro.onclick=()=>detalleFlujo(mes);
+  const csv=main.querySelector('#exportar-flujo');
+  if(csv) csv.onclick=()=>{
+    const filas=libroMes(S.registros,S.config.fondos,mes);
+    descargarCSV('Flujo-'+mes,['Fecha','Hora','Tipo','Concepto','Registro','Perfil','Medio','Importe Q',
+      'Comisión Q',...cuentas.map(c=>c+' · variación Q')],filas.map(f=>[f.fecha,f.hora,f.tipo,f.concepto,
+      f.numero,f.perfil,f.medio,f.monto,f.comision,...cuentas.map(c=>variacion(f,c))]));
+  };
   const b=main.querySelector('#mov-fondo');
   if(b) b.onclick=()=>formulario();
   main.querySelectorAll('[data-fondo]').forEach(btn=>btn.onclick=()=>{

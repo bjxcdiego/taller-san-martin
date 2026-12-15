@@ -578,3 +578,58 @@ test('Un traslado de caja todavía sin sincronizar impide guardar un conteo obso
   await assert.rejects(guardarCierre(vista,{contado:100,fondo:100}),/nuevos/);
   assert.equal(t.has('cierres/'+fecha),false);
 });
+
+test('El libro concilia el efectivo, el banco y los fondos sin sumar traslados a los cobros',async()=>{
+  const {libroMes,variacion,cuentas}=await import('../js/flujos.js');
+  const datos=[ingreso(100),ingreso(200,'Tarjeta',{comision:6}),ingreso(20,'Efectivo',{estado:'Anulado'}),
+    {...deuda,fecha:'2026-11-14',abonos:[{fecha,monto:15,pago:'Transferencia',perfil:'Responsable',hora:'08:00'},
+      {fecha,monto:60,pago:'Efectivo',baja:{motivo:'Error'}}]},
+    {tipo:'Gasto',fecha,pago:'Efectivo',monto:22.35},
+    {tipo:'Retiro',fecha,pago:'Transferencia',monto:9},
+    {tipo:'Gasto',fecha,pago:'Transferencia',fijoId:'f',monto:50}];
+  const eventos=[{fecha,origen:'Aporte',destino:'Caja',monto:40},
+    {fecha,origen:'Caja',destino:'Reserva',monto:12.15},
+    {fecha,origen:'Banco',destino:'Reinversión',monto:25},
+    {fecha,origen:'Banco',destino:'Caja',monto:300,baja:{}}];
+  const filas=libroMes(datos,eventos,'2026-12');
+  assert.equal(filas.length,9);
+  const resumen=flujoMes(datos,eventos,'2026-12');
+  assert.deepEqual(resumen.movimiento,{Caja:105.5,Banco:125,Reserva:12.15,Reinversión:25});
+  assert.equal(filas.filter(x=>x.tipo==='Cobro').reduce((s,f)=>s+f.monto,0),reporte(datos).cobrado);
+  assert.equal(filas.find(x=>x.monto===15).perfil,'Responsable');
+  for(const f of filas.filter(x=>x.tipo==='Traslado')) assert.equal(cuentas.reduce((n,c)=>n+variacion(f,c),0),0);
+  assert.equal(libroMes(datos,eventos,'2026-11').length,0);
+});
+test('Los rangos de Registros respetan cambios de año y febrero bisiesto',async()=>{
+  const {rangosRapidos}=await import('../js/registros.js');
+  assert.deepEqual(rangosRapidos('2026-01-15').at(-1),['Mes anterior','2025-12-01','2025-12-31']);
+  assert.deepEqual(rangosRapidos('2028-03-01').at(-1),['Mes anterior','2028-02-01','2028-02-29']);
+});
+test('La búsqueda de servicios entiende acentos, categorías y palabras en distinto orden',async()=>{
+  const {opcionesServicio}=await import('../js/buscador.js');
+  const resultado=opcionesServicio(catalogo,'frenos mecanica');
+  assert.match(resultado,/Revisión y frenos/);
+  assert.doesNotMatch(resultado,/Tarugo/);
+  assert.match(opcionesServicio([{...catalogo[0],activo:false}],'tarugo'),/Sin coincidencias/);
+});
+test('Quitar el último servicio conserva el resto del cobro',async()=>{
+  prepararUsuario('dueno');
+  S.catalogo=catalogo;
+  const t=simular({});
+  const cont=vista();
+  resetFormulario(false);
+  renderOperacion(cont);
+  for(const id of ['svc_01','svc_01','svc_02']) cont.querySelector(id).click();
+  cont.querySelector('#op-limpiar').click();
+  await cont.querySelector('#op-guardar').click();
+  const r=t.get('registro');
+  assert.deepEqual([r.monto,r.lineas.length,r.lineas[0].cantidad],[50,1,2]);
+});
+test('La evolución anual representa pérdidas bajo cero y resuelve series vacías',async()=>{
+  const {tendencia}=await import('../js/anual.js');
+  const meses=[{nombre:'Enero',mes:'2026-01',neta:-100},{nombre:'Febrero',mes:'2026-02',neta:300}];
+  const html=tendencia(meses,'neta');
+  assert.match(html,/--eje:25%/);
+  assert.match(html,/negativo.*bottom:0%;height:25%/);
+  assert.doesNotMatch(tendencia([{...meses[0],neta:0}],'neta'),/NaN|Infinity/);
+});

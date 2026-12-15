@@ -329,6 +329,7 @@ function init() {
     $('main-view').removeAttribute?.('data-filtro-caja');
     delete $('main-view').filtrosRegistro;
     delete $('main-view').mesInforme;
+    delete $('main-view').semanaVista;
     delete $('main-view').gestion;
     delete $('main-view').mesCostos;
     delete $('main-view').anual;

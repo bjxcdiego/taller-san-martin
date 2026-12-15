@@ -1,4 +1,4 @@
-import { panelFondos, enlazarFondos } from './tesoreria.js';
+import { panelFondos, enlazarFondos, detalleFlujo } from './tesoreria.js';
 import { estimacion, produccion, desglosar } from './flujos.js';
 import { S, puedeVerFinanzas, movimientos } from './state.js';
 import { q, hoyISO, MESES, esc, r2 } from './utils.js';
@@ -33,7 +33,7 @@ function grafica(dias) {
     <div id="lectura" aria-live="polite"></div>
     <details class="por-dia"><summary>Detalle por día</summary>
       <table><thead><tr><th>Día</th><th>Cobros</th><th>Gastos</th></tr></thead>
-      <tbody>${dias.filter(d=>d.cobros||d.gastos).map(d=>`<tr><td>${d.dia}</td>
+      <tbody>${dias.filter(d=>d.cobros||d.gastos).map(d=>`<tr><td><button class="dia-flujo" aria-label="Movimientos del día ${d.dia}" data-dia="${d.dia}">${d.dia} ›</button></td>
       <td>${q(d.cobros)}</td><td>${q(d.gastos)}</td></tr>`).join('')}</tbody></table></details>`;
 }
 
@@ -71,7 +71,7 @@ export function renderFinanzas(main) {
       <div class="fin-grid">${panelFondos(mes,objetivo)}</div></div>`;
     enlazar();
     enlazarPeriodo(main,mes,p=>abrir(p,false,true));
-    enlazarFondos(main);
+    enlazarFondos(main,mes);
     return;
   }
   const a=actividadMensual(S.registros,S.ordenes,mes);
@@ -140,15 +140,20 @@ export function renderFinanzas(main) {
     main.querySelector('#ranking').innerHTML=b.dataset.ranking==='cantidad'?
       barras(a.servicios.slice(0,8),String,'verde'):barras(importes.slice(0,8),q,'azul');
   });
+  main.querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>detalleFlujo(mes,mes+'-'+b.dataset.dia.padStart(2,'0')));
   const botones=[...main.querySelectorAll('[data-semana]')];
   function elegir(b) {
     botones.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     const semana=Number(b.dataset.semana);
+    main.semanaVista={mes,semana};
     const dias=a.dias.slice(semana*7,semana*7+7);
     const total=k=>q(r2(dias.reduce((t,d)=>t+d[k],0)));
     main.querySelector('#lectura').innerHTML='<span>Días '+dias[0].dia+'–'+dias.at(-1).dia+'</span>'+
       '<span>Cobros <b>'+total('cobros')+'</b></span><span>Gastos <b>'+total('gastos')+'</b></span>';
   }
   botones.forEach(b=>b.onclick=()=>elegir(b));
-  if(botones.length) elegir(botones[Math.floor(a.dias.findLastIndex(d=>d.cobros||d.gastos)/7)]);
+  if(botones.length) {
+    const semana=main.semanaVista?.mes===mes?main.semanaVista.semana:Math.floor(a.dias.findLastIndex(d=>d.cobros||d.gastos)/7);
+    elegir(botones[semana]);
+  }
 }

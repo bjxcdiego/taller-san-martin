@@ -1,3 +1,5 @@
+import { buscarServicios } from './buscador.js';
+import { ventana } from './dialogo.js';
 /**
  * Taller San Martín · Pestaña "Registrar" (Operación rápida de trabajos y gastos)
  */
@@ -150,7 +152,11 @@ export function renderOperacion(contenedor) {
     op.anteriores.some(l => l.item.pideNota);
 
   contenedor.innerHTML = `
-    <h1>Registrar</h1>
+    <div class="ot-cab"><h1>Registrar</h1>
+      ${esTrabajo?`<button type="button" id="op-buscar" class="btn-ghost-sm">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>Buscar servicio</button>`:''}
+    </div>
     <div class="op-layout">
       <!-- COLUMNA IZQUIERDA: Selector y Catálogo -->
       <div class="op-col-cat">
@@ -168,7 +174,7 @@ export function renderOperacion(contenedor) {
             <div class="card">
               <div class="card-head">
                 <span class="card-title">Tarifa fija · 1 toque</span>
-                <span class="chip chip-soft">Pinchazos</span>
+                <span class="chip chip-soft">${rapidos.every(s=>s.categoria==='Pinchazos')?'Pinchazos':'Servicios'}</span>
               </div>
               <div class="cat-grid fixed-rates">
                 ${rapidos.map((s) => renderBotonCatalogo(s)).join('')}
@@ -225,7 +231,7 @@ export function renderOperacion(contenedor) {
               <div class="sel-label">${esTrabajo ? 'Servicio seleccionado' : 'Gasto seleccionado'}</div>
               <div class="sel-name">${op.item ? esc(op.item.nombre) : 'Toca una opción del catálogo'}</div>
             </div>
-            ${op.item ? `<button type="button" class="btn-ghost-sm" id="op-limpiar">Limpiar</button>` : ''}
+            ${op.item ? `<button type="button" class="btn-ghost-sm" id="op-limpiar">${op.anteriores.length?'Quitar':'Limpiar'}</button>` : ''}
           </div>
 
           <div class="form-row-2">
@@ -307,7 +313,7 @@ export function renderOperacion(contenedor) {
               id="op-nota"
               type="text"
               maxlength="180"
-              placeholder="${notaObligatoria ? 'Describe brevemente el trabajo o gasto' : 'Detalle adicional...'}"
+              placeholder="${op.pago==='Pendiente'?'Nombre y teléfono del cliente':notaObligatoria ? 'Describe brevemente el trabajo o gasto' : 'Detalle adicional...'}"
               value="${esc(op.nota)}"
             >
           </div>
@@ -337,7 +343,7 @@ export function renderOperacion(contenedor) {
               <span>${esTrabajo ? (op.pago === 'Pendiente' ? 'Por cobrar' : 'Total') : 'Gasto'}</span>
               <strong id="op-total-txt">${q(total())}</strong>
             </div>
-            <button type="button" class="btn-ghost-sm" id="op-detalle">Detalle</button>
+            <button type="button" class="btn-ghost-sm" id="op-detalle">Detalle${op.anteriores.length?' ('+(op.anteriores.length+1)+')':''}</button>
             <button type="button" class="btn-primary btn-lg" id="op-guardar" ${op.guardando || !op.item ? 'disabled' : ''}>
               ${op.guardando ? 'Guardando...' : 'Guardar'}
             </button>
@@ -352,14 +358,16 @@ export function renderOperacion(contenedor) {
 }
 
 function renderBotonCatalogo(item) {
-  const activo = op.item?.id === item.id || op.anteriores.some(l => l.item.id === item.id);
+  const linea=op.item?.id===item.id?op:op.anteriores.find(l=>l.item.id===item.id);
+  const activo=!!linea;
   const icono = /^svc_0[1-8]$/.test(item.id)
     ? ilustracion(Number(item.id.slice(-1))-1) : svgIcon(item.icono,20);
   return `
-    <button type="button" class="cat-btn ${activo ? 'active' : ''}" data-item-id="${esc(item.id)}">
+    <button type="button" class="cat-btn ${activo ? 'active' : ''}" data-item-id="${esc(item.id)}" aria-pressed="${activo}">
+      ${activo?`<span class="unidades">×${linea.cantidad}</span>`:''}
       <span class="cat-ico">${icono}</span>
       <span class="cat-name">${esc(item.nombre)}</span>
-      ${item.precioSugerido > 0 ? `<span class="cat-price">${q(item.precioSugerido)}</span>` : ''}
+      ${item.precioSugerido > 0 ? `<span class="cat-price${q(item.precioSugerido).length>6?' largo':''}">${q(item.precioSugerido)}</span>` : ''}
     </button>
   `;
 }
@@ -392,27 +400,31 @@ function enlazarEventos(contenedor) {
     });
   });
 
-  // Seleccionar ítem del catálogo
-  contenedor.querySelectorAll('[data-item-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.itemId;
-      const encontrado = S.catalogo.find((i) => i.id === id);
-      if (!encontrado) return;
-      seleccionarItem(encontrado);
-      renderOperacion(contenedor);
-      // Si es precio variable, enfoca el campo de monto automáticamente
-      if (!(encontrado.precioSugerido > 0)) {
-        const inp = contenedor.querySelector('#op-monto');
-        if (inp) inp.focus();
-      }
-    });
+  function elegir(id) {
+    const encontrado=S.catalogo.find(i=>i.id===id && i.activo!==false);
+    if(!encontrado) return toast('El servicio ya no está disponible.',true);
+    if(encontrado.tipo==='Servicio' && !encontrado.rapido) op.catActiva=encontrado.categoria;
+    seleccionarItem(encontrado);
+    renderOperacion(contenedor);
+    if(!(encontrado.precioSugerido>0)) contenedor.querySelector('#op-monto')?.focus();
+  }
+  contenedor.querySelectorAll('[data-item-id]').forEach(btn=>{
+    btn.addEventListener('click',()=>elegir(btn.dataset.itemId));
   });
+  const buscar=contenedor.querySelector('#op-buscar');
+  if(buscar) buscar.onclick=()=>{
+    const d=ventana('Buscar servicio',`<label>Nombre o categoría<input id="buscar-servicio" type="search"
+      placeholder="Ej. frenos" autocomplete="off"></label><div class="servicios-ot"></div>`);
+    buscarServicios(d,serviciosActivos(),id=>{d.close();elegir(id);});
+  };
 
   // Limpiar selección
   const btnLimpiar = contenedor.querySelector('#op-limpiar');
   if (btnLimpiar) {
     btnLimpiar.addEventListener('click', () => {
-      resetFormulario(true);
+      const anterior=op.anteriores.pop();
+      if(anterior) Object.assign(op,{item:anterior.item,cantidad:anterior.cantidad,monto:String(anterior.monto)});
+      else resetFormulario(true);
       renderOperacion(contenedor);
     });
   }

@@ -94,3 +94,9 @@ Los datos de usuarios y ajustes técnicos se mantienen separados del editor del 
 - La proyección usa días calendario transcurridos para los cobros, gastos puntuales y comisiones. Los costos mensuales se descuentan una vez. El punto de equilibrio requiere margen de contribución positivo. Los gastos de una orden se descuentan de esa orden sin distribuirlos entre servicios individuales.
 - La búsqueda usa las órdenes ya sincronizadas. Reutilizar datos requiere seleccionar una visita. La bitácora guarda las correcciones del ingreso de órdenes abiertas. La placa agrupa las visitas y trabajos rápidos coincidentes, incluso si el vehículo cambia de dueño.
 - Al actualizar, recargar todas las pestañas y teléfonos. Las versiones anteriores desconocen los abonos parciales y la distinción entre gastos fijos y salidas por pago.
+
+## Versión 0.8
+
+El libro de Fondos comparte el cálculo de flujo mensual y el detalle por día. Cada abono figura en su fecha efectiva. Las comisiones se desglosan y reducen lo que entra al banco. Los traslados internos son una salida en origen y una entrada en destino. Las anulaciones quedan en los historiales y se excluyen del flujo. El CSV de Registros conserva una fila por registro original y el de Fondos usa una fila por movimiento efectivo.
+
+Registro rápido y órdenes usan el mismo buscador de servicios. Las consultas de fecha de Registros usan el calendario de Guatemala. Las barras anuales de ganancia distinguen las pérdidas por color y posición bajo el eje.

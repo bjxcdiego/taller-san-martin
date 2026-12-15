@@ -1,7 +1,8 @@
 import { corregible, editar, detalleCambios, quitarAbono } from './correcciones.js';
 import { saldoFiado, abonosActivos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
-import { q, dmy, esc, descargarCSV, tsToTexto } from './utils.js';
+import { desplazar } from './periodos.js';
+import { hoyISO, q, dmy, esc, descargarCSV, tsToTexto } from './utils.js';
 import { anulable } from './anulaciones.js';
 import { cobrable } from './fiados.js';
 import { abrirOrden, solicitarAnulacion, solicitarCobro } from './ordenes.js';
@@ -63,7 +64,15 @@ function ficha(r,ot) {
   </article>`;
 }
 
+export function rangosRapidos(hoy=hoyISO()) {
+  const actual=hoy.slice(0,7);
+  const inicio=actual+'-01';
+  const ayer=new Date(Date.parse(inicio+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+  return [['Todo','',''],['Hoy',hoy,hoy],['Este mes',inicio,hoy],['Mes anterior',desplazar(actual,-1)+'-01',ayer]];
+}
+
 export function renderRegistros(main) {
+  const rangos=rangosRapidos();
   const f=main.filtrosRegistro ??= {limite:40};
   const ordenes=new Map(S.ordenes.map(o=>[o.id,o]));
   const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
@@ -72,6 +81,9 @@ export function renderRegistros(main) {
   main.innerHTML=`<div class="ot-cab"><h1>Registros</h1>
     ${puedeVerFinanzas()?'<button id="csv" class="btn-ghost">Exportar CSV</button>':''}</div>
     <section class="card registros">
+    <div class="atajos-reg" role="group" aria-label="Fecha de registro">
+      ${rangos.map(([t],i)=>`<button class="pill" data-rango="${i}">${t}</button>`).join('')}
+    </div>
     <form id="filtros" class="filtros">
       <label class="buscar">Buscar<input type="search" name="buscar" value="${esc(f.buscar)}" placeholder="Concepto, nota, placa o número"></label>
       <label>Estado<select name="estado">${opciones(['Pagado','Por cobrar','Registrado','Anulado'],f.estado,'Todos')}</select></label>
@@ -80,7 +92,7 @@ export function renderRegistros(main) {
       <label>Desde<input type="date" name="desde" value="${esc(f.desde)}"></label>
       <label>Hasta<input type="date" name="hasta" value="${esc(f.hasta)}"></label>
       <label>Perfil<select name="perfil">${opciones(perfiles,f.perfil,'Todos')}</select></label>
-      <label>Pago<select name="pago">${opciones(['Efectivo','Tarjeta','Transferencia','Pendiente'],f.pago,'Todos')}</select></label>
+      <label>Pago<select name="pago">${opciones(['Efectivo','Tarjeta','Transferencia','Mixto','Pendiente'],f.pago,'Todos')}</select></label>
       </div></details>
     </form>
     <div class="reg-cuenta"><span role="status"></span><button class="btn-ghost-sm">Limpiar filtros</button></div>
@@ -91,12 +103,27 @@ export function renderRegistros(main) {
   const csv=main.querySelector('#csv');
   const limpiar=main.querySelector('.reg-cuenta button');
   const extra=form.querySelector('details');
+  const atajos=main.querySelectorAll('[data-rango]');
+  atajos.forEach(b=>b.onclick=()=>{
+    const [,desde,hasta]=rangos[b.dataset.rango];
+    form.elements.desde.value=f.desde=desde;
+    form.elements.hasta.value=f.hasta=hasta;
+    f.limite=40;
+    pintar();
+  });
   let datos;
   function pintar() {
+    atajos.forEach(b=>{
+      const [,desde,hasta]=rangos[b.dataset.rango];
+      const activo=desde===(f.desde||'') && hasta===(f.hasta||'');
+      b.classList.toggle('active',activo);
+      b.setAttribute('aria-pressed',String(activo));
+    });
     const invalido=f.desde && f.hasta && f.desde>f.hasta;
     datos=invalido?[]:filtrarRegistros(S.registros,f,ordenes);
     main.querySelector('.reg-cuenta span').textContent=invalido?'Revisa el rango de fechas.':
-      datos.length+' de '+S.registros.length+' registros';
+      datos.length+' de '+S.registros.length+' registros'+
+      ((f.desde||f.hasta)?' · '+(f.desde?dmy(f.desde):'Inicio')+' – '+(f.hasta?dmy(f.hasta):'Hoy'):'');
     lista.innerHTML=datos.slice(0,f.limite).map(r=>ficha(r,ordenes.get(r.ordenId))).join('') ||
       '<p class="muted-sm">'+(S.registros.length?'Sin resultados.':'Aún no hay movimientos registrados.')+'</p>';
     siguiente.hidden=datos.length<=f.limite;

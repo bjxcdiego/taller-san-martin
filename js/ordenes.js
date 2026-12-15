@@ -1,3 +1,4 @@
+import { buscarServicios } from './buscador.js';
 import { saldoFiado } from './flujos.js';
 import { ventana, enviar } from './dialogo.js';
 import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
@@ -252,21 +253,6 @@ function cambiar(o,tipo,id) {
     const lista=d.querySelector('.servicios-ot');
     const elegido=d.querySelector('#elegido');
     const guardar=d.querySelector('form .btn-primary');
-    const normal=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-    function filtrar() {
-      const grupos=new Map();
-      for(const s of servicios) {
-        if(!normal(s.nombre+' '+s.categoria).includes(normal(buscar.value))) continue;
-        const cat=s.categoria || 'Otros';
-        if(!grupos.has(cat)) grupos.set(cat,[]);
-        grupos.get(cat).push(s);
-      }
-      lista.innerHTML=[...grupos].map(([grupo,items])=>`<h4>${esc(grupo)}</h4>
-        ${items.map(s=>`<button type="button" data-elegir="${esc(s.id)}">${esc(s.nombre)}
-          <b>${s.rapido?q(s.precioSugerido):'›'}</b></button>`).join('')}`).join('') ||
-        '<p class="muted-sm">Sin coincidencias.</p>';
-      lista.scrollTop=0;
-    }
     function seleccionar(id) {
       f.catalogoId.value=id;
       const item=servicio();
@@ -274,7 +260,7 @@ function cambiar(o,tipo,id) {
       elegido.hidden=d.querySelector('#editar-servicio').hidden=guardar.hidden=guardar.disabled=!item;
       if(!item) {
         buscar.value='';
-        filtrar();
+        buscar.oninput();
         buscar.focus();
         return;
       }
@@ -288,12 +274,7 @@ function cambiar(o,tipo,id) {
       calcular();
       if(!s.rapido) f.importe.focus();
     }
-    buscar.oninput=filtrar;
-    buscar.onkeydown=e=>{if(e.key==='Enter') {e.preventDefault();lista.querySelector('button')?.focus();}};
-    lista.onclick=e=>{
-      const b=e.target.closest('[data-elegir]');
-      if(b) seleccionar(b.dataset.elegir);
-    };
+    buscarServicios(d,servicios,seleccionar);
     d.querySelector('[data-ot="otro"]').onclick=()=>seleccionar('');
     seleccionar('');
     f.cantidad.oninput=f.importe.oninput=f.precio.onchange=calcular;
