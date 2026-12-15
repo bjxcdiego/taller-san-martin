@@ -1,3 +1,4 @@
+import { costosMes, ajustesMes } from './periodos.js';
 import { RET, r2 } from './utils.js';
 
 export function gestionaNegocio(rol) {
@@ -39,9 +40,9 @@ export function informeMensual(registros, fijos, config, mes) {
       else if (r.tipo === 'Gasto') gastos += monto;
     }
   }
-  const vigentes = fijos.filter(f => f.activo !== false &&
-    (!f.desde || f.desde.slice(0,7) <= mes) && (!f.hasta || f.hasta.slice(0,7) >= mes));
-  const costos = vigentes.reduce((n,f) => n + centavos(f.montoMensual), 0);
+  const vigentes=costosMes(fijos,mes);
+  config=ajustesMes(config,mes);
+  const costos=vigentes.reduce((n,f)=>n+centavos(f.importe),0);
   const neta = cobrado - gastos - comisiones - costos;
   const impuestos = Math.round(cobrado * config.impuestosPct);
   const base = Math.max(0, neta - impuestos);
@@ -52,7 +53,7 @@ export function informeMensual(registros, fijos, config, mes) {
     costos, neta, impuestos, reserva, reinversion, disponible };
   return {
     ...Object.fromEntries(Object.entries(valores).map(([k,v]) => [k, r2(v/100)])),
-    trabajos, faltanFijos: !vigentes.length || vigentes.some(f => !Number(f.montoMensual))
+    trabajos, faltanFijos: !vigentes.length || vigentes.some(f=>f.pendiente)
   };
 }
 

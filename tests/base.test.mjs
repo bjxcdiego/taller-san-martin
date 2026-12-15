@@ -377,3 +377,84 @@ test('Un movimiento nuevo o una diferencia de sincronización detienen el cierre
   await assert.rejects(guardarCierre(vista,{fondo:0,contado:0}),/nuevos/);
   assert.equal(tablas.size,1);
 });
+
+const {guardarCosto,guardarAjustes,opcionesAjustes,valorCampo,crearServicio,cambiarServicio}
+  =await import('../js/gestion-datos.js');
+const {costoMes,ajustesMes,mesActual,desplazar}=await import('../js/periodos.js');
+const {resumenAnual}=await import('../js/anual.js');
+const mesesFijo={concepto:'Luz',categoria:'Servicios',montoMensual:100,desde:'2026-01-01',cambios:[
+  {mes:'2026-04',accion:'mensual',monto:140},{mes:'2026-03',accion:'mensual',monto:110},
+  {mes:'2026-04',accion:'real',monto:121.05},{mes:'2026-05',accion:'real',monto:0},
+  {mes:'2026-06',accion:'pausar'},{mes:'2026-08',accion:'mensual',monto:130}
+]};
+test('Costos históricos, importes reales, pausa y reactivación',()=>{
+  assert.equal(costoMes(mesesFijo,'2025-12'),null);
+  assert.deepEqual(Array.from({length:9},(_,i)=>costoMes(mesesFijo,'2026-0'+(i+1)).importe),
+    [100,100,110,121.05,0,0,0,130,130]);
+  assert.equal(costoMes(mesesFijo,'2026-05').pendiente,false);
+  assert.equal(costoMes({...mesesFijo,cambios:[...mesesFijo.cambios,{mes:'2026-04',accion:'quitar'}]},'2026-04').importe,140);
+  assert.equal(costoMes({montoMensual:0},'2026-04').pendiente,true);
+  assert.equal(costoMes({montoMensual:0,cambios:[{mes:'2026-04',accion:'mensual',monto:0}]},'2026-04').pendiente,false);
+});
+test('El informe anual solo suma meses transcurridos y respeta el pago de fiados y anulaciones',()=>{
+  const reg=[ingreso(250,'Tarjeta',{fecha:'2025-12-30',fechaPago:'2026-03-18',comision:5}),
+    ingreso(500,'Efectivo',{fecha:'2026-04-01',fechaPago:'2026-04-01',estado:'Anulado'}),
+    {fecha:'2026-03-15',tipo:'Gasto',monto:75}];
+  const {meses,total}=resumenAnual(reg,[mesesFijo],cfg,2026,'2026-04');
+  assert.equal(meses.length,4);
+  assert.deepEqual([total.cobrado,total.costos,total.comisiones,total.neta,total.trabajos],[250,431.05,5,-261.05,0]);
+});
+test('Cada sueldo conserva autor y revisiones, también ante dos sesiones simultáneas',async()=>{
+  prepararUsuario('dueno');
+  const tablas=simular({});
+  const datos={concepto:'Ayudante',categoria:'Sueldos',monto:'1234.56'};
+  await guardarCosto(null,mesActual(),datos);
+  const [ref,f]=[...tablas.entries()][0];
+  assert.equal(f.cambios[0].uid,S.user.uid);
+  const vista={...f,id:ref.split('/')[1]};
+  await guardarCosto(vista,mesActual(),{accion:'real',monto:'1350'});
+  await assert.rejects(guardarCosto(vista,mesActual(),{accion:'real',monto:'1450'}),/dispositivo/);
+  assert.equal(costoMes(tablas.get(ref),mesActual()).importe,1350);
+  assert.equal(costoMes(tablas.get(ref),desplazar(mesActual(),1)).importe,1234.56);
+  assert.equal(tablas.size,1);
+});
+test('Los ajustes conservan la historia mensual y las opciones técnicas',async()=>{
+  prepararUsuario('dueno');
+  const tablas=simular({'config/general':cfg});
+  const campos=Object.fromEntries(opcionesAjustes.map(([k])=>[k,valorCampo(k,cfg[k])]));
+  await assert.rejects(guardarAjustes(cfg,{...campos,reservaPct:95}),/100%/);
+  await assert.rejects(guardarAjustes(cfg,{...campos,diasTrabajoMes:1.5}),/entero/);
+  await guardarAjustes(cfg,{...campos,reservaPct:25,comisionPct:3.25});
+  const antes=desplazar(mesActual(),-1);
+  const actual=tablas.get('config/general');
+  assert.equal(ajustesMes(actual,antes).reservaPct,0.10);
+  assert.equal(ajustesMes(actual,mesActual()).reservaPct,0.25);
+  assert.equal(actual.diasAtrasados,cfg.diasAtrasados);
+  await guardarAjustes(actual,{...campos,reservaPct:15});
+  const ultima=tablas.get('config/general');
+  assert.equal(ajustesMes(ultima,antes).reservaPct,0.10);
+  assert.equal(ultima.reservaPct,0.15);
+  await assert.rejects(guardarAjustes(cfg,{...campos,reservaPct:17}),/dispositivo/);
+});
+test('El catálogo permite agregar, pausar y reactivar un servicio sin borrarlo',async()=>{
+  prepararUsuario('dueno');
+  const tablas=simular({});
+  await crearServicio({nombre:'Balanceo especial',categoria:'Pinchazos',tarifa:'fija',precio:'27.50'});
+  const [ref,item]=[...tablas.entries()][0],id=ref.split('/')[1];
+  assert.equal(item.precioSugerido,27.5);
+  await cambiarServicio({...item,id},false);
+  assert.equal(tablas.get(ref).activo,false);
+  await cambiarServicio({...tablas.get(ref),id},true);
+  assert.equal(tablas.get(ref).activo,true);
+  assert.equal(tablas.size,1);
+});
+test('El operador no administra gastos fijos, ajustes ni servicios desde la aplicación',async()=>{
+  prepararUsuario();
+  for (const accion of [guardarCosto,guardarAjustes,crearServicio,cambiarServicio])
+    await assert.rejects(accion(),/administrador/);
+});
+test('Sueldos antiguos sin categoría se desglosan sin modificar documentos',()=>{
+  const original={concepto:'Sueldo del tío',montoMensual:300};
+  assert.equal(costoMes(original,mesActual()).categoria,'Sueldos');
+  assert.equal(original.categoria,undefined);
+});

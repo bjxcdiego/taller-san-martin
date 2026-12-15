@@ -1,7 +1,10 @@
+import { ventana, enviar } from './dialogo.js';
+import { guardarCosto, opcionesAjustes, valorCampo, guardarAjustes, crearServicio, cambiarServicio } from './gestion-datos.js';
+import { costoMes, nombreMes, mesActual, selector, enlazarPeriodo } from './periodos.js';
 import { S, puedeVerFinanzas, esAdmin, asegurarDatosIniciales } from './state.js';
 import { guardarTarifas } from './tarifas.js';
 import { Aviso } from './orden-modelo.js';
-import { q, esc, toast } from './utils.js';
+import { q, esc, toast, r2, dmy, CATS_FIJ, CATEGORIAS_SVC } from './utils.js';
 import { panel, fila } from './vistas.js';
 
 export function enlazarInicio(main) {
@@ -22,6 +25,19 @@ export function enlazarInicio(main) {
 
 export function renderAdmin(main) {
   if (!puedeVerFinanzas()) return main.replaceChildren();
+  const seccion=main.gestion||'costos';
+  const opciones=[['costos','Gastos y sueldos'],['servicios','Servicios y tarifas'],['ajustes','Ajustes']];
+  const cabecera=`<h1>Administrar</h1><div class="gestion-tabs">${opciones.map(([id,t])=>
+    `<button class="pill ${id===seccion?'active':''}" aria-pressed="${id===seccion}" data-gestion="${id}">${t}</button>`).join('')}</div>`;
+  function mostrar(vista) {
+    main.innerHTML=cabecera+vista;
+    main.querySelectorAll('[data-gestion]').forEach(b=>b.onclick=()=>{
+      main.gestion=b.dataset.gestion;
+      renderAdmin(main);
+    });
+  }
+  if(seccion==='costos') return mostrarCostos(main,mostrar);
+  if(seccion==='ajustes') return mostrarAjustes(main,mostrar);
   const tarifas = S.catalogo.filter(i=>i.tipo==='Servicio' && i.rapido && i.activo!==false);
   const inicial = esAdmin() && !S.catalogo.length
     ? '<button id="iniciar" class="btn-primary">Preparar catálogo inicial</button>' : '';
@@ -35,12 +51,40 @@ export function renderAdmin(main) {
     <p class="alert-err" role="alert" hidden></p>
     <div class="acciones"><button type="button" class="btn-ghost" id="descartar">Descartar</button>
     <button class="btn-primary">Guardar tarifas</button></div></form>`;
-  const pct = n=>Number((100*n).toFixed(2))+'%';
-  main.innerHTML='<h1>Administrar</h1><div class="admin-grid">'+
-    panel('Tarifas fijas', filas ? formulario : inicial || 'El administrador debe preparar el catálogo.')+
-    panel('Configuración actual', fila('Fondo sugerido',q(S.config.fondoCajaSugerido)) +
-      fila('Reserva',pct(S.config.reservaPct)) + fila('Reinversión',pct(S.config.reinversionPct)) +
-      fila('Comisión de tarjeta',pct(S.config.comisionPct)))+'</div>';
+  const servicios=S.catalogo.filter(i=>i.tipo==='Servicio');
+  const catalogo=`<button class="btn-primary full" id="crear-servicio">+ Nuevo servicio</button>
+    <label class="busca-servicio">Buscar en el catálogo<input type="search" placeholder="Nombre o categoría"></label>
+    <div class="cat-lista"></div>`;
+  mostrar('<div class="admin-grid servicios-grid">'+
+    panel('Tarifas fijas',filas ? formulario : inicial || (servicios.length?'Sin tarifas fijas activas.':'Pendiente de cargar el catálogo.'))+
+    panel('Catálogo de servicios',catalogo)+'</div>');
+  const buscar=main.querySelector('.busca-servicio input');
+  const lista=main.querySelector('.cat-lista');
+  function listar() {
+    const normalizar=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    lista.innerHTML=servicios.filter(x=>normalizar(x.nombre+' '+x.categoria).includes(normalizar(buscar.value))).map(x=>
+      `<div class="line"><span>${esc(x.nombre)}<small>${esc(x.categoria)} · ${x.rapido?q(x.precioSugerido):'Variable'}</small></span>
+      <button class="btn-ghost-sm" data-servicio="${esc(x.id)}">${x.activo===false?'Activar':'Pausar'}</button></div>`).join('') ||
+      '<p class="muted-sm">Sin resultados.</p>';
+  }
+  buscar.oninput=listar;
+  listar();
+  lista.onclick=e=>{
+    const b=e.target.closest('[data-servicio]');
+    const s=servicios.find(x=>x.id===b?.dataset.servicio);
+    if(!s) return;
+    if(borrador.ocupado || cambios.has(s.id)) return toast('Guarda o descarta el cambio de tarifa antes de continuar.',true);
+    const activar=s.activo===false;
+    const titulo=activar?'Activar servicio':'Pausar servicio';
+    const d=ventana(titulo,`<form><strong>${esc(s.nombre)}</strong>
+      <span>${activar?'Volverá a aparecer en Registrar y En taller.':'Se ocultará del catálogo de trabajo. El historial se conserva.'}</span>
+      <button class="btn-primary">${titulo}</button></form>`);
+    enviar(d,()=>cambiarServicio(s,activar),()=>{
+      cambios.delete(s.id); d.close(); toast(activar?'Servicio activo.':'Servicio pausado.');
+      if(S.tab==='admin') renderAdmin(main);
+    });
+  };
+  main.querySelector('#crear-servicio').onclick=()=>nuevoServicio(main);
   enlazarInicio(main);
   if (!filas) return;
   const form = main.querySelector('#tarifas');
@@ -86,4 +130,119 @@ export function renderAdmin(main) {
     }
   };
   actualizar();
+}
+
+const opciones=lista=>lista.map(x=>`<option>${esc(x)}</option>`).join('');
+function alGuardar(main,d,mensaje) {
+  return ()=>{
+    d.close();
+    if(S.tab==='admin') renderAdmin(main);
+    toast(mensaje);
+  };
+}
+
+function nuevoServicio(main) {
+  const d=ventana('Nuevo servicio',`<form>
+    <label>Nombre<input name="nombre" maxlength="70" required></label>
+    <label>Categoría<select name="categoria">${opciones(CATEGORIAS_SVC)}</select></label>
+    <label>Tarifa<select name="tarifa"><option value="variable">Precio variable</option>
+      <option value="fija">Precio fijo</option></select></label>
+    <label hidden>Precio unitario (Q)<input type="number" name="precio" inputmode="decimal" step=".01" min=".01" max="100000"></label>
+    <label class="casilla"><input type="checkbox" name="nota">Solicitar una nota al registrar</label>
+    <button class="btn-primary">Agregar servicio</button></form>`);
+  const f=d.querySelector('form').elements;
+  f.tarifa.onchange=()=>{
+    f.precio.required=f.tarifa.value==='fija';
+    f.precio.closest('label').hidden=!f.precio.required;
+  };
+  enviar(d,crearServicio,alGuardar(main,d,'Servicio agregado al catálogo.'));
+}
+
+const acciones={mensual:'Importe habitual',real:'Importe real',quitar:'Volver al habitual',pausar:'Pausar'};
+function editorCosto(main,f,mes) {
+  const opciones=f?.vigente?[...(f.pendiente?['mensual','real']:['real','mensual']),...(f.real!==null?['quitar']:[]),'pausar']:['mensual'];
+  const d=ventana(f?.concepto||'Nuevo gasto o sueldo',`<form>
+    <b>${nombreMes(mes)}</b>
+    ${f?`<label>Aplicar cambio<select name="accion">${opciones.map(k=>
+      `<option value="${k}">${acciones[k]}${k==='mensual'||k==='pausar'?' desde este mes':' de este mes'}</option>`).join('')}</select></label>`:
+      `<label>Concepto<input required name="concepto" maxlength="70" placeholder="Ej. Sueldo de ayudante"></label>
+      <label>Categoría<select name="categoria">${CATS_FIJ.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`}
+    <label><span id="titulo-monto">Importe mensual (Q)</span>
+      <input type="number" name="monto" min="0" max="1000000" step=".01" inputmode="decimal" required></label>
+    <small id="alcance"></small>
+    <label>Nota opcional<input name="nota" maxlength="160"></label>
+    <button class="btn-primary">Guardar</button></form>`);
+  const {accion,monto}=d.querySelector('form').elements;
+  function actualizar() {
+    const k=accion?.value||'mensual';
+    monto.closest('label').hidden=monto.disabled=['quitar','pausar'].includes(k);
+    monto.value=k==='real'?(f.real??''):(f?.habitual||'');
+    d.querySelector('#titulo-monto').textContent=k==='real'?'Importe real (Q)':'Importe mensual (Q)';
+    d.querySelector('#alcance').textContent=({
+      real:'Solo este mes. Sustituye el importe habitual de '+q(f?.habitual)+'.',
+      mensual:'Se repetirá desde este mes. Se conservan los importes reales de cada mes.',
+      pausar:'Deja de contar desde este mes hasta que lo reactives. Se conserva el historial.',
+      quitar:'Se aplicará de nuevo el importe de '+q(f?.habitual)+'.'
+    })[k];
+  }
+  if(accion) accion.onchange=actualizar;
+  actualizar();
+  enviar(d,datos=>guardarCosto(f,mes,datos),alGuardar(main,d,'Gasto actualizado en Finanzas.'));
+}
+
+function mostrarCostos(main,mostrar) {
+  const actual=mesActual(), mes=main.mesCostos||actual;
+  const items=S.gastosFijos.map(f=>costoMes(f,mes)).filter(Boolean).sort((a,b)=>a.concepto.localeCompare(b.concepto,'es'));
+  const activos=items.filter(x=>x.vigente), pausados=items.filter(x=>!x.vigente);
+  const total=lista=>r2(lista.reduce((n,x)=>n+x.importe,0));
+  const sueldos=total(activos.filter(x=>x.categoria==='Sueldos'));
+  const pendientes=activos.filter(x=>x.pendiente).length;
+  const historia=items.flatMap(i=>(i.cambios||[]).map((e,n)=>({...e,concepto:i.concepto,n})))
+    .filter(e=>e.mes===mes).sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora)||b.n-a.n);
+  const filaCosto=x=>`<div class="costo">
+    <div><b>${esc(x.concepto)}</b><small>${x.categoria===x.concepto?'':esc(x.categoria)+' · '}${!x.vigente?'Pausado':x.pendiente?'Sin definir':x.real!==null?'Real del mes':'Habitual'}</small></div>
+    <strong>${x.pendiente||!x.vigente?'—':q(x.importe)}</strong>
+    <button class="btn-ghost-sm" data-costo="${esc(x.id)}">${!x.vigente?'Reactivar':x.pendiente?'Definir':'Editar'}</button></div>`;
+  const lista=activos.map(filaCosto).join('')||'<p class="muted-sm">Sin gastos activos para este mes.</p>';
+  mostrar(`<div class="fin-cab cab-costos"><div class="meses">
+    ${mes!==actual?'<button id="actual" class="btn-ghost">Este mes</button>':''}${selector(mes,actual)}</div>
+    <button class="btn-primary" id="nuevo-fijo">+ Gasto o sueldo</button></div>
+    <div class="admin-grid"><div>${panel('Gastos fijos y sueldos',lista+
+      (pausados.length?`<details><summary>Pausados (${pausados.length})</summary>${pausados.map(filaCosto).join('')}</details>`:'')+
+      '<p class="muted-sm ayuda-costos">Se descuentan en Finanzas. Evita repetirlos en Registrar.</p>')}</div>
+    <div>${panel(nombreMes(mes),`<div class="total-costos">Total mensual<strong>${q(total(activos))}</strong></div>`+
+      fila('Gastos fijos',q(r2(total(activos)-sueldos)))+fila('Sueldos',q(sueldos))+
+      (pendientes?`<p class="provisional">Por definir · ${pendientes}</p>`:'')+
+      (historia.length?`<details><summary>Historial del mes</summary>${historia.map(e=>
+        fila(e.concepto,['mensual','real'].includes(e.accion)?q(e.monto):'—',
+        [acciones[e.accion],dmy(e.fecha),e.hora,e.perfil,e.nota].filter(Boolean).join(' · '))).join('')}</details>`:''))}
+    </div></div>`);
+  enlazarPeriodo(main,mes,p=>{main.mesCostos=p;renderAdmin(main);});
+  main.querySelector('#nuevo-fijo').onclick=()=>editorCosto(main,null,mes);
+  main.querySelectorAll('[data-costo]').forEach(b=>b.onclick=()=>editorCosto(main,items.find(x=>x.id===b.dataset.costo),mes));
+}
+
+function mostrarAjustes(main,mostrar) {
+  const v=S.config;
+  const campo=([k,t,max,min])=>`<label>${t}<input type="number" name="${k}" min="${min||0}" max="${max}"
+    step="${min?1:'.01'}" inputmode="${min?'numeric':'decimal'}" required value="${esc(valorCampo(k,v[k]))}"></label>`;
+  mostrar(`<div class="admin-grid">${panel('Ajustes del negocio',`<form class="config-negocio">
+    ${opcionesAjustes.map(campo).join('')}
+    <div class="acciones"><button type="reset" class="btn-ghost">Restablecer</button>
+    <button class="btn-primary">Revisar cambios</button></div></form>`)}
+    ${panel('Vigencia',fila('Distribución',nombreMes(mesActual()))+
+      '<p>Los porcentajes de reserva, reinversión e impuestos se aplican desde este mes.</p>'+
+      '<p>La comisión de tarjeta se aplica a los próximos cobros. Los anteriores conservan su comisión.</p>'+
+      (v.historialAjustes?.length?`<small>Último cambio · ${esc(v.historialAjustes.at(-1).perfil)} · ${esc(dmy(v.historialAjustes.at(-1).fecha))}</small>`:''))}
+    </div>`);
+  main.querySelector('.config-negocio').onsubmit=e=>{
+    e.preventDefault();
+    const datos=Object.fromEntries(new FormData(e.target));
+    const dif=opcionesAjustes.filter(([k])=>Number(datos[k])!==valorCampo(k,v[k]));
+    if(!dif.length) return toast('No hay cambios.');
+    const d=ventana('Confirmar ajustes',`<form><div>${dif.map(([k,t])=>
+      fila(t,valorCampo(k,v[k])+' → '+datos[k])).join('')}</div>
+      <button class="btn-primary">Guardar ajustes</button></form>`);
+    enviar(d,()=>guardarAjustes(v,datos),alGuardar(main,d,'Ajustes guardados.'));
+  };
 }

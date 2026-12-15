@@ -1,10 +1,11 @@
+import { ventana, enviar } from './dialogo.js';
 import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
 import { anularMovimiento, filaMovimiento } from './anulaciones.js';
 import { q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
 import { cobrarFiado } from './fiados.js';
 import { fila } from './vistas.js';
 import { crearOrden, modificarOrden } from './orden-datos.js';
-import { saldo, cerrada, propias, Aviso } from './orden-modelo.js';
+import { saldo, cerrada, propias } from './orden-modelo.js';
 
 let filtro = 0;
 const etiqueta = o => esc([o.placa,o.vehiculo].filter(Boolean).join(' · '));
@@ -37,51 +38,6 @@ export function renderOrdenes(main) {
     const o = S.ordenes.find(x=>x.id===b.dataset.ver);
     if (o) abrirOrden(o);
   });
-}
-
-export function ventana(titulo,contenido) {
-  let d = document.getElementById('orden-modal');
-  if (!d) {
-    d=document.createElement('dialog');
-    d.id='orden-modal';
-    d.className='ot-modal';
-    d.setAttribute('aria-labelledby','ot-titulo');
-    document.body.appendChild(d);
-    d.onclose=()=>d.remove();
-    d.oncancel=e=>{ if(d.getAttribute('aria-busy')==='true') e.preventDefault(); };
-  }
-  d.innerHTML=`<div class="ot-cab"><h2 id="ot-titulo">${esc(titulo)}</h2>
-    <button class="btn-ghost-sm" aria-label="Cerrar">✕</button></div>
-    <div role="alert" class="alert-err" hidden></div>${contenido}`;
-  d.querySelector('[aria-label="Cerrar"]').onclick=()=>d.close();
-  if(!d.open) d.showModal();
-  d.scrollTop=0;
-  return d;
-}
-
-export function enviar(d,operacion,despues=abrirOrden) {
-  d.querySelector('form').onsubmit=async e=>{
-    e.preventDefault();
-    if(d.getAttribute('aria-busy')==='true') return;
-    const datos=Object.fromEntries(new FormData(e.target));
-    const botones=d.querySelectorAll('button');
-    botones.forEach(b=>b.disabled=true);
-    d.setAttribute('aria-busy','true');
-    try {
-      const guardada = await operacion(datos);
-      if(d.isConnected) despues(guardada);
-    } catch(error) {
-      const aviso=d.querySelector('[role="alert"]');
-      aviso.hidden=false;
-      aviso.textContent=error instanceof Aviso?error.message:
-        error.code==='permission-denied'?'Firebase denegó esta operación para tu cuenta.':
-        'No se pudo guardar. Revisa la conexión y los permisos de tu cuenta.';
-      d.scrollTop=0;
-    } finally {
-      botones.forEach(b=>b.disabled=false);
-      d.removeAttribute('aria-busy');
-    }
-  };
 }
 
 function nueva(main) {

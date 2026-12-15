@@ -2,7 +2,7 @@ import { S, puedeVerFinanzas } from './state.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { q, dmy, esc, r2, hoyISO, horaActual, toast, RET } from './utils.js';
 import { Aviso } from './orden-modelo.js';
-import { ventana, enviar } from './ordenes.js';
+import { ventana, enviar } from './dialogo.js';
 import { fila } from './vistas.js';
 
 export function efectivoDia(fecha,registros=S.registros) {

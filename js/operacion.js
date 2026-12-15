@@ -33,6 +33,7 @@ import {
   svgIcon
 } from './utils.js';
 
+import { ajustesMes } from './periodos.js';
 import { enlazarInicio } from './admin.js';
 import { anularMovimiento } from './anulaciones.js';
 import { ilustracion } from './ilustraciones.js';
@@ -591,7 +592,7 @@ async function guardarMovimiento(contenedor) {
     concepto: lineas.map(l => l.concepto).join(' + '),
     cantidad: lineas.reduce((n,l) => n + l.cantidad, 0),
     fechaPago: estado === 'Pagado' ? fecha : '',
-    comision: op.pago === 'Tarjeta' ? r2(suma * S.config.comisionPct) : 0,
+    comision: 0,
     placa: esTrabajo ? normPlaca(op.placa) : '',
     modelo: esTrabajo ? op.modelo.trim() : '',
     ordenId: tipo === 'Gasto' ? op.ordenId : '',
@@ -604,6 +605,10 @@ async function guardarMovimiento(contenedor) {
     const ref = doc(collection(db, 'registros'));
     const contador = doc(db, 'config', 'contadores');
     await runTransaction(db, async tx => {
+      if (registro.pago==='Tarjeta') {
+        const cfg=(await tx.get(doc(db,'config','general'))).data()||{};
+        registro.comision=r2(suma*(ajustesMes(cfg,fecha.slice(0,7)).comisionPct??0));
+      }
       const snap = await tx.get(contador);
       const correlativo = Number(snap.data()?.seqReg || 0) + 1;
       tx.set(contador, {seqReg: correlativo}, {merge: true});

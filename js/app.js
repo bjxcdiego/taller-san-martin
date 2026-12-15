@@ -329,6 +329,9 @@ function init() {
     $('main-view').removeAttribute?.('data-filtro-caja');
     delete $('main-view').filtrosRegistro;
     delete $('main-view').mesInforme;
+    delete $('main-view').gestion;
+    delete $('main-view').mesCostos;
+    delete $('main-view').anual;
     delete $('main-view').edicionTarifas;
     $('main-view').replaceChildren();
     $('form-login').reset();

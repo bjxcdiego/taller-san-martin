@@ -33,7 +33,6 @@ export async function modificarOrden(vista, comando) {
   const control = contador();
   const accion = {...comando};
   if (accion.tipo === 'servicio') accion.id = uid('detalle');
-  const tasa = S.config.comisionPct;
   return runTransaction(db,async tx=>{
     const snap = await tx.get(ref);
     const actual = snap.data();
@@ -47,6 +46,7 @@ export async function modificarOrden(vista, comando) {
     }
     const {orden,cobro} = aplicarCambio(actual,accion,autor);
     if (cobro) {
+      const tasa=cobro.pago==='Tarjeta' ? (await tx.get(doc(db,'config','general'))).data()?.comisionPct??0 : 0;
       const secuencia = await tx.get(control);
       const correlativo = Number(secuencia.data()?.seqReg || 0) + 1;
       tx.set(control,{seqReg:correlativo},{merge:true});

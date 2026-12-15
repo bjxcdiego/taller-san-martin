@@ -1,24 +1,10 @@
 import { S, puedeVerFinanzas, movimientos } from './state.js';
-import { q, hoyISO, MESES, esc, r2, p2 } from './utils.js';
+import { q, hoyISO, MESES, esc, r2 } from './utils.js';
 import { informeMensual, actividadMensual } from './negocio.js';
 import { indicadores, fila, panel } from './vistas.js';
 
-function desplazar(mes,n) {
-  const [y,m]=mes.split('-').map(Number);
-  return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);
-}
-
-function selector(mes,actual) {
-  const [y,m]=mes.split('-').map(Number);
-  const anio=Number(actual.slice(0,4));
-  const opcion=(v,t,sel,des)=>`<option value="${v}" ${sel?'selected':''} ${des?'disabled':''}>${t}</option>`;
-  return `<div class="periodo">
-    <button aria-label="Mes anterior" data-mes="-1" ${mes==='2000-01'?'disabled':''}>‹</button>
-    <select id="periodo" aria-label="Mes">${MESES.map((t,i)=>opcion(i+1,t,m===i+1,y+'-'+p2(i+1)>actual)).join('')}</select>
-    <select id="anio" aria-label="Año">${Array.from({length:anio-1999},(_,i)=>opcion(anio-i,anio-i,anio-i===y)).join('')}</select>
-    <button aria-label="Mes siguiente" data-mes="1" ${mes===actual?'disabled':''}>›</button>
-  </div>`;
-}
+import { mostrarAnual } from './anual.js';
+import { costosMes, ajustesMes, desplazar, selector, enlazarPeriodo } from './periodos.js';
 
 function barras(datos,formato,color) {
   if(!datos.length) return '<p class="muted-sm">Sin movimientos este mes.</p>';
@@ -55,6 +41,22 @@ export function renderFinanzas(main) {
   const mes=main.mesInforme || actual;
   const anterior=desplazar(mes,-1);
   const datos=movimientos();
+  const cabecera=`<div class="fin-cab"><h1>Finanzas</h1><div class="gestion-tabs">
+    <button data-modo-fin="mes" class="pill ${!main.anual?'active':''}">Mensual</button>
+    <button data-modo-fin="anual" class="pill ${main.anual?'active':''}">Anual</button></div></div>`;
+  function abrir(p,anual) {
+    main.anual=anual;
+    main.mesInforme=p>actual?actual:p;
+    renderFinanzas(main);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  const enlazar=()=>main.querySelectorAll('[data-modo-fin]').forEach(b=>b.onclick=()=>abrir(mes,b.dataset.modoFin==='anual'));
+  if (main.anual) {
+    mostrarAnual(main,datos,S.gastosFijos,S.config,+mes.slice(0,4),cabecera,abrir);
+    enlazar();
+    return;
+  }
+  const cfg=ajustesMes(S.config,mes);
   const informe=p=>informeMensual(datos,S.gastosFijos,S.config,p);
   const r=informe(mes);
   const previo=informe(anterior);
@@ -65,20 +67,30 @@ export function renderFinanzas(main) {
   const etiqueta=MESES[+anterior.slice(-2)-1].toLowerCase();
   const comparacion=`<div class="comparacion">Cobrado frente a ${etiqueta}${mes===actual?' completo':''}
     <b>${delta>0?'+':delta<0?'−':''}${q(Math.abs(delta))}</b></div>`;
-  const fijos=S.gastosFijos.filter(f=>f.activo!==false && (!f.desde||f.desde.slice(0,7)<=mes) &&
-    (!f.hasta||f.hasta.slice(0,7)>=mes));
+  const fijos=costosMes(S.gastosFijos,mes);
+  const objetivo=r2(r.costos*cfg.metaReservaMeses);
+  const cubierto=r2(r.cobrado-r.gastos-r.comisiones);
+  const faltante=Math.max(0,r2(r.costos-cubierto));
+  const avance=r.costos?Math.max(0,Math.min(100,Math.floor(100*cubierto/r.costos))):0;
+  const metaDiaria=cfg.diasTrabajoMes>0?r2(r.costos/cfg.diasTrabajoMes):0;
+  const cobertura=r.costos>0?`<div class="cobertura"><div class="barra verde">
+    <span>Fijos cubiertos</span><b>${avance}%</b>
+    <div><i style="width:${avance}%"></i></div></div>
+    ${faltante?fila('Falta cubrir',q(faltante)):''}
+    ${fila('Fijos por día · '+cfg.diasTrabajoMes+' días',q(metaDiaria))}
+    ${fila('Meta de reserva · '+cfg.metaReservaMeses+' meses',q(objetivo))}</div>`:'';
   main.innerHTML=`<div class="finanzas">
-    <div class="fin-cab"><h1>Finanzas</h1><div class="meses">
-      ${mes!==actual?'<button class="btn-ghost" id="actual">Este mes</button>':''}${selector(mes,actual)}</div></div>
+    ${cabecera}<div class="meses cab-costos">
+      ${mes!==actual?'<button class="btn-ghost" id="actual">Este mes</button>':''}${selector(mes,actual)}</div>
     ${indicadores([['Ganancia neta',q(r.neta)],['Cobrado',q(r.cobrado)],
       ['Gastos puntuales',q(r.gastos)],['Fijos y sueldos',q(r.costos)]])}
     ${aviso}
     <div class="fin-grid">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
     ${panel('Distribución estimada',fila('Ganancia neta',q(r.neta))+
-      fila('Impuestos · '+porcentaje(S.config.impuestosPct),q(r.impuestos))+
-      fila('Reserva · '+porcentaje(S.config.reservaPct),q(r.reserva))+
-      fila('Reinversión · '+porcentaje(S.config.reinversionPct),q(r.reinversion))+
+      fila('Impuestos · '+porcentaje(cfg.impuestosPct),q(r.impuestos))+
+      fila('Reserva · '+porcentaje(cfg.reservaPct),q(r.reserva))+
+      fila('Reinversión · '+porcentaje(cfg.reinversionPct),q(r.reinversion))+
       fila('Retiros',q(r.retiros))+
       '<div class="disponible">'+fila(r.disponible<0?'Exceso de retiros':'Disponible',q(Math.abs(r.disponible)))+'</div>')}
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
@@ -86,18 +98,11 @@ export function renderFinanzas(main) {
       '<h3>Formas de pago</h3>'+barras(a.pagos,q,'azul'))}
     ${panel('Servicios más frecuentes',barras(a.servicios.slice(0,8),String,'verde'))}
     ${panel('Gastos puntuales',barras(a.gastos,q,'naranja'))}
-    ${panel('Gastos fijos y sueldos',fijos.map(f=>fila(f.concepto,q(f.montoMensual))).join('') ||
+    ${panel('Gastos fijos y sueldos',fijos.map(f=>fila(f.concepto,f.pendiente?'Sin definir':q(f.importe),f.real!==null?'Real del mes':'')).join('')+cobertura ||
       '<p class="muted-sm">Sin gastos fijos configurados.</p>')}
     </div></div>`;
-  function ir(p) {
-    main.mesInforme=p>actual ? actual : p;
-    renderFinanzas(main);
-  }
-  const periodo=main.querySelector('#periodo');
-  const anio=main.querySelector('#anio');
-  periodo.onchange=anio.onchange=()=>ir(anio.value+'-'+p2(periodo.value));
-  main.querySelectorAll('[data-mes]').forEach(b=>b.onclick=()=>ir(desplazar(mes,+b.dataset.mes)));
-  if(mes!==actual) main.querySelector('#actual').onclick=()=>ir(actual);
+  enlazar();
+  enlazarPeriodo(main,mes,p=>abrir(p,false));
   const botones=[...main.querySelectorAll('[data-semana]')];
   function elegir(b) {
     botones.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

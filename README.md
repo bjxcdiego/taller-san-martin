@@ -4,15 +4,16 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.3 · En pruebas
+## Versión 0.4 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
 - Órdenes compartidas con ingreso del vehículo, estados, servicios, bitácora por cuenta y anulación de líneas con motivo. Cobros parciales y totales separados de la entrega.
 - Gastos vinculados, cobro de fiados y saldos de órdenes entregadas, recuentos con historial y resumen financiero mensual con gráficas.
 - Editor de tarifas para el dueño y el administrador, sujeto a los permisos de Firebase. Preparación explícita de los datos iniciales por el administrador.
+- Administración de gastos y sueldos habituales, facturas del mes, servicios y parámetros de negocio. Informe anual y exportación CSV.
 
-Aún faltan la verificación de permisos publicados, edición de movimientos con historial, sueldos y gastos fijos reales por mes, informe anual, funcionamiento sin conexión y pruebas contra Firebase. No usar todavía para llevar la caja real.
+Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. Faltan la edición de movimientos con historial y la captura sin conexión. No usar todavía para llevar la caja real.
 
 ## Primer ingreso
 
@@ -22,13 +23,18 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.3
+## Cómo probar la versión 0.4
 
 1. Abre **Registros**, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
 2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario. Los fiados pendientes reflejan el saldo actual de todos los meses.
 3. En **En taller** abre una orden para buscar servicios por nombre o categoría. Selecciona un estado y confirma el cambio.
 4. En **Caja** el recuento usa el fondo de apertura y los movimientos en efectivo. Cada corrección conserva la versión previa. Un cierre no impide registrar después. Una variación en los totales muestra un aviso.
-5. En **Administrar** cambia precios y confirma el resumen. En móvil se accede con el engranaje superior. [Permiso de tarifas en Firestore](docs/tarifas.md).
+5. En **Administrar → Servicios y tarifas**, cambia los precios o agrega un servicio. Pausarlo conserva sus registros anteriores. En móvil se accede desde el engranaje superior.
+6. En **Administrar → Gastos y sueldos**, define el importe habitual o el valor real de una factura. El valor real sustituye al habitual durante el mes seleccionado. El importe se descuenta en Finanzas, sin crear una salida de caja. Evita registrar el mismo gasto dos veces.
+7. En **Administrar → Ajustes** puedes cambiar los porcentajes y el fondo de caja. Revisa los importes antes de confirmar. El informe mensual aplica el reparto vigente en cada mes. Los cobros anteriores conservan su comisión.
+8. En **Finanzas → Anual** elige un año, abre un mes o exporta el resumen. La vista muestra los meses con actividad. El CSV incluye también los meses sin movimientos hasta el mes actual.
+
+La versión de las reglas que permitía al dueño editar solo tarifas necesita actualizarse por separado en Firebase para el resto de la administración. Publicar en GitHub Pages no modifica las reglas.
 
 ## Desarrollo
 
