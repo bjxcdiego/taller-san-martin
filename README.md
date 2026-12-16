@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.12.0 · En pruebas
+## Versión 0.13.0 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -28,7 +28,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.12.0
+## Cómo probar la versión 0.13.0
 
 En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
@@ -51,13 +51,19 @@ En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Eli
 
 15. **Revisar servicios faltantes** permite recuperar hasta 100 servicios activos por operación. Selecciona los servicios que deseas y confirma con conexión. Se comprueban los identificadores y nombres del catálogo, incluidos los servicios pausados. Los movimientos, pagos, saldos, órdenes, ajustes y cierres se conservan. No es una restauración completa de Firestore.
 
+16. **Comparar registros con la app** revisa los movimientos incluidos en la copia. Los movimientos posteriores que solo están en la app quedan fuera de la comparación. Los cambios y los posibles duplicados se pueden consultar y exportar. La comparación usa los datos cargados en el dispositivo.
+
+17. **Revisar y recuperar** está disponible para un trabajo ya pagado o gasto independiente que figure en una copia verificada de formato 2 y falte en la app. Antes de confirmar, sincroniza los teléfonos y revisa el efecto en Caja o Banco. Se necesita conexión, un motivo y la cuenta administradora. La app vuelve a consultar los registros y comprueba que el día no tenga cierre y que el contador siga vigente. Guarda un movimiento por vez, con el identificador original y un número nuevo. En **Registros** queda el número anterior, quién lo recuperó y por qué. La acción afecta los totales de la fecha original.
+
+Las coincidencias por número o por fecha, tipo e importe requieren revisión. También se excluyen fiados, abonos, órdenes, pagos fijos, retiros, anulaciones, correcciones y movimientos ya recuperados. Los cierres y las cuentas de usuario se conservan. Esta función requiere que se mantenga el contador del taller. No sirve para reconstruir una base vacía.
+
 ### Uso sin conexión
 
 - El primer ingreso necesita internet. Si el navegador lo permite, utiliza su menú para instalar la aplicación en el teléfono. El inicio sin señal depende de que el navegador conserve los recursos y la sesión.
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
 - Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
-Para probar la sincronización, abre la versión 0.12.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
+Para probar la sincronización, abre la versión 0.13.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
 Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 

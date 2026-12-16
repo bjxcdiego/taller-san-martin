@@ -849,3 +849,48 @@ test('Recuperar servicios requiere administrador activo, conexión y cola vacía
   }
   reiniciarEstadoSesion();
 });
+
+const {comparar,recuperarMovimiento}=await import('../js/recuperacion.js');
+const idRespaldo='AZaz1234567890BCDEFH';
+const movimientoCopia={id:idRespaldo,idOperacion:idRespaldo,fecha:'2025-03-02',fechaPago:'2025-03-02',hora:'09:04',
+  perfil:'Taller',creadoPorUid:'u2',concepto:'Ajuste',categoria:'Otros',correlativo:5,tipo:'Trabajo',monto:31.75,
+  pago:'Efectivo',estado:'Pagado',comision:0,cantidad:1,
+  lineas:[{catalogoId:'svc_08',concepto:'Ajuste',categoria:'Otros',monto:31.75,cantidad:1,fija:false}]};
+const archivoMov=(extras={})=>({formato:2,contadores:{seqReg:9},registros:[{...movimientoCopia,...extras}],cierres:[]});
+test('Comparación distingue coincidencias, cambios y faltantes por identidad',()=>{
+  const base=archivoMov();
+  assert.equal(comparar(base,[movimientoCopia],[]).iguales,1);
+  assert.equal(comparar(base,[{...movimientoCopia,estado:'Anulado'}],[]).cambios.length,1);
+  assert.equal(comparar(base,[],[]).faltantes.length,1);
+  assert.equal(comparar(base,[{...movimientoCopia,id:'otro',correlativo:3}],[]).revisar.length,1);
+  assert.equal(comparar(base,[{...movimientoCopia,id:'otro',monto:98}],[]).revisar.length,1);
+  assert.equal(comparar({...base,formato:1},[],[]).faltantes.length,0);
+});
+test('Quedan fuera de recuperación las fechas cerradas, órdenes, fiados y datos incompletos',()=>{
+  const cierres=[{fecha:movimientoCopia.fecha}];
+  assert.equal(comparar(archivoMov(),[],cierres).faltantes.length,0);
+  assert.equal(comparar({...archivoMov(),cierres},[],[]).faltantes.length,0);
+  for(const cambios of [{estado:'Anulado'},{fijoId:'fijo'},{ordenId:'orden'},{abonos:[{}]},{correcciones:[{}]},
+    {estado:'Por cobrar'},{fecha:'2025-02-30'},{monto:30},{comision:1},{lineas:[null]},{correlativo:10},
+    {pago:'Tarjeta',tasaComision:0.03,comision:0},{recuperacion:{numero:1}}])
+    assert.equal(comparar(archivoMov(cambios),[],[]).revisar.length,1,JSON.stringify(cambios));
+});
+test('Se conservan los centavos de la comisión histórica y se admiten gastos simples',()=>{
+  for(const cambios of [{pago:'Tarjeta',comision:0.95,tasaComision:0.03},
+    {tipo:'Gasto',pago:'Transferencia',estado:'—',fechaPago:''}])
+    assert.equal(comparar(archivoMov(cambios),[],[]).faltantes.length,1);
+});
+test('Solo administración con conexión y motivo puede confirmar una recuperación',async()=>{
+  for(const rol of ['operador','dueno','admin']){
+    prepararUsuario(rol);
+    S.cargado=true;
+    const intentar=motivo=>recuperarMovimiento('u1',archivoMov(),idRespaldo,motivo);
+    if(rol!=='admin') await assert.rejects(intentar('Prueba'),/administradora/);
+    else {
+      await assert.rejects(intentar('   '),/motivo/);
+      S.conectado=false;
+      await assert.rejects(intentar('Prueba'),/conexión/);
+    }
+  }
+  reiniciarEstadoSesion();
+});

@@ -257,7 +257,7 @@ function mostrarAjustes(main,mostrar) {
       '<p>Los porcentajes de reserva, reinversión e impuestos se aplican desde este mes.</p>'+
       '<p>La comisión de tarjeta se aplica a los próximos cobros. Los anteriores conservan su comisión.</p>'+
       (v.historialAjustes?.length?`<small>Último cambio · ${esc(v.historialAjustes.at(-1).perfil)} · ${esc(dmy(v.historialAjustes.at(-1).fecha))}</small>`:''))}
-    ${esAdmin()?panel('Copia de datos',`<p>Descarga los datos del taller o abre una copia para consultar el historial y recuperar servicios faltantes.</p>
+    ${esAdmin()?panel('Copia de datos',`<p>Descarga los datos del taller o abre una copia para comparar registros y recuperar movimientos o servicios faltantes.</p>
       <div class="acciones"><button class="btn-ghost" id="copia-taller">Descargar copia de datos</button>
       <button class="btn-ghost" id="abrir-copia">Abrir copia</button></div>`):''}
     </div>`);

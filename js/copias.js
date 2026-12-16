@@ -1,3 +1,4 @@
+import { revisarMovimientos } from './recuperacion.js';
 import { db,doc,collection,getDoc,getDocs,runTransaction,serverTimestamp } from './firebase.js';
 import { S,esAdmin } from './state.js';
 import { CATEGORIAS_SVC,esc,q,descargarCSV,toast,dmy } from './utils.js';
@@ -158,11 +159,15 @@ function mostrarArchivo(datos,uid) {
   const d=ventana('Consultar copia',`<div class="visor-copia">
     <strong>${esc(fecha)} · Solo lectura</strong>
     <small>${datos.formato===2?'Integridad comprobada':'Formato anterior sin verificación de integridad'}</small>
+    <button class="btn-ghost" id="comparar-reg">Comparar registros con la app</button>
     <label>Sección<select id="grupo-copia">${campos.map(k=>`<option value="${k}">${grupos[k]} (${datos[k].length})</option>`).join('')}</select></label>
     <label>Buscar<input type="search" placeholder="Fecha, nombre, placa…" id="buscar-copia"></label>
     <div class="acciones"><b id="cuenta-copia"></b><button class="btn-ghost-sm" id="csv-copia">Exportar CSV</button></div>
     ${faltan.length?`<button class="btn-ghost" id="revisar-catalogo">Revisar servicios faltantes (${faltan.length})</button>`:''}
     <div id="filas-copia"></div><button class="btn-ghost" id="mas-copia" hidden>Mostrar más</button></div>`);
+  d.querySelector('#comparar-reg').onclick=()=>revisarMovimientos(datos,uid,()=>{
+    if(soloAdmin(uid)) mostrarArchivo(datos,uid);
+  });
   const grupo=d.querySelector('#grupo-copia'),buscar=d.querySelector('#buscar-copia'),mas=d.querySelector('#mas-copia');
   let tabla,limite;
   function pintar() {

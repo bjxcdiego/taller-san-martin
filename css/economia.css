@@ -269,3 +269,14 @@
 .visor-copia details b { display:inline-block; min-width:90px; color:var(--text-muted); font-size:14px }
 .visor-copia details b:first-letter { text-transform:uppercase }
 .visor-copia .acciones b { font-weight:600 }
+
+.copia-balance { padding:14px; background:#e9f6f3; color:#075d57; border-radius:12px; display:grid; gap:5px }
+.copia-balance small { color:#315e60 }
+.mov-copia { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px }
+.mov-copia strong { flex:1 1 150px; min-width:0; font-size:17px }
+.mov-copia b { margin-left:auto; font-size:18px; font-variant-numeric:tabular-nums }
+.mov-copia small { flex-basis:100%; line-height:1.45 }
+.dif-copia { display:grid; gap:8px; padding:14px 0; border-top:1px solid var(--border) }
+.dif-copia > small { font-weight:650; color:var(--brand-2) }
+.dif-copia > button { justify-self:start; min-height:44px }
+.dif-copia .mov-copia + small { margin-top:6px }
