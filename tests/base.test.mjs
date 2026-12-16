@@ -808,3 +808,44 @@ test('Sueldos conserva el pago del mes y evita crear un segundo gasto con el mis
   await assert.rejects(guardarCosto(null,mes,{concepto:'Sueldos',categoria:'Sueldos',monto:300}),/Ya existe/);
   reiniciarEstadoSesion();
 });
+
+const {leerCopia,empaquetar,faltantes,tablaCopia,recuperarServicios}=await import('../js/copias.js');
+test('Abrir copias anteriores y actuales conserva las cifras y verifica la integridad del formato 2',async()=>{
+  prepararUsuario('admin');
+  S.cargado=true;
+  S.registros=[{id:'r1',concepto:'Revisión de motor',monto:125.50}];
+  const base=copiaTaller();
+  const simple=await leerCopia(JSON.stringify(base));
+  assert.equal(simple.formato,1);
+  const texto=await empaquetar(base,{seqReg:1,seqOt:0});
+  const copia=await leerCopia(texto);
+  assert.equal(copia.contadores.seqReg,1);
+  const t=tablaCopia(copia,'registros','revision');
+  assert.equal(t.filas[0][t.titulos.indexOf('monto')],125.50);
+  assert.equal(tablaCopia(copia,'registros','pastillas').filas.length,0);
+  await assert.rejects(leerCopia(texto.replace('125.5','100')),/cambió/);
+  await assert.rejects(leerCopia('{"formato":1}'),/válida/);
+  await assert.rejects(leerCopia(JSON.stringify({...base,registros:[...base.registros,...base.registros]})),/válida/);
+});
+test('Solo se ofrecen servicios faltantes, sin reemplazar tarifas, duplicar nombres ni reactivar servicios pausados',()=>{
+  const [a,b,c,d]=catalogo;
+  const candidatos={catalogo:[a,b,c,d,{...d,id:'svc_99'},catalogo.find(s=>s.tipo==='Gasto'),{...c,id:'ruta/erronea'}]};
+  const vigentes=[{...a,precioSugerido:500},{...b,activo:false},{...c,id:'nuevo',nombre:c.nombre.toUpperCase()}];
+  assert.deepEqual(faltantes(candidatos,vigentes),[d]);
+  assert.equal(vigentes[0].precioSugerido,500);
+  assert.equal(faltantes({catalogo:[{...d,precioSugerido:-1}]},[]).length,0);
+});
+test('Recuperar servicios requiere administrador activo, conexión y cola vacía',async()=>{
+  for(const rol of ['operador','dueno','admin']) {
+    prepararUsuario(rol);
+    S.cargado=true;
+    if(rol!=='admin') await assert.rejects(recuperarServicios('u1',[catalogo[0]]),/administradora/);
+    else {
+      S.conectado=false;
+      await assert.rejects(recuperarServicios('u1',[catalogo[0]]),/conexión/);
+      S.conectado=true;S.pendientes=[{}];
+      await assert.rejects(recuperarServicios('u1',[catalogo[0]]),/pendientes/);
+    }
+  }
+  reiniciarEstadoSesion();
+});

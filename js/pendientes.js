@@ -90,6 +90,11 @@ function mostrar() {
   b.textContent=(enCurso.has(S.user?.uid)?'Sincronizando · ':S.pendientes.some(x=>x.error)?'Revisar · ':'')+
     n+(n===1?' pendiente':' pendientes')+' en este dispositivo ›';
   b.onclick=abrirLista;
+  const lista=document.querySelector?.('#orden-modal[open] .lista-pendientes');
+  if(lista && lista.dataset.firma!==firma()) {
+    if(n) abrirLista();
+    else lista.closest('dialog').close();
+  }
 }
 async function actualizar(uid) {
   const lista=await listar(uid);
@@ -184,9 +189,12 @@ export async function comprobarCola(fecha) {
     throw new Aviso('Sincroniza primero los registros pendientes en este dispositivo.');
 }
 
+function firma() {
+  return JSON.stringify([S.conectado,S.pendientes.map(p=>[p.id,p.error,!!p.baja,p.intento])]);
+}
 function abrirLista() {
   const lista=S.pendientes,uid=S.user?.uid;
-  const d=ventana('Pendientes de envío',`<p>Aparecerán en Caja y Finanzas al sincronizar.</p>
+  const d=ventana('Pendientes de envío',`<p class="lista-pendientes">Aparecerán en Caja y Finanzas al sincronizar.</p>
     ${lista.map((p,i)=>{
       const r=p.registro;
       return `<div class="en-cola">${fila(r.concepto,q(r.monto),[dmy(r.fecha),r.hora,r.pago,r.nota].filter(Boolean).join(' · '))}
@@ -195,6 +203,7 @@ function abrirLista() {
         ${!p.baja && (!p.intento || (p.error && !p.temporal))?`<button class="btn-ghost-sm anular" data-quitar-local="${i}">Anular</button>`:''}</div>`;
     }).join('')}
     ${S.conectado?'<button class="btn-primary full" id="reintentar-cola">Sincronizar ahora</button>':'<small>Con conexión, abre la app con esta cuenta para enviarlos.</small>'}`);
+  d.querySelector('.lista-pendientes').dataset.firma=firma();
   const reintentar=d.querySelector('#reintentar-cola');
   if(reintentar) reintentar.onclick=()=>{d.close();sincronizar(true);};
   d.querySelectorAll('[data-quitar-local]').forEach(b=>b.onclick=()=>{

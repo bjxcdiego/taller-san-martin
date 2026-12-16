@@ -305,7 +305,18 @@ function enlazarEventosBase() {
     toast('Conexión restaurada.');
     sincronizar(true);
   });
-  window.addEventListener('focus',()=>{ if(S.pendientes.length) sincronizar(); });
+  // En Android la pestaña puede quedar suspendida justo al volver la señal.
+  function alVolver() {
+    if(document.visibilityState==='hidden' || !S.user || !S.cargado) return;
+    if(S.conectado!==navigator.onLine) {
+      S.conectado=navigator.onLine;
+      renderNavegacion();
+    }
+    if(S.conectado && S.pendientes.length) sincronizar();
+  }
+  window.addEventListener('focus',alVolver);
+  window.addEventListener('pageshow',alVolver);
+  window.addEventListener('visibilitychange',alVolver);
   window.addEventListener('offline', () => {
     S.conectado = false;
     renderNavegacion();

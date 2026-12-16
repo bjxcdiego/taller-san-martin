@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.11.0 · En pruebas
+## Versión 0.12.0 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -28,7 +28,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.11.0
+## Cómo probar la versión 0.12.0
 
 En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
@@ -47,7 +47,9 @@ En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Eli
 12. En **En taller**, busca por placa, nombre, teléfono o número de orden. En **Nueva orden**, busca una visita anterior para reutilizar los datos. Para una orden abierta, usa **Corregir ingreso** con un motivo.
 
 13. Abre la app con conexión en tu dispositivo personal. En **Registrar**, corta la señal, guarda dos trabajos ficticios y anula uno desde **Pendientes**. Al volver la señal, mantén la app abierta con la misma cuenta. Revisa en Registros que aparezcan ambos y que solo uno sume en Caja. Si cambió una tarifa, revisa el pendiente antes de registrarlo otra vez.
-14. En **Administrar → Ajustes**, la cuenta administradora puede descargar una copia JSON de los datos cargados. El archivo contiene datos privados y no se debe subir al repositorio. No incluye otras cuentas, credenciales ni pendientes de otros dispositivos. La app todavía no importa copias.
+14. En **Administrar → Ajustes**, la cuenta administradora puede descargar una copia JSON con conexión. Durante la descarga, evita registrar cambios en otros dispositivos. El archivo contiene datos privados y no se debe subir al repositorio. No incluye otras cuentas, credenciales ni pendientes de otros dispositivos. En **Abrir copia** puedes buscar registros, órdenes, cierres, gastos fijos y servicios, y exportar las columnas principales de la selección en CSV. Se aceptan los formatos anteriores y el nuevo, que incluye contadores y una suma de verificación para detectar alteraciones accidentales. Usa solo archivos de confianza.
+
+15. **Revisar servicios faltantes** permite recuperar hasta 100 servicios activos por operación. Selecciona los servicios que deseas y confirma con conexión. Se comprueban los identificadores y nombres del catálogo, incluidos los servicios pausados. Los movimientos, pagos, saldos, órdenes, ajustes y cierres se conservan. No es una restauración completa de Firestore.
 
 ### Uso sin conexión
 
@@ -55,7 +57,7 @@ En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Eli
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
 - Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
-Para probar la sincronización, abre la versión 0.11.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
+Para probar la sincronización, abre la versión 0.12.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
 Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 

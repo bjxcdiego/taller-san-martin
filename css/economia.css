@@ -261,3 +261,11 @@
 @media(prefers-reduced-motion:no-preference) {
   .ot-grid [data-ver],.servicios-ot button,.opciones label,.pay-btn { transition:background-color .15s,border-color .15s }
 }
+
+.visor-copia { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+.visor-copia small { color:var(--text-muted); font-size:14px }
+.visor-copia details { padding:5px 0; border-top:1px solid var(--border) }
+.visor-copia details div { padding:4px 0 }
+.visor-copia details b { display:inline-block; min-width:90px; color:var(--text-muted); font-size:14px }
+.visor-copia details b:first-letter { text-transform:uppercase }
+.visor-copia .acciones b { font-weight:600 }

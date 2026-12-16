@@ -1,12 +1,12 @@
+import { descargarDatos, revisarCopia } from './copias.js';
 import { comprobarCola } from './pendientes.js';
-import { hoyISO } from './utils.js';
 import { ventana, enviar } from './dialogo.js';
 import { pagarFijo, guardarCosto, opcionesAjustes, valorCampo, guardarAjustes, crearServicio, cambiarServicio } from './gestion-datos.js';
 import { costoMes, nombreMes, mesActual, selector, enlazarPeriodo } from './periodos.js';
 import { S, puedeVerFinanzas, esAdmin, asegurarDatosIniciales } from './state.js';
 import { guardarTarifas } from './tarifas.js';
 import { Aviso } from './orden-modelo.js';
-import { q, esc, toast, r2, dmy, CATS_FIJ, CATEGORIAS_SVC } from './utils.js';
+import { q, esc, toast, r2, dmy, hoyISO, horaActual, CATS_FIJ, CATEGORIAS_SVC } from './utils.js';
 import { panel, fila } from './vistas.js';
 
 export function enlazarInicio(main) {
@@ -257,9 +257,12 @@ function mostrarAjustes(main,mostrar) {
       '<p>Los porcentajes de reserva, reinversión e impuestos se aplican desde este mes.</p>'+
       '<p>La comisión de tarjeta se aplica a los próximos cobros. Los anteriores conservan su comisión.</p>'+
       (v.historialAjustes?.length?`<small>Último cambio · ${esc(v.historialAjustes.at(-1).perfil)} · ${esc(dmy(v.historialAjustes.at(-1).fecha))}</small>`:''))}
-    ${esAdmin()?panel('Copia de datos',`<p>Guarda en este dispositivo los datos del taller cargados en la app, incluidos los de clientes.</p>
-      <button class="btn-ghost" id="copia-taller">Descargar copia de datos</button>`):''}
+    ${esAdmin()?panel('Copia de datos',`<p>Descarga los datos del taller o abre una copia para consultar el historial y recuperar servicios faltantes.</p>
+      <div class="acciones"><button class="btn-ghost" id="copia-taller">Descargar copia de datos</button>
+      <button class="btn-ghost" id="abrir-copia">Abrir copia</button></div>`):''}
     </div>`);
+  const abrir=main.querySelector('#abrir-copia');
+  if(esAdmin() && abrir) abrir.onclick=revisarCopia;
   const boton=main.querySelector('#copia-taller');
   if(esAdmin() && boton) boton.onclick=()=>{
     const d=ventana('Descargar copia',`<form><p>El archivo JSON contiene información personal y financiera. Guárdalo en un lugar privado.</p>
@@ -270,11 +273,11 @@ function mostrarAjustes(main,mostrar) {
     enviar(d,async()=>{
       await comprobarCola();
       if(uid!==S.user?.uid) throw new Aviso('Cambió la cuenta.');
-      return JSON.stringify(copiaTaller(),null,2);
+      return descargarDatos(uid,copiaTaller());
     },json=>{
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-      a.download='taller-san-martin-'+hoyISO()+'.json';
+      a.download='taller-san-martin-'+hoyISO()+'-'+horaActual().replace(':','')+'.json';
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       d.close();
