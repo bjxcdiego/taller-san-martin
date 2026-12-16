@@ -20,9 +20,10 @@ const unir = (...campos)=>esc(campos.filter(Boolean).join(' · '));
 export function filtrarRegistros(datos,f,ordenes=new Map()) {
   const busqueda=normalizar(f.buscar);
   return datos.filter(r=>{
+    if(f.estado==='Vigentes' && r.estado==='Anulado') return false;
     if ((f.desde && r.fecha<f.desde) || (f.hasta && r.fecha>f.hasta) ||
         (f.tipo && r.tipo!==f.tipo) || (f.perfil && autor(r)!==f.perfil) ||
-        (f.pago && r.pago!==f.pago && !abonosActivos(r).some(a=>a.pago===f.pago)) || (f.estado && estado(r)!==f.estado)) return false;
+        (f.pago && r.pago!==f.pago && !abonosActivos(r).some(a=>a.pago===f.pago)) || (f.estado && f.estado!=='Vigentes' && estado(r)!==f.estado)) return false;
     if (!busqueda) return true;
     const ot=ordenes.get(r.ordenId);
     return [r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,autor(r),r.id,r.motivoAnulacion,r.recuperacion?.numero,r.recuperacion?.motivo,
@@ -93,7 +94,7 @@ export function renderRegistros(main) {
     </div>
     <form id="filtros" class="filtros">
       <label class="buscar">Buscar<input type="search" name="buscar" value="${esc(f.buscar)}" placeholder="Concepto, nota, placa o número"></label>
-      <label>Estado<select name="estado">${opciones(['Pagado','Por cobrar','Registrado','Anulado'],f.estado,'Todos')}</select></label>
+      <label>Estado<select name="estado">${opciones(['Vigentes','Pagado','Por cobrar','Registrado','Anulado'],f.estado,'Todos')}</select></label>
       <label>Tipo<select name="tipo">${opciones(['Trabajo','Gasto','Retiro'],f.tipo,'Todos')}</select></label>
       <details ${f.abierto?'open':''}><summary>Más filtros</summary><div>
       <label>Desde<input type="date" name="desde" value="${esc(f.desde)}"></label>

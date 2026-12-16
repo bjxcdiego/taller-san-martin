@@ -930,3 +930,29 @@ test('Se respeta el tema manual incluso al cambiar el sistema y se tolera almace
     else assert.equal(guardado,'oscuro');
   }
 });
+
+const {avisosMes}=await import('../js/situacion.js');
+test('Situación suma fijos sin pagar, omite cierres anulados y limita alertas actuales al mes en curso',()=>{
+  const r={pendiente:55,disponible:250};
+  const gastos=[{importe:80,pagoMes:{}},{importe:10.15},{importe:20.10},{pendiente:true,importe:0}];
+  const cierres=[{fecha:'2026-12-14',revision:2,diferencia:15,anulado:true},{fecha:'2026-12-13',revision:1,diferencia:-2}];
+  const filas=mes=>avisosMes(r,gastos,cierres,[],[],mes,'2026-12-15');
+  const actual=filas('2026-12');
+  assert.equal(actual.find(x=>x.id==='cierre').dato,'Faltan Q2');
+  assert.equal(actual.find(x=>x.id==='pagos').dato,'Q30.25');
+  assert.equal(actual.find(x=>x.id==='cobros').dato,'Q55');
+  assert.equal(actual.find(x=>x.id==='definir').dato,'1 sin definir');
+  assert.ok(!filas('2026-11').some(x=>['cierre','cobros'].includes(x.id)));
+});
+test('Una entrada posterior al cierre activa el aviso, incluso con un recuento inicialmente exacto',()=>{
+  const avisos=avisosMes({pendiente:0,disponible:-15},[{importe:40,pagoMes:{}}],[{fecha,revision:1,diferencia:0}],
+    [ingreso(25)],[],fecha.slice(0,7),fecha);
+  assert.equal(avisos.find(x=>x.id==='cierre').dato,'Cambió el efectivo');
+  assert.equal(avisos.find(x=>x.id==='disponible').estado,'alerta');
+  assert.equal(avisos.find(x=>x.id==='pagos').estado,'bien');
+});
+test('El filtro de vigentes conserva historial y excluye anulaciones',()=>{
+  const datos=[ingreso(100),{...ingreso(25),estado:'Anulado'}, {tipo:'Gasto',estado:'—',monto:20}];
+  assert.deepEqual(filtrarRegistros(datos,{estado:'Vigentes'}),[datos[0],datos[2]]);
+  assert.equal(datos.length,3);
+});

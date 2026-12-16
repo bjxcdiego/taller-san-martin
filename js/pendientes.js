@@ -1,3 +1,4 @@
+import { practica } from './modo.js';
 import { conSecuencia } from './secuencia.js';
 import { S } from './state.js';
 import { doc,db,serverTimestamp } from './firebase.js';
@@ -10,6 +11,7 @@ import { fila } from './vistas.js';
 const nombre='taller-san-martin-pendientes';
 let conexion;
 async function almacen(accion,modo='readonly') {
+  if(practica) throw new Aviso('La práctica no usa la cola del taller.');
   if(!globalThis.indexedDB) throw new Aviso('No hay almacenamiento local disponible.');
   if(!conexion) conexion=new Promise((resolve,reject)=>{
     const abrir=indexedDB.open(nombre,1);
@@ -180,7 +182,7 @@ export async function iniciarCola() {
   }
 }
 export async function comprobarCola(fecha) {
-  if(!globalThis.indexedDB) return;
+  if(practica||!globalThis.indexedDB) return;
   const uid=S.user?.uid;
   let pendientes;
   try { pendientes=await actualizar(uid); }

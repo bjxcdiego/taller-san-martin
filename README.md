@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.14.0 · En pruebas
+## Versión 1.0.0
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -18,11 +18,18 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 - Registro de trabajos y gastos sin conexión en dispositivos con almacenamiento disponible. Instalación desde el navegador y copia local para administración.
 
-Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. No usar todavía para llevar la caja real.
+## Antes del primer cierre real
+
+1. Desde el perfil abre **Modo de práctica** para familiarizarte con los botones. Trabaja con ejemplos locales y temporales, incluso si tienes sesión en el taller. Salir o recargar descarta los ejemplos. Este modo no comprueba permisos ni la sincronización entre teléfonos.
+2. Con la cuenta administradora entra a **Administrar → Ajustes**. Descarga una copia privada y usa **Revisar pruebas anteriores**. Revisa las cifras por fecha. Anula con motivo solo las operaciones ficticias, comprueba las órdenes y revisa también los fondos y los cierres. **Registros → Estado → Vigentes** excluye las anulaciones. Los datos anteriores no se clasifican ni se borran automáticamente.
+3. Confirma los permisos de las cuentas en el taller, los gastos, las tarifas y el fondo de apertura. Comprueba la sincronización en ambos teléfonos antes de usar la caja real. Concilia el primer cierre con el efectivo contado.
+4. En **Finanzas → Mensual → Situación del taller** cada importe lleva a su detalle. El saldo por cobrar incluye los meses anteriores. La app avisa si el último cierre vigente tiene diferencia o si después cambiaron sus totales de efectivo. La distribución es una estimación.
+5. En el perfil puedes instalar la app cuando el navegador lo permita. Confirma cada actualización después de guardar lo que estés editando. En Ajustes se recuerda renovar la copia tras siete días. La fecha se guarda localmente y corresponde a la solicitud de descarga. Comprueba que conservas el archivo.
+
 
 ## Apariencia
 
-Elige **Claro**, **Oscuro** o **Sistema** en el inicio de sesión. En el taller toca tu perfil para cambiar de tema o cerrar sesión. En escritorio también hay un selector en la barra lateral. La preferencia se guarda en ese navegador y se comparte entre sus pestañas. Sistema sigue los ajustes del dispositivo. El logo conserva los colores originales en ambas apariencias. La tipografía DM Sans se incluye bajo la licencia OFL en assets/DM-Sans-LICENSE.txt.
+Elige **Claro**, **Oscuro** o **Sistema** en el inicio de sesión. En el taller toca tu perfil para cambiar de tema o cerrar sesión. En escritorio también hay un selector en la barra lateral. La preferencia se guarda en ese navegador y se comparte entre sus pestañas. Sistema sigue los ajustes del dispositivo. El tema claro utiliza el logo a color, el oscuro utiliza la versión negativa y la impresión usa el monocromático. La tipografía DM Sans se incluye bajo la licencia OFL en assets/DM-Sans-LICENSE.txt.
 
 ## Primer ingreso
 
@@ -32,7 +39,7 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.14.0
+## Cómo probar la versión 1.0.0
 
 En **Finanzas → Mensual**, toca una partida de la distribución para verla en el centro del gráfico. Si la ganancia es insuficiente para ese reparto se muestran los importes en una lista. Toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
@@ -67,7 +74,7 @@ Las coincidencias por número o por fecha, tipo e importe requieren revisión. T
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
 - Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
-Para probar la sincronización, abre la versión 0.14.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
+Para probar la sincronización, abre la versión 1.0.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
 Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 
@@ -75,7 +82,7 @@ Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 
 La interfaz utiliza HTML, CSS y módulos JavaScript del navegador. No requiere compilación. Las rutas relativas admiten el subdirectorio de GitHub Pages. Para una revisión local se puede servir el directorio por HTTP. Abrir el HTML como archivo local impide cargar los módulos en algunos navegadores.
 
-La aplicación usa el proyecto configurado en js/firebase.js. Iniciar sesión ya no crea datos automáticamente. Guardar movimientos, cambiar precios o preparar el catálogo sí escribe datos. Para pruebas de integración usar un entorno de prueba separado.
+La aplicación usa el proyecto configurado en js/nube.js. Iniciar sesión ya no crea datos automáticamente. Guardar movimientos, cambiar precios o preparar el catálogo sí escribe datos. Para pruebas de integración usar un entorno de prueba separado.
 
 ## Pruebas
 

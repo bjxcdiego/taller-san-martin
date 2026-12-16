@@ -6,7 +6,7 @@ import { costoMes, nombreMes, mesActual, selector, enlazarPeriodo } from './peri
 import { S, puedeVerFinanzas, esAdmin, asegurarDatosIniciales } from './state.js';
 import { guardarTarifas } from './tarifas.js';
 import { Aviso } from './orden-modelo.js';
-import { q, esc, toast, r2, dmy, hoyISO, horaActual, CATS_FIJ, CATEGORIAS_SVC } from './utils.js';
+import { q, esc, toast, r2, dmy, hoyISO, diasEntre, horaActual, CATS_FIJ, CATEGORIAS_SVC } from './utils.js';
 import { panel, fila } from './vistas.js';
 
 export function enlazarInicio(main) {
@@ -249,6 +249,42 @@ function mostrarCostos(main,mostrar) {
   main.querySelectorAll('[data-costo]').forEach(b=>b.onclick=()=>editorCosto(main,items.find(x=>x.id===b.dataset.costo),mes));
 }
 
+const claveCopia=()=> 'san-martin.copia.'+S.user.uid;
+function recordatorio() {
+  let fecha;
+  try { fecha=localStorage.getItem(claveCopia()); } catch {}
+  if(!fecha) return 'Todavía no hay descargas registradas en este navegador.';
+  return (diasEntre(fecha)>=7?'Conviene renovar la copia. ':'')+'Última descarga solicitada aquí · '+dmy(fecha);
+}
+
+// Ninguna entrada se clasifica como ficticia por su nombre, fecha o autor.
+function revisarAnteriores(main) {
+  if(!esAdmin()) return;
+  const d=ventana('Revisar pruebas anteriores',`<p>Los datos anteriores siguen en el taller. Revisa cada caso y anula solo las pruebas con su motivo.</p>
+    <div class="revision-pruebas">
+    <button data-ir="hist">Registros vigentes <b>${S.registros.filter(x=>x.estado!=='Anulado').length} ›</b></button>
+    <button data-ir="ot">Órdenes sin cancelar <b>${S.ordenes.filter(x=>x.estado!=='Cancelada').length} ›</b></button>
+    <button data-ir="hoy">Cierres sin anular <b>${S.cierres.filter(x=>!x.anulado).length} ›</b></button>
+    <button data-ir="admin">Gastos fijos y sueldos <b>›</b></button>
+    <button data-ir="fin">Aportes y traslados <b>›</b></button></div>
+    <p class="muted-sm">Si una orden tiene cobros, revisa esos movimientos primero. Las anulaciones se conservan en el historial.</p>`);
+  d.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{
+    if(!esAdmin()) return;
+    const tab=b.dataset.ir;
+    d.close();
+    if(tab==='admin') {
+      main.gestion='costos';
+      main.mesCostos=mesActual();
+      renderAdmin(main);
+      return;
+    }
+    if(tab==='fin') {main.anual=false;main.fondos=true;main.mesInforme=mesActual();}
+    if(tab==='ot') main.busquedaOT='';
+    if(tab==='hist') main.filtrosRegistro={limite:40,estado:'Vigentes'};
+    document.querySelector('#side-nav [data-tab="'+tab+'"]')?.click();
+  });
+}
+
 function mostrarAjustes(main,mostrar) {
   const v=S.config;
   const campo=([k,t,max,min])=>`<label>${t}<input type="number" name="${k}" min="${min||0}" max="${max}"
@@ -262,9 +298,14 @@ function mostrarAjustes(main,mostrar) {
       '<p>La comisión de tarjeta se aplica a los próximos cobros. Los anteriores conservan su comisión.</p>'+
       (v.historialAjustes?.length?`<small>Último cambio · ${esc(v.historialAjustes.at(-1).perfil)} · ${esc(dmy(v.historialAjustes.at(-1).fecha))}</small>`:''))}
     ${esAdmin()?panel('Copia de datos',`<p>Descarga los datos del taller o abre una copia para comparar registros y recuperar movimientos o servicios faltantes.</p>
+      <p class="provisional" id="estado-copia">${esc(recordatorio())}</p>
       <div class="acciones"><button class="btn-ghost" id="copia-taller">Descargar copia de datos</button>
-      <button class="btn-ghost" id="abrir-copia">Abrir copia</button></div>`):''}
+      <button class="btn-ghost" id="abrir-copia">Abrir copia</button></div>`)+
+      panel('Datos de prueba',`<p>Practica sin afectar los totales del taller desde tu perfil. Revisa los movimientos anteriores antes de comenzar con la caja real.</p>
+        <button class="btn-ghost" id="revisar-anteriores">Revisar pruebas anteriores</button>`):''}
     </div>`);
+  const revisar=main.querySelector('#revisar-anteriores');
+  if(esAdmin() && revisar) revisar.onclick=()=>revisarAnteriores(main);
   const abrir=main.querySelector('#abrir-copia');
   if(esAdmin() && abrir) abrir.onclick=revisarCopia;
   const boton=main.querySelector('#copia-taller');
@@ -283,6 +324,10 @@ function mostrarAjustes(main,mostrar) {
       a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
       a.download='taller-san-martin-'+hoyISO()+'-'+horaActual().replace(':','')+'.json';
       a.click();
+      try {
+        localStorage.setItem(claveCopia(),hoyISO());
+        main.querySelector('#estado-copia').textContent=recordatorio();
+      } catch {}
       setTimeout(()=>URL.revokeObjectURL(a.href),30000);
       d.close();
     });

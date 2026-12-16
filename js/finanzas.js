@@ -1,3 +1,4 @@
+import { situacion, enlazarSituacion } from './situacion.js';
 import { panelFondos, enlazarFondos, detalleFlujo } from './tesoreria.js';
 import { estimacion, produccion, desglosar } from './flujos.js';
 import { S, puedeVerFinanzas, movimientos } from './state.js';
@@ -146,6 +147,7 @@ export function renderFinanzas(main) {
     ${cabecera}${meses}
     ${tarjetasMes(r)}
     ${aviso}
+    ${situacion(r,fijos,mes)}
     <div class="fin-grid paneles-mes">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
     ${panel('Distribución estimada',distribucion(r,cfg))}
@@ -164,6 +166,7 @@ export function renderFinanzas(main) {
   enlazar();
   enlazarPeriodo(main,mes,p=>abrir(p,false));
   main.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>abrirTotal(b.dataset.total,mes,r,fijos));
+  enlazarSituacion(main,r,mes);
   const partes=main.querySelectorAll('[data-parte]');
   partes.forEach(b=>b.onclick=()=>{
     partes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

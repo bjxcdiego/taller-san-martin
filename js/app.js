@@ -1,3 +1,4 @@
+import { practica } from './modo.js';
 import { iniciarCola, sincronizar, sinRed } from './pendientes.js';
 /**
  * Taller San Martín · Controlador principal (Login, Perfiles, Navegación y Vistas)
@@ -127,7 +128,7 @@ function renderNavegacion() {
     sideNav.innerHTML='<span class="nav-grupo">Operación</span>'+navHtml(tabs.filter(t=>!negocio(t)))+
       (tabs.some(negocio)?'<span class="nav-grupo">Gestión</span>'+navHtml(tabs.filter(negocio)):'');
   }
-  $('estado-red').textContent=S.conectado?'En línea':'Sin conexión';
+  $('estado-red').textContent=practica?'Práctica local':S.conectado?'En línea':'Sin conexión';
   $('estado-red').classList.toggle('sin-red',!S.conectado);
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
@@ -229,7 +230,7 @@ function actualizarInterfaz(origen = 'general') {
     return;
   }
 
-  if(origen==='listo') iniciarCola();
+  if(origen==='listo' && !practica) iniciarCola();
   mostrarPantalla('app-shell');
   renderNavegacion();
 
@@ -254,7 +255,7 @@ function enlazarEventosBase() {
     formLogin.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (configIncompleta) {
-        mostrarErrorLogin('Falta pegar tu firebaseConfig en js/firebase.js.');
+        mostrarErrorLogin('Falta pegar tu firebaseConfig en js/nube.js.');
         return;
       }
 
@@ -292,6 +293,7 @@ function enlazarEventosBase() {
 
   // Cerrar sesión
   const hacerLogout = async () => {
+    if(practica) return logout();
     const aviso=S.pendientes.length?'Hay envíos pendientes. Se conservarán aquí hasta que vuelvas a entrar con esta cuenta. ':'';
     if (!confirm(aviso+'¿Cerrar sesión en este dispositivo?')) return;
 
@@ -311,6 +313,7 @@ function enlazarEventosBase() {
   $('cuenta-cerrar').onclick=()=>$('cuenta').close();
   $('cuenta-salir').onclick=()=>{ $('cuenta').close(); hacerLogout(); };
 
+  if(practica) { S.conectado=true; return; }
   // Estado de red
   window.addEventListener('online', () => {
     S.conectado = true;
@@ -346,7 +349,7 @@ function init() {
 
   if (configIncompleta) {
     mostrarPantalla('view-login');
-    mostrarErrorLogin('Falta configurar firebaseConfig en js/firebase.js.');
+    mostrarErrorLogin('Falta configurar firebaseConfig en js/nube.js.');
     return;
   }
 
