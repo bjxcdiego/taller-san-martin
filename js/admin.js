@@ -214,6 +214,9 @@ function mostrarCostos(main,mostrar) {
   const activos=items.filter(x=>x.vigente), pausados=items.filter(x=>!x.vigente);
   const total=lista=>r2(lista.reduce((n,x)=>n+x.importe,0));
   const sueldos=total(activos.filter(x=>x.categoria==='Sueldos'));
+  const abonado=total(activos.filter(x=>x.pagoMes));
+  const porPagar=total(activos.filter(x=>!x.pagoMes));
+  const avance=total(activos)?Math.min(100,Math.round(100*abonado/total(activos))):0;
   const pendientes=activos.filter(x=>x.pendiente).length;
   const historia=items.flatMap(i=>(i.cambios||[]).map((e,n)=>({...e,concepto:i.concepto,n})))
     .filter(e=>e.mes===mes).sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora)||b.n-a.n);
@@ -232,8 +235,9 @@ function mostrarCostos(main,mostrar) {
       '<p class="muted-sm ayuda-costos">Se descuentan en Finanzas. Evita repetirlos en Registrar.</p>')}</div>
     <div>${panel(nombreMes(mes),`<div class="total-costos">Total mensual<strong>${q(total(activos))}</strong></div>`+
       fila('Gastos fijos',q(r2(total(activos)-sueldos)))+fila('Sueldos',q(sueldos))+
-      fila('Pagado',q(total(activos.filter(x=>x.pagoMes))))+
-      fila('Por pagar',q(total(activos.filter(x=>!x.pagoMes))))+
+      (total(activos)?`<div class="progreso-fijo"><div aria-hidden="true"><i style="width:${avance}%"></i></div>
+        <div><span>Pagado<b>${q(abonado)}</b></span><span>Por pagar<b>${q(porPagar)}</b></span></div></div>`:
+        fila('Pagado',q(abonado))+fila('Por pagar',q(porPagar)))+
       (pendientes?`<p class="provisional">Por definir · ${pendientes}</p>`:'')+
       (historia.length?`<details><summary>Historial del mes</summary>${historia.map(e=>
         fila(e.concepto,['mensual','real'].includes(e.accion)?q(e.monto):'—',

@@ -1,3 +1,4 @@
+import { iconoUI } from './vistas.js';
 import { buscarServicios } from './buscador.js';
 import { saldoFiado } from './flujos.js';
 import { ventana, enviar } from './dialogo.js';
@@ -45,9 +46,12 @@ export function renderOrdenes(main) {
     cont.innerHTML=lista.map(o=>`<article class="card">
       <div class="ot-cab"><b>${esc(o.codigo)}</b>
         ${insignia(o.estado)}</div>
-      <h2>${etiqueta(o)}</h2><span>${esc(o.cliente)}</span>
+      <div class="vehiculo-ot">${iconoUI('auto')}<div>
+        ${o.placa?`<b class="placa-ot">${esc(o.placa)}</b>`:''}
+        ${o.vehiculo?`<h2>${esc(o.vehiculo)}</h2>`:''}</div></div>
+      <span class="nombre-ot">${iconoUI('persona')}${esc(o.cliente)}</span>
       <p class="muted-sm">${o.ingreso?esc(dmy(o.ingreso))+' · ':''}${esc(o.motivo)}</p>${totales(o)}
-      <button class="btn-ghost full" data-ver="${esc(o.id)}">Ver orden</button>
+      <button class="btn-ghost full" data-ver="${esc(o.id)}">Ver orden <span aria-hidden="true">→</span></button>
     </article>`).join('') || '<p class="card">'+(texto?'Sin coincidencias.':'No hay vehículos en esta vista.')+'</p>';
   }
   entrada.oninput=listar;

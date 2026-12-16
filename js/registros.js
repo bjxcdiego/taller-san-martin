@@ -1,3 +1,4 @@
+import { iconoUI } from './vistas.js';
 import { corregible, editar, detalleCambios, quitarAbono } from './correcciones.js';
 import { saldoFiado, abonosActivos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
@@ -52,9 +53,9 @@ function ficha(r,ot) {
   const boton=(accion,nombre,clase='')=>`<button type="button" class="btn-ghost-sm ${clase}" data-accion="${accion}">${nombre}</button>`;
   const detalle=r.lineas?.length>1 ? `<details><summary>${r.lineas.length} conceptos</summary>
     ${r.lineas.map(l=>`<div>${esc(l.concepto)} × ${esc(l.cantidad)} · ${q(l.monto)}</div>`).join('')}</details>` : '';
-  return `<article class="registro ${anulado?'baja':''}" data-reg="${esc(r.id)}">
+  return `<article class="registro ${anulado?'baja':''}" data-reg="${esc(r.id)}" data-estado="${esc(estado(r))}" data-tipo="${esc(r.tipo)}">
     <div class="reg-fecha">${esc(dmy(r.fecha))}<small>${unir(r.hora,r.correlativo?'#'+r.correlativo:'')}</small></div>
-    <div class="reg-concepto"><strong>${esc(r.concepto)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
+    <div class="reg-concepto">${iconoUI(r.tipo==='Trabajo'?'cobrado':'gastos')}<strong>${esc(r.concepto)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
       <small>${unir(r.tipo,autor(r),r.placa||ot?.placa,r.modelo||ot?.vehiculo)}</small>
       ${r.nota?`<div>${esc(r.nota)}</div>`:''}${detalle}${detalleCambios(r)}
       ${r.recuperacion?`<small>${esc(origen(r))}</small>`:''}
@@ -85,7 +86,7 @@ export function renderRegistros(main) {
   const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
   const cursor=foco==='buscar' ? document.activeElement.selectionStart : null;
   main.innerHTML=`<div class="ot-cab"><h1>Registros</h1>
-    ${puedeVerFinanzas()?'<button id="csv" class="btn-ghost">Exportar CSV</button>':''}</div>
+    ${puedeVerFinanzas()?`<button id="csv" class="btn-ghost">${iconoUI('exportar')}Exportar CSV</button>`:''}</div>
     <section class="card registros">
     <div class="atajos-reg" role="group" aria-label="Fecha de registro">
       ${rangos.map(([t],i)=>`<button class="pill" data-rango="${i}">${t}</button>`).join('')}

@@ -1,6 +1,6 @@
 import { S, puedeVerFinanzas } from './state.js';
 import { ventana } from './dialogo.js';
-import { fila } from './vistas.js';
+import { fila, iconoUI } from './vistas.js';
 import { q, dmy, esc } from './utils.js';
 import { nombreMes } from './periodos.js';
 import { libroMes } from './flujos.js';
@@ -14,7 +14,7 @@ export function tarjetasMes(r) {
     const monto=importe(r[k]);
     return `<button type="button" data-total="${k}" aria-haspopup="dialog"
       class="total-mes ${monto.length>10?'extenso':''}" aria-label="${titulos[k]} ${monto} · Ver detalle">
-      <span>${titulos[k]}<i aria-hidden="true">›</i></span>
+      <span class="nombre-total">${iconoUI(k)}${titulos[k]}<i aria-hidden="true">›</i></span>
       <strong style="--digitos:${monto.length}">${monto}</strong></button>`;
   }).join('')}</div>`;
 }

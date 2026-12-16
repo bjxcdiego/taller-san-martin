@@ -1,3 +1,4 @@
+import { iconoUI } from './vistas.js';
 import { conSecuencia } from './secuencia.js';
 import { encolar, sinRed } from './pendientes.js';
 import { Aviso } from './orden-modelo.js';
@@ -175,7 +176,7 @@ export function renderOperacion(contenedor) {
           ${rapidos.length ? `
             <div class="card">
               <div class="card-head">
-                <span class="card-title">Tarifa fija · 1 toque</span>
+                <span class="card-title">Tarifas fijas</span>
                 <span class="chip chip-soft">${rapidos.every(s=>s.categoria==='Pinchazos')?'Pinchazos':'Servicios'}</span>
               </div>
               <div class="cat-grid fixed-rates">
@@ -186,7 +187,7 @@ export function renderOperacion(contenedor) {
 
           <div class="card">
             <div class="card-head">
-              <span class="card-title">Por categoría</span>
+              <span class="card-title">Servicios por categoría</span>
             </div>
             <div class="pill-row" role="group" aria-label="Categorías de servicio">
               ${grupos.map((c) => `
@@ -221,7 +222,7 @@ export function renderOperacion(contenedor) {
       <!-- COLUMNA DERECHA: Detalle, cobro y guardar -->
       <div class="op-col-form">
         <div class="card form-card">
-          <h2>${esTrabajo ? 'Detalle del cobro' : 'Detalle del gasto'}</h2>
+          <h2>${iconoUI('detalle')}${esTrabajo ? 'Detalle del cobro' : 'Detalle del gasto'}</h2>
           ${op.anteriores.map((l,i) => `
             <div class="line"><span>${esc(l.item.nombre)} × ${l.cantidad} · ${q(l.monto)}</span>
             <button class="btn-ghost-sm" data-quitar="${i}">Quitar</button></div>`).join('')}
@@ -276,15 +277,15 @@ export function renderOperacion(contenedor) {
             <div class="pay-grid">
               ${pagos.map((p) => `
                 <button type="button" class="pay-btn ${op.pago === p ? 'active' : ''} ${p === 'Pendiente' ? 'is-pend' : ''}" data-pago="${esc(p)}" aria-pressed="${op.pago===p}">
-                  ${p === 'Pendiente' ? 'Fiado' : esc(p)}
+                  ${iconoUI(p)}${p === 'Pendiente' ? 'Fiado' : esc(p)}
                 </button>
               `).join('')}
             </div>
           </div>
 
           ${esTrabajo ? `
-            <div class="field">
-              <label for="op-modelo">Modelo (opcional)</label>
+            <div class="datos-auto"><div class="field">
+              <label for="op-modelo">Modelo <span class="opt">(opcional)</span></label>
               <input type="text" maxlength="80" id="op-modelo" value="${esc(op.modelo)}" placeholder="Ej. Civic 2015">
             </div>
             <div class="field">
@@ -297,7 +298,7 @@ export function renderOperacion(contenedor) {
                 placeholder="Ej. P 123ABC"
                 value="${esc(op.placa)}"
               >
-            </div>
+            </div></div>
           ` : ''}
 
           ${!esTrabajo && op.item?.nombre !== RET ? `

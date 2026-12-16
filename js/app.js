@@ -122,7 +122,13 @@ function renderNavegacion() {
   if (bottomNav) bottomNav.innerHTML = navHtml(tabs.filter(t=>t.id!=='admin'),true);
   const gestion = $('mobile-admin');
   if (gestion) gestion.innerHTML = navHtml(tabs.filter(t=>t.id==='admin'));
-  if (sideNav) sideNav.innerHTML = navHtml(tabs);
+  if (sideNav) {
+    const negocio=t=>['fin','admin'].includes(t.id);
+    sideNav.innerHTML='<span class="nav-grupo">Operación</span>'+navHtml(tabs.filter(t=>!negocio(t)))+
+      (tabs.some(negocio)?'<span class="nav-grupo">Gestión</span>'+navHtml(tabs.filter(negocio)):'');
+  }
+  $('estado-red').textContent=S.conectado?'En línea':'Sin conexión';
+  $('estado-red').classList.toggle('sin-red',!S.conectado);
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -136,14 +142,15 @@ function renderNavegacion() {
   });
 
   // Actualiza el encabezado y botones de perfil
-  const color = '#073247';
+
   const nombrePerfil = S.perfil || 'Sin perfil';
   const rolTexto = rolLabel(S.usuario?.rol);
 
   const chipMob = $('btn-perfil-mob');
   if (chipMob) {
+    chipMob.setAttribute('aria-label',nombrePerfil+' · Cuenta y apariencia');
     chipMob.innerHTML = `
-      <span class="dot" style="background:${esc(color)}"></span>
+      <span class="avatar-mob">${esc(nombrePerfil.slice(0,1).toUpperCase())}</span>
       <span>${esc(nombrePerfil)}</span>
     `;
   }
@@ -151,7 +158,7 @@ function renderNavegacion() {
   const sideUser = $('side-user-info');
   if (sideUser) {
     sideUser.innerHTML = `
-      <span class="perfil-avatar sm" style="background:${esc(color)}">${esc(nombrePerfil.slice(0, 1).toUpperCase())}</span>
+      <span class="perfil-avatar sm">${esc(nombrePerfil.slice(0, 1).toUpperCase())}</span>
       <span class="side-user-txt">
         <strong>${esc(nombrePerfil)}</strong>
         <span>${esc(rolTexto)}</span>
@@ -294,9 +301,15 @@ function enlazarEventosBase() {
   $('btn-logout-desk')?.addEventListener('click', hacerLogout);
   $('exit-error').addEventListener('click', hacerLogout);
   for (const id of ['btn-perfil-mob', 'btn-perfil-desk']) {
-    $(id).title = 'Cuenta activa. Toca para cerrar sesión';
-    $(id).addEventListener('click', hacerLogout);
+    $(id).title = 'Cuenta y apariencia';
+    $(id).addEventListener('click',()=>{
+      $('cuenta-nombre').textContent=(S.perfil||'Mi cuenta')+' · '+rolLabel(S.usuario?.rol);
+      $('cuenta').showModal();
+    });
   }
+
+  $('cuenta-cerrar').onclick=()=>$('cuenta').close();
+  $('cuenta-salir').onclick=()=>{ $('cuenta').close(); hacerLogout(); };
 
   // Estado de red
   window.addEventListener('online', () => {
@@ -340,6 +353,7 @@ function init() {
   onAuthChange(async (user) => {
     versionVista++;
     document.querySelector?.('#orden-modal')?.remove();
+    if($('cuenta').open) $('cuenta').close();
     reiniciarEstadoSesion();
     $('pendientes-locales').hidden=true;
     resetFormulario(false);

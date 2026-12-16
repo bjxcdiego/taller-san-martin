@@ -894,3 +894,39 @@ test('Solo administración con conexión y motivo puede confirmar una recuperaci
   }
   reiniciarEstadoSesion();
 });
+
+test('La distribución solo grafica importes que forman una ganancia positiva completa',async()=>{
+  const {distribucion}=await import('../js/finanzas.js');
+  const r={neta:120,reserva:10,reinversion:10,impuestos:0,retiros:20,disponible:80};
+  const ajustes={reservaPct:.1,reinversionPct:.1,impuestosPct:0};
+  const grafico=distribucion(r,ajustes);
+  assert.equal(grafico.match(/data-parte=/g).length,5);
+  assert.match(grafico,/conic-gradient/);
+  assert.match(grafico,/Q80/);
+  assert.doesNotMatch(grafico,/Infinity|NaN/);
+  for(const caso of [{neta:-20,disponible:0},{disponible:-5,retiros:105},{neta:99}])
+    assert.doesNotMatch(distribucion({...r,...caso},ajustes),/conic-gradient/);
+  assert.match(distribucion({...r,disponible:-5,retiros:105},ajustes),/Exceso de retiros/);
+});
+
+test('Se respeta el tema manual incluso al cambiar el sistema y se tolera almacenamiento bloqueado',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const codigo=readFileSync(new URL('../js/tema.js',import.meta.url),'utf8');
+  for(const valor of ['claro','oscuro','sistema','invalido',null]) {
+    const eventos={},raiz={dataset:{}},medio={matches:true,addEventListener:(e,f)=>eventos[e]=f};
+    const grupo={nextElementSibling:{hidden:true}};
+    let guardado;
+    const escuchar=(e,f)=>eventos[e]=f;
+    runInNewContext(codigo,{matchMedia:()=>medio,window:{addEventListener:escuchar},
+      localStorage:{getItem(){if(valor===null)throw Error();return valor;},setItem(k,v){if(valor===null)throw Error();guardado=v;}},
+      document:{documentElement:raiz,querySelector:()=>({}),querySelectorAll:s=>s==='.selector-tema'?[grupo]:[],addEventListener:escuchar}});
+    assert.equal(raiz.dataset.tema,valor==='claro'?'claro':'oscuro');
+    eventos.DOMContentLoaded();
+    medio.matches=false;eventos.change();
+    assert.equal(raiz.dataset.tema,valor==='oscuro'?'oscuro':'claro');
+    grupo.onclick({target:{closest:()=>({dataset:{modoTema:'oscuro'}})}});
+    assert.equal(raiz.dataset.tema,'oscuro');
+    if(valor===null) assert.equal(grupo.nextElementSibling.hidden,false);
+    else assert.equal(guardado,'oscuro');
+  }
+});

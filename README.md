@@ -4,7 +4,7 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 0.13.0 · En pruebas
+## Versión 0.14.0 · En pruebas
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
@@ -20,6 +20,10 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 Antes de usar datos reales, verificar las reglas de acceso y la sincronización de las cuentas en Firebase. No usar todavía para llevar la caja real.
 
+## Apariencia
+
+Elige **Claro**, **Oscuro** o **Sistema** en el inicio de sesión. En el taller toca tu perfil para cambiar de tema o cerrar sesión. En escritorio también hay un selector en la barra lateral. La preferencia se guarda en ese navegador y se comparte entre sus pestañas. Sistema sigue los ajustes del dispositivo. El logo conserva los colores originales en ambas apariencias. La tipografía DM Sans se incluye bajo la licencia OFL en assets/DM-Sans-LICENSE.txt.
+
 ## Primer ingreso
 
 Si aún no se han cargado las tarifas, abre Registrar con la cuenta administradora y pulsa **Preparar catálogo inicial**. También está en Administrar cuando el catálogo está vacío. La carga no crea trabajos ni movimientos de caja.
@@ -28,9 +32,9 @@ Si aún no se han cargado las tarifas, abre Registrar con la cuenta administrado
 
 Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Registros → Estado → Anulado**. En **En taller → Ver orden** se pueden anular servicios, revisar cobros y cancelar la orden. Si tiene pagos, primero deben anularse los cobros que sean incorrectos. Las anulaciones corrigen registros internos y no ejecutan reembolsos.
 
-## Cómo probar la versión 0.13.0
+## Cómo probar la versión 0.14.0
 
-En **Finanzas → Mensual**, toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
+En **Finanzas → Mensual**, toca una partida de la distribución para verla en el centro del gráfico. Si la ganancia es insuficiente para ese reparto se muestran los importes en una lista. Toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
 1. En **Registrar → Buscar servicio**, prueba con una categoría o parte del nombre. Si agregas varios servicios, puedes quitar el último y conservar los demás. En **Registros** usa Hoy, Este mes o Mes anterior para acotar por fecha de registro. Después, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
 2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario y selecciona un día para revisar Caja y Banco. Los fiados pendientes reflejan el saldo actual de todos los meses.
@@ -63,7 +67,7 @@ Las coincidencias por número o por fecha, tipo e importe requieren revisión. T
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
 - Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
 
-Para probar la sincronización, abre la versión 0.13.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
+Para probar la sincronización, abre la versión 0.14.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
 Esta versión conserva las reglas de Firestore de la versión 0.9.1.
 

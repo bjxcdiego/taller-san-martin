@@ -26,16 +26,50 @@ function grafica(dias) {
   }
   const max=Math.max(...semanas.flatMap(s=>[s.cobros,s.gastos]));
   if(!max) return '<p class="muted-sm">Sin cobros ni gastos puntuales este mes.</p>';
+  const paso=Math.max(.01,10**Math.floor(Math.log10(max/4)));
+  const tope=Math.ceil(max/(4*paso))*4*paso;
+  const marcas=[4,3,2,1,0].map(i=>`<span>${q(r2(tope*i/4))}</span>`).join('');
   return `<div class="leyenda"><span>Cobros</span><span>Gastos puntuales</span></div>
+    <div class="semanas"><div class="escala" aria-hidden="true">${marcas}</div>
     <div class="columnas">${semanas.map((s,i)=>`<button data-semana="${i}" aria-pressed="false"
       aria-label="Días ${s.nombre}, cobros ${q(s.cobros)}, gastos ${q(s.gastos)}">
-      <span><i style="height:${100*s.cobros/max}%"></i><i style="height:${100*s.gastos/max}%"></i></span>
-      ${s.nombre}</button>`).join('')}</div>
+      <span><i style="height:${100*s.cobros/tope}%" ${s.cobros?'':'hidden'}></i><i style="height:${100*s.gastos/tope}%" ${s.gastos?'':'hidden'}></i></span>
+      ${s.nombre}</button>`).join('')}</div></div>
     <div id="lectura" aria-live="polite"></div>
     <details class="por-dia"><summary>Detalle por día</summary>
       <table><thead><tr><th>Día</th><th>Cobros</th><th>Gastos</th></tr></thead>
       <tbody>${dias.filter(d=>d.cobros||d.gastos).map(d=>`<tr><td><button class="dia-flujo" aria-label="Movimientos del día ${d.dia}" data-dia="${d.dia}">${d.dia} ›</button></td>
       <td>${q(d.cobros)}</td><td>${q(d.gastos)}</td></tr>`).join('')}</tbody></table></details>`;
+}
+
+// Solo se dibuja un reparto si la suma de partidas representa la ganancia completa.
+export function distribucion(r,cfg) {
+  const pct=n=>Number((100*n).toFixed(2))+'%';
+  const partes=[
+    ['Disponible',r.disponible,'var(--grafico)'],
+    ['Reserva',r.reserva,'var(--azul)',pct(cfg.reservaPct)],
+    ['Reinversión',r.reinversion,'var(--coral)',pct(cfg.reinversionPct)],
+    ['Impuestos',r.impuestos,'var(--violeta)',pct(cfg.impuestosPct)],
+    ['Retiros',r.retiros,'var(--text-muted)']
+  ];
+  const total=partes.reduce((n,p)=>n+Math.round(p[1]*100),0);
+  if(!total||r.disponible<0||total!==Math.round(r.neta*100)) {
+    return fila('Ganancia neta',importe(r.neta))+partes.slice(1).map(([t,n,,p])=>fila(t+(p?' · '+p:''),q(n))).join('')+
+      `<div class="disponible${r.disponible<0?' deficit':''}">${fila(r.disponible<0?'Exceso de retiros':'Disponible',q(Math.abs(r.disponible)))}</div>`;
+  }
+  let acumulado=0;
+  const colores=partes.filter(p=>p[1]>0).map(([,n,color])=>{
+    const inicio=acumulado;
+    acumulado+=Math.round(100*n);
+    return `${color} ${100*inicio/total}% ${100*acumulado/total}%`;
+  });
+  return `<div class="reparto">
+    <div class="aro" aria-hidden="true" style="background:conic-gradient(${colores.join(',')})">
+      <div><span>Disponible</span><strong style="--digitos:${q(r.disponible).length}">${q(r.disponible)}</strong></div>
+    </div>
+    <div class="partidas">${partes.map(([t,n,color,p],i)=>`<button type="button" aria-pressed="${!i}" data-parte="${t}" style="--punto:${color}">
+      <span>${t}${p?` <small>${p}</small>`:''}</span><b>${q(n)}</b></button>`).join('')}</div>
+    </div>`;
 }
 
 export function renderFinanzas(main) {
@@ -114,12 +148,7 @@ export function renderFinanzas(main) {
     ${aviso}
     <div class="fin-grid paneles-mes">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
-    ${panel('Distribución estimada',fila('Ganancia neta',importe(r.neta))+
-      fila('Impuestos · '+porcentaje(cfg.impuestosPct),q(r.impuestos))+
-      fila('Reserva · '+porcentaje(cfg.reservaPct),q(r.reserva))+
-      fila('Reinversión · '+porcentaje(cfg.reinversionPct),q(r.reinversion))+
-      fila('Retiros',q(r.retiros))+
-      '<div class="disponible'+(r.disponible<0?' deficit':'')+'">'+fila(r.disponible<0?'Exceso de retiros':'Disponible',q(Math.abs(r.disponible)))+'</div>')}
+    ${panel('Distribución estimada',distribucion(r,cfg))}
     ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
       fila('Fiados pendientes · hoy',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
@@ -135,6 +164,14 @@ export function renderFinanzas(main) {
   enlazar();
   enlazarPeriodo(main,mes,p=>abrir(p,false));
   main.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>abrirTotal(b.dataset.total,mes,r,fijos));
+  const partes=main.querySelectorAll('[data-parte]');
+  partes.forEach(b=>b.onclick=()=>{
+    partes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    const valor=main.querySelector('.aro strong');
+    main.querySelector('.aro span').textContent=b.dataset.parte;
+    valor.textContent=b.querySelector('b').textContent;
+    valor.style.setProperty('--digitos',valor.textContent.length);
+  });
   const modos=main.querySelectorAll('[data-ranking]');
   modos.forEach(b=>b.onclick=()=>{
     modos.forEach(btn=>{btn.classList.toggle('active',btn===b);btn.setAttribute('aria-pressed',String(btn===b));});
