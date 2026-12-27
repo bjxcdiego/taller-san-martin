@@ -1,4 +1,5 @@
 // Al recargar o salir se descarta esta sesión. No se persiste información de práctica.
+import { moverDia } from './jornadas.js';
 import { hoyISO, uid } from './utils.js';
 export const db={},configIncompleta=false;
 export const doc=(base,...partes)=>partes.length?partes.join('/'):{id:uid(),ruta:base};
@@ -51,7 +52,6 @@ export async function onAuthChange(callback) {
   const fecha=hoyISO();
   almacen.set('usuarios/'+sesion,{activo:true,nombre:'Práctica',rol:'dueno'});
   almacen.set('config/general',{...CONFIG_DEFECTO,comisionPct:.03});
-  almacen.set('config/contadores',{seqReg:3,seqOt:0});
   for(const {id,...item} of CATALOGO_INICIAL) almacen.set('catalogo/'+id,copia(item));
   almacen.set('gastos_fijos/ejemplo',{activo:true,concepto:'Luz de ejemplo',categoria:'Servicios',montoMensual:125,desde:fecha.slice(0,7)+'-01'});
   [['Revisión de frenos',400,'Efectivo'],['Cambio de aceite',180,'Pendiente'],['Materiales',65,'Efectivo']].forEach(([concepto,monto,pago],i)=>{
@@ -59,6 +59,21 @@ export async function onAuthChange(callback) {
     almacen.set('registros/ejemplo'+i,{fecha,hora:'08:0'+i,concepto,monto,pago,estado,tipo:i===2?'Gasto':'Trabajo',
       fechaPago:i===0?fecha:'',comision:0,correlativo:i+1,creadoPorUid:sesion,perfil:'Práctica',nota:'Ejemplo'});
   });
+  // Solo práctica: cuatro fechas anteriores para recorrer el historial sin tocar la caja real.
+  const ejemplos=[['auto',550],['diferencia',600],['cuadrada',250],['falta',275]];
+  ejemplos.forEach(([estado,ingresos],i)=>{
+    const d=moverDia(fecha,-1-i),esperado=100+ingresos;
+    almacen.set('registros/dia'+i,{fecha:d,hora:'10:20',tipo:'Trabajo',monto:ingresos,
+      pago:'Efectivo',fechaPago:d,estado:'Pagado',concepto:'Reparación de escape',
+      creadoPorUid:sesion,perfil:'Práctica',correlativo:4+i,nota:'Ejemplo de historial',cantidad:1});
+    if(estado==='falta') return;
+    const auto=estado==='auto',diferencia=estado==='diferencia'?-25:0;
+    almacen.set('cierres/'+d,{fecha:d,hora:auto?'23:00':'18:00',perfil:auto?'Automático':'Práctica',
+      creadoPorUid:auto?'sistema-cierre':sesion,fondo:100,ingresos,gastos:0,retiros:0,traslados:0,
+      esperado,contado:auto?null:esperado+diferencia,diferencia:auto?null:diferencia,
+      ...(auto?{automatico:true}:{}),revision:1,anulado:false,historial:[]});
+  });
+  almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:0});
   await callback({uid:sesion});
 }
 export function logout(){location.replace('./');}

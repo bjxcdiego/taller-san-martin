@@ -1,5 +1,9 @@
+import { controlCaja, enlazarControl } from './historial-caja.js';
+import { diario } from './diario.js';
+import { verDia, volverConsulta, hoyMes } from './consulta.js';
+import { finMes } from './jornadas.js';
 import { situacion, enlazarSituacion } from './situacion.js';
-import { panelFondos, enlazarFondos, detalleFlujo } from './tesoreria.js';
+import { panelFondos, enlazarFondos } from './tesoreria.js';
 import { estimacion, produccion, desglosar } from './flujos.js';
 import { S, puedeVerFinanzas, movimientos } from './state.js';
 import { q, hoyISO, MESES, esc, r2 } from './utils.js';
@@ -78,19 +82,38 @@ export function renderFinanzas(main) {
   const actual=hoyISO().slice(0,7);
   const mes=main.mesInforme || actual;
   const anterior=desplazar(mes,-1);
-  const datos=movimientos();
   const cabecera=`<div class="fin-cab fin-titulo"><h1>Finanzas</h1><div class="gestion-tabs" role="group" aria-label="Vista de finanzas">
-    <button data-modo-fin="mes" aria-pressed="${!main.anual&&!main.fondos}" class="pill ${!main.anual&&!main.fondos?'active':''}">Mensual</button>
+    <button data-modo-fin="dia" aria-pressed="${!!main.diaInforme}" class="pill ${main.diaInforme?'active':''}">Diario</button>
+    <button data-modo-fin="mes" aria-pressed="${!main.diaInforme&&!main.anual&&!main.fondos}" class="pill ${!main.diaInforme&&!main.anual&&!main.fondos?'active':''}">Mensual</button>
     <button data-modo-fin="anual" aria-pressed="${!!main.anual}" class="pill ${main.anual?'active':''}">Anual</button>
     <button data-modo-fin="fondos" aria-pressed="${!!main.fondos}" class="pill ${main.fondos?'active':''}">Fondos</button></div></div>`;
   function abrir(p,anual,fondos=false) {
+    delete main.diaInforme;
+    delete main.semanaDia;
     main.fondos=fondos;
     main.anual=anual;
     main.mesInforme=p>actual?actual:p;
     renderFinanzas(main);
     window.scrollTo({top:0,behavior:'instant'});
   }
-  const enlazar=()=>main.querySelectorAll('[data-modo-fin]').forEach(b=>b.onclick=()=>abrir(mes,b.dataset.modoFin==='anual',b.dataset.modoFin==='fondos'));
+  const enlazar=()=>{
+    volverConsulta(main);
+    main.querySelectorAll('[data-modo-fin]').forEach(b=>b.onclick=()=>{
+      if(b.dataset.modoFin==='dia') {
+        if(main.diaInforme) return;
+        main.diaInforme=hoyMes(mes)||finMes(mes);
+        main.semanaDia=main.diaInforme;
+        main.anual=main.fondos=false;
+        renderFinanzas(main);
+      } else abrir(mes,b.dataset.modoFin==='anual',b.dataset.modoFin==='fondos');
+    });
+  };
+  if(main.diaInforme) {
+    diario(main,cabecera,renderFinanzas);
+    enlazar();
+    return;
+  }
+  const datos=movimientos();
   if (main.anual) {
     mostrarAnual(main,datos,S.gastosFijos,S.config,+mes.slice(0,4),cabecera,abrir);
     enlazar();
@@ -151,6 +174,8 @@ export function renderFinanzas(main) {
     <div class="fin-grid paneles-mes">
     ${panel('Actividad del mes',grafica(a.dias)+comparacion)}
     ${panel('Distribución estimada',distribucion(r,cfg))}
+    
+    ${controlCaja(mes)}
     ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
       fila('Créditos pendientes · hoy',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
@@ -167,6 +192,7 @@ export function renderFinanzas(main) {
   enlazarPeriodo(main,mes,p=>abrir(p,false));
   main.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>abrirTotal(b.dataset.total,mes,r,fijos));
   enlazarSituacion(main,r,mes);
+  enlazarControl(main,mes);
   const partes=main.querySelectorAll('[data-parte]');
   partes.forEach(b=>b.onclick=()=>{
     partes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -181,7 +207,7 @@ export function renderFinanzas(main) {
     main.querySelector('#ranking').innerHTML=b.dataset.ranking==='cantidad'?
       barras(a.servicios.slice(0,8),String,'verde'):barras(importes.slice(0,8),q,'azul');
   });
-  main.querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>detalleFlujo(mes,mes+'-'+b.dataset.dia.padStart(2,'0')));
+  main.querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>verDia(main,mes+'-'+b.dataset.dia.padStart(2,'0')));
   const botones=[...main.querySelectorAll('[data-semana]')];
   function elegir(b) {
     botones.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));

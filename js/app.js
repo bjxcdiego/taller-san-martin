@@ -1,3 +1,4 @@
+import { limpiarConsultas } from './consulta.js';
 import { practica } from './modo.js';
 import { iniciarCola, sincronizar, sinRed } from './pendientes.js';
 /**
@@ -39,7 +40,7 @@ const TABS_DEF = [
   },
   {
     id: 'hoy',
-    label: 'Hoy / Caja',
+    label: 'Caja',
     permiso: () => true,
     badge: () => resumenHoy().r.np,
     icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>'
@@ -134,7 +135,13 @@ function renderNavegacion() {
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const nueva = btn.dataset.tab;
-      if (nueva === S.tab) return;
+      const main=$('main-view');
+      if(nueva===S.tab&&!main.retorno?.length&&!main.agenda&&!main.diaInforme) return;
+      limpiarConsultas(main);
+      if(nueva==='fin') {
+        delete main.anual;
+        delete main.fondos;
+      }
       S.tab = nueva;
       renderNavegacion();
       renderVistaActiva();
@@ -363,6 +370,16 @@ function enlazarEventosBase() {
 /* =================== ARRANQUE =================== */
 
 function init() {
+  $('main-view').addEventListener('consulta',async ({detail})=>{
+    if(!S.usuario||!['hoy','hist','fin'].includes(detail.tab)||!tabsPermitidas().some(t=>t.id===detail.tab)) return;
+    S.tab=detail.tab;
+    renderNavegacion();
+    await renderVistaActiva();
+    if(S.tab!==detail.tab) return;
+    const lista=$('main-view').querySelector('.jc-lista');
+    if(lista) lista.scrollTop=detail.lista||0;
+    window.scrollTo(0,detail.y||0);
+  });
   enlazarEventosBase();
 
   suscribir((origen) => actualizarInterfaz(origen));
@@ -381,6 +398,7 @@ function init() {
     $('pendientes-locales').hidden=true;
     resetFormulario(false);
     $('main-view').removeAttribute?.('data-filtro-caja');
+    limpiarConsultas($('main-view'));
     delete $('main-view').filtrosRegistro;
     delete $('main-view').mesInforme;
     delete $('main-view').semanaVista;

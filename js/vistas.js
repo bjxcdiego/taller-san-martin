@@ -12,7 +12,7 @@ export function fila(titulo, dato, nota = '') {
 }
 
 const iconoDato=t=>t.includes('Trabajo')?'Trabajo':t==='Por cobrar'?'Pendiente':t.includes('Gasto')?'gastos':t.startsWith('Cobrado')?'cobrado':'neta';
-const secciones={'Actividad del mes':'actividad','Distribución estimada':'reparto','Avance del mes':'avance',
+const secciones={'Control de caja':'costos','Cierre de caja':'Efectivo','Actividad de 7 días':'actividad','Formas de cobro':'Tarjeta','Servicios realizados':'Trabajo','Gastos puntuales':'gastos','Actividad del mes':'actividad','Distribución estimada':'reparto','Avance del mes':'avance',
   'Trabajos y cobros':'Efectivo','Servicios destacados':'Trabajo','Gastos fijos y sueldos':'costos',
   'Recuento de efectivo':'Efectivo','Movimientos':'lista','Créditos pendientes':'Pendiente','Tarifas fijas':'detalle',
   'Flujo del mes':'Transferencia','Fondos del taller':'Efectivo','Copia de datos':'exportar'};

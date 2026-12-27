@@ -129,14 +129,14 @@ function formulario(previo,anular=false) {
   });
 }
 
-function resumen(c) {
+export function resumen(c,enHistorial=false) {
   const alerta=vigente(c) && cambio(c,efectivoDia(c.fecha));
-  return `<details class="cierre"><summary>${esc(dmy(c.fecha))} · ${c.anulado?'Anulado':c.automatico?'Automático · Sin recuento':q(c.contado)}</summary>
+  return `<details class="cierre"><summary>${enHistorial?'Detalle e historial del cierre':esc(dmy(c.fecha))+' · '+(c.anulado?'Anulado':c.automatico?'Automático · Sin recuento':q(c.contado))}</summary>
     ${detalle(c)}
-    ${c.automatico && c.fecha<hoyISO() && puedeVerFinanzas()?`<button class="btn-ghost" data-recuento="${esc(c.id)}">Registrar recuento</button>`:''}
+    ${!enHistorial && c.automatico && c.fecha<hoyISO() && puedeVerFinanzas()?`<button class="btn-ghost" data-recuento="${esc(c.id)}">Registrar recuento</button>`:''}
     ${!c.automatico&&vigente(c)&&propio(c)?`<button class="btn-ghost-sm anular" data-baja="${esc(c.id)}">Anular cierre</button>`:''}
     ${c.historial?.length?`<details><summary>Versiones anteriores</summary>${[...c.historial].reverse().map(detalle).join('')}</details>`:''}
-  </details>${alerta?'<p class="provisional">Los movimientos cambiaron después del cierre.</p>':''}`;
+  </details>${alerta&&!enHistorial?'<p class="provisional">Los movimientos cambiaron después del cierre.</p>':''}`;
 }
 
 export function panelCaja() {
@@ -149,28 +149,18 @@ export function panelCaja() {
     fila('Retiros en efectivo',q(caja.retiros))+lineaFondos(caja)+
     '<div class="disponible">'+fila('Debe haber',q(esperado({...caja,fondo})))+'</div>'+
     (actual?resumen(actual):'')+
-    (!vigente(actual)||propio(actual)?`<button class="btn-primary full" id="cerrar-caja">${actual?.automatico?'Registrar recuento':vigente(actual)?'Corregir cierre':'Cerrar caja'}</button>`:'')+
-    '<details id="anteriores"><summary>Cierres anteriores</summary><div></div></details>';
+    (!vigente(actual)||propio(actual)?`<button class="btn-primary full" id="cerrar-caja">${actual?.automatico?'Registrar recuento':vigente(actual)?'Corregir cierre':'Cerrar caja'}</button>`:'');
 }
 
 export function enlazarCaja(main) {
   const abrir=main.querySelector('#cerrar-caja');
   if(abrir) abrir.onclick=()=>formulario(S.cierres.find(c=>c.id===hoyISO()&&c.revision));
-  const otros=main.querySelector('#anteriores');
-  const enlazar=()=>main.querySelectorAll('[data-baja]').forEach(b=>b.onclick=()=>{
+  main.querySelectorAll('[data-baja]').forEach(b=>b.onclick=()=>{
     const c=S.cierres.find(x=>x.id===b.dataset.baja);
     if(c) formulario(c,true);
   });
-  otros.ontoggle=()=>{
-    if(!otros.open) return;
-    const cierres=S.cierres.filter(c=>c.fecha!==hoyISO() || !c.revision);
-    otros.querySelector('div').innerHTML=cierres.map(c=>c.revision && c.id===c.fecha ? resumen(c) :
-      fila(dmy(c.fecha),q(c.contado),c.perfil)).join('') || 'Sin cierres anteriores.';
-    otros.querySelectorAll('[data-recuento]').forEach(b=>b.onclick=()=>{
-      const c=S.cierres.find(x=>x.id===b.dataset.recuento && x.automatico);
-      if(c) formulario(c);
-    });
-    enlazar();
-  };
-  enlazar();
+  main.querySelectorAll('[data-recuento]').forEach(b=>b.onclick=()=>{
+    const c=S.cierres.find(x=>x.id===b.dataset.recuento && x.automatico);
+    if(c && puedeVerFinanzas()) formulario(c);
+  });
 }

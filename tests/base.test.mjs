@@ -109,7 +109,7 @@ test('Arranque sin sesión y pantallas con datos simulados',async()=>{
   S.usuario={rol:'dueno',activo:true,uid:'a'};
   for (const [archivo,fn,titulo] of [['finanzas','renderFinanzas','Finanzas'],
     ['admin','renderAdmin','Administrar'],['ordenes','renderOrdenes','En taller'],
-    ['cierres','renderCierres','Hoy / Caja']]){
+    ['cierres','renderCierres','Caja']]){
     (await import('../js/'+archivo+'.js'))[fn](cont);
     assert.ok(cont.innerHTML.includes('<h1>'+titulo+'</h1>'));
   }

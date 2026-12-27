@@ -1,3 +1,4 @@
+import { cabeceraCaja } from './historial-caja.js';
 import { abonosActivos, saldoFiado } from './flujos.js';
 import { panelCaja, enlazarCaja } from './arqueo.js';
 import { S, resumenHoy } from './state.js';
@@ -27,7 +28,7 @@ function historial(main, hoy) {
         '<button class="btn-ghost-sm" data-ver-ot="'+esc(r.ordenId)+'">Ver orden</button>';
     }).join('');
     cont.innerHTML=`<div class="pill-row">
-      ${[['hoy','Hoy'],['todos','Historial'],['anulados','Anulados']].map(([id,nombre])=>
+      ${[['hoy','Hoy'],['todos','Todos'],['anulados','Anulados']].map(([id,nombre])=>
       `<button class="pill ${filtro===id?'active':''}" data-filtro="${id}">${nombre}</button>`).join('')}</div>
       ${html || '<p class="muted-sm">No hay movimientos en esta vista.</p>'}
       ${registros.length>limite?'<button class="btn-ghost" id="ver-mas">Ver más</button>':''}`;
@@ -55,16 +56,17 @@ function historial(main, hoy) {
 }
 
 export function renderCierres(main) {
+  if(main.agenda) return cabeceraCaja(main,renderCierres);
   const { r, registrosHoy, pendientes } = resumenHoy();
   const linea = x => fila(x.concepto, q(saldoFiado(x)),
     [dmy(x.fecha), x.perfil, x.pago, x.estado, x.tipo, x.nota].filter(Boolean).join(' · '));
-  main.innerHTML = '<h1>Hoy / Caja</h1>' +
+  cabeceraCaja(main,renderCierres,
     indicadores([['Cobrado hoy',q(r.I)],['Trabajos',r.n],['Gastos',q(r.G)],['Por cobrar',q(r.P)]]) +
     '<div class="caja-grid"><div>'+panel('Recuento de efectivo',panelCaja()) +
     panel('Créditos pendientes', pendientes.map(x=>linea(x) + (x.ordenId ?
       '<button class="btn-ghost" data-cobrar="'+esc(x.ordenId)+'">Ver orden y cobrar</button>' : cobrable(x) ?
       '<button class="btn-ghost" data-fiado="'+esc(x.id)+'">Cobrar crédito</button>' : '')).join('') || 'No hay créditos pendientes.')+
-    '</div>'+panel('Movimientos','<div id="historial"></div>')+'</div>';
+    '</div>'+panel('Movimientos','<div id="historial"></div>')+'</div>');
   main.querySelectorAll('[data-fiado]').forEach(btn=>btn.onclick=()=>{
     const r=S.registros.find(x=>x.id===btn.dataset.fiado);
     if (r) solicitarCobro(r);

@@ -1,3 +1,4 @@
+import { verCaja } from './consulta.js';
 import { S, resumenHoy, puedeVerFinanzas } from './state.js';
 import { q, r2, dmy, esc, hoyISO } from './utils.js';
 import { ventana } from './dialogo.js';
@@ -80,7 +81,7 @@ export function enlazarSituacion(main,r,mes) {
       const d=ventana('Cierre · '+dmy(c.fecha),fila('Esperado al cerrar',q(c.esperado))+
         fila('Contado',c.automatico?'Sin recuento':q(c.contado))+fila('Esperado ahora',q(actual))+
         '<button class="btn-ghost full" id="ir-caja">Revisar en Caja</button>');
-      d.querySelector('#ir-caja').onclick=()=>{d.close();ir('hoy');};
+      d.querySelector('#ir-caja').onclick=()=>{d.close();verCaja(main,c.fecha);};
     } else ir('admin');
   });
 }
