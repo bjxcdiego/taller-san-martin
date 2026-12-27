@@ -63,7 +63,7 @@ test('Cierre del Excel con fondo de 100, efectivo de 850 y gasto de 75',()=>{
   assert.equal(r.tj,1350);
   assert.equal(100+r.efI-r.efG-r.efR,875);
 });
-test('Fiado antiguo cobrado en diciembre y abono no duplican trabajos',()=>{
+test('Crédito antiguo cobrado en diciembre y abono no duplican trabajos',()=>{
   const r=reporte([ingreso(100,'Efectivo',{fecha:'2026-11-30'}),ingreso(50,'Efectivo',{clase:'Abono'}),
     ingreso(200,'Pendiente',{estado:'Por cobrar'}),ingreso(25,'Tarjeta',{estado:'Anulado'})]);
   assert.deepEqual([r.trabajos,r.generado,r.cobrado,r.pendiente],[1,200,150,200]);
@@ -225,7 +225,7 @@ test('Se exige motivo y cuenta autorizada y se conserva autor, fecha, estado ori
   assert.match(html,/Prueba/);
   assert.doesNotMatch(html,/data-anular-reg/);
 });
-test('Trabajos, retiros, gastos y fiados anulados se conservan sin alterar caja ni finanzas',async()=>{
+test('Trabajos, retiros, gastos y créditos anulados se conservan sin alterar caja ni finanzas',async()=>{
   prepararUsuario('dueno');
   const hoy=hoyISO();
   const filas=[propio,{...propio,tipo:'Gasto',estado:'—'},{...propio,tipo:'Retiro',estado:'—'},
@@ -238,7 +238,7 @@ test('Trabajos, retiros, gastos y fiados anulados se conservan sin alterar caja 
   assert.deepEqual([r.I,r.G,r.Rt,r.P,r.n],[0,0,0,0,0]);
   assert.equal(informeMensual(S.registros,[],cfg,hoy.slice(0,7)).generado,0);
 });
-test('Revertir un abono modifica la orden y el fiado una sola vez, incluso con dos pantallas',async()=>{
+test('Revertir un abono modifica la orden y el crédito una sola vez, incluso con dos pantallas',async()=>{
   prepararUsuario();
   const pago={...propio,ordenId:'ot',clase:'Abono'};
   const orden={estado:'Entregado',total:100,pagado:100,revision:4,fechaTrabajo:fecha,entrega:fecha};
@@ -310,12 +310,12 @@ test('La búsqueda incluye placa, nota, orden y filtros combinados',()=>{
   assert.deepEqual(filtrarRegistros([a,b],{hasta:'2024-12-31'}),[]);
 });
 const deuda={...propio,estado:'Por cobrar',pago:'Pendiente',fechaPago:'',fecha:'2020-01-05',creadoPorUid:'otro'};
-test('Cobrar un fiado anterior cambia solo el registro pendiente y no duplica el trabajo',async()=>{
+test('Cobrar un crédito anterior cambia solo el registro pendiente y no duplica el trabajo',async()=>{
   prepararUsuario();
   const tablas=simular({'registros/reg1':deuda,'config/general':{comisionPct:0.03}});
-  await assert.rejects(cobrarFiado(deuda,'Efectivo'),/fiado/);
+  await assert.rejects(cobrarFiado(deuda,'Efectivo'),/crédito/);
   prepararUsuario('dueno');
-  await assert.rejects(cobrarFiado({...deuda,ordenId:'ot'},'Tarjeta'),/fiado/);
+  await assert.rejects(cobrarFiado({...deuda,ordenId:'ot'},'Tarjeta'),/crédito/);
   await cobrarFiado(deuda,'Tarjeta');
   await assert.rejects(cobrarFiado(deuda,'Tarjeta'),/ya se cobró/);
   const pagado=tablas.get('registros/reg1');
@@ -398,7 +398,7 @@ test('Costos históricos, importes reales, pausa y reactivación',()=>{
   assert.equal(costoMes({montoMensual:0},'2026-04').pendiente,true);
   assert.equal(costoMes({montoMensual:0,cambios:[{mes:'2026-04',accion:'mensual',monto:0}]},'2026-04').pendiente,false);
 });
-test('El informe anual solo suma meses transcurridos y respeta el pago de fiados y anulaciones',()=>{
+test('El informe anual solo suma meses transcurridos y respeta el pago de créditos y anulaciones',()=>{
   const reg=[ingreso(250,'Tarjeta',{fecha:'2025-12-30',fechaPago:'2026-03-18',comision:5}),
     ingreso(500,'Efectivo',{fecha:'2026-04-01',fechaPago:'2026-04-01',estado:'Anulado'}),
     {fecha:'2026-03-15',tipo:'Gasto',monto:75}];
@@ -866,7 +866,7 @@ test('Comparación distingue coincidencias, cambios y faltantes por identidad',(
   assert.equal(comparar(base,[{...movimientoCopia,id:'otro',monto:98}],[]).revisar.length,1);
   assert.equal(comparar({...base,formato:1},[],[]).faltantes.length,0);
 });
-test('Quedan fuera de recuperación las fechas cerradas, órdenes, fiados y datos incompletos',()=>{
+test('Quedan fuera de recuperación las fechas cerradas, órdenes, créditos y datos incompletos',()=>{
   const cierres=[{fecha:movimientoCopia.fecha}];
   assert.equal(comparar(archivoMov(),[],cierres).faltantes.length,0);
   assert.equal(comparar({...archivoMov(),cierres},[],[]).faltantes.length,0);
@@ -1033,9 +1033,62 @@ test('Un cambio de cuenta o una modificación concurrente detiene la selección'
   S.user={uid:'u2'};
   await assert.rejects(guardarLote(lote),/cuenta/);
 });
-test('El título personalizado excluye fiados, abonos y notas de trabajos agrupados',()=>{
+test('El título personalizado excluye créditos, abonos y notas de trabajos agrupados',()=>{
   const mov={tipo:'Trabajo',concepto:variable.nombre,estado:'Pagado',pago:'Efectivo',nota:'Soldadura',lineas:[{catalogoId:variable.id}]};
   assert.deepEqual(tituloTrabajo(mov),[mov.nota,mov.concepto]);
   for (const extra of [{estado:'Por cobrar'},{pago:'Pendiente'},{abonos:[{}]},{lineas:[...mov.lineas,{}]},{lineas:[]}])
     assert.deepEqual(tituloTrabajo({...mov,...extra}),[mov.concepto,mov.nota]);
+});
+
+test('Registrar antepone Descripción y conserva los campos del vehículo sin ejemplos',()=>{
+  prepararUsuario();
+  S.catalogo=catalogo;
+  resetFormulario(false);
+  const cont=vista();
+  renderOperacion(cont);
+  const html=cont.innerHTML;
+  assert.match(html,/for="op-nota">\s*Descripción/);
+  for(const campo of ['placa','modelo']) {
+    assert.ok(html.indexOf('id="op-nota"')<html.indexOf('id="op-'+campo+'"'));
+    const entrada=html.match(new RegExp('<input[^>]*id="op-'+campo+'"[^>]*>'))[0];
+    assert.doesNotMatch(entrada,/placeholder/);
+  }
+});
+
+test('Un cierre automático nunca informa que el efectivo se contó o cuadró',async()=>{
+  prepararUsuario('dueno');
+  const {panelCaja}=await import('../js/arqueo.js');
+  const fecha=hoyISO();
+  S.cierres=[{id:fecha,fecha,revision:1,automatico:true,perfil:'Automático',hora:'23:00',
+    fondo:100,ingresos:0,gastos:0,retiros:0,traslados:0,esperado:100,contado:null,diferencia:null}];
+  const html=panelCaja();
+  assert.match(html,/Sin recuento físico/);
+  assert.doesNotMatch(html,/La caja cuadra|Contado|Anular cierre/);
+  assert.match(html,/Registrar recuento/);
+  const avisos=avisosMes({disponible:0},[],S.cierres,[],[],fecha.slice(0,7),fecha);
+  assert.equal(avisos.find(x=>x.id==='cierre').dato,'Sin recuento');
+  S.usuario.rol='operador';
+  assert.doesNotMatch(panelCaja(),/Registrar recuento/);
+});
+test('Solo gestión completa un recuento automático anterior. El original queda en el historial',async()=>{
+  prepararUsuario();
+  const fecha='2025-01-10';
+  S.registros=[{tipo:'Gasto',fecha,monto:30,pago:'Efectivo'}];
+  const anterior={fecha,creadoPorUid:'sistema',automatico:true,revision:1,historial:[],anulado:false,
+    hora:'23:00',perfil:'Automático',fondo:100,contado:null,diferencia:null,esperado:100,
+    ingresos:0,gastos:0,retiros:0,traslados:0};
+  const path='cierres/'+fecha;
+  const tablas=simular({[path]:anterior});
+  const vista={...anterior,...efectivoDia(fecha)};
+  const datos={fondo:100,contado:65};
+  await assert.rejects(guardarCierre(vista,datos),/administración/);
+  S.usuario.rol='dueno';
+  await assert.rejects(guardarCierre(vista,{contado:'',fondo:100}),/importes/);
+  await guardarCierre(vista,datos);
+  const confirmado=tablas.get(path);
+  assert.deepEqual([confirmado.esperado,confirmado.contado,confirmado.diferencia],[70,65,-5]);
+  assert.equal(confirmado.historial[0].esperado,100);
+  assert.equal(confirmado.historial[0].contado,null);
+  assert.equal(confirmado.fechaRecuento,hoyISO());
+  await assert.rejects(guardarCierre(vista,datos),/cambió/);
 });

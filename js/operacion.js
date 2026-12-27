@@ -284,16 +284,29 @@ export function renderOperacion(contenedor) {
             <div class="pay-grid">
               ${pagos.map((p) => `
                 <button type="button" class="pay-btn ${op.pago === p ? 'active' : ''} ${p === 'Pendiente' ? 'is-pend' : ''}" data-pago="${esc(p)}" aria-pressed="${op.pago===p}">
-                  ${iconoUI(p)}${p === 'Pendiente' ? 'Fiado' : esc(p)}
+                  ${iconoUI(p)}${p === 'Pendiente' ? 'Crédito' : esc(p)}
                 </button>
               `).join('')}
             </div>
           </div>
 
+          <div class="field">
+            <label for="op-nota">
+              ${op.pago === 'Pendiente' ? 'Cliente y teléfono' : 'Descripción'} ${notaObligatoria ? '<span class="req">* obligatoria</span>' : '<span class="opt">(opcional)</span>'}
+            </label>
+            <input
+              id="op-nota"
+              type="text"
+              maxlength="180"
+              placeholder="${op.pago==='Pendiente'?'Nombre y teléfono del cliente':notaObligatoria ? 'Describe brevemente el trabajo o gasto' : 'Detalle adicional...'}"
+              value="${esc(op.nota)}"
+            >
+          </div>
+
           ${esTrabajo ? `
             <div class="datos-auto"><div class="field">
               <label for="op-modelo">Modelo <span class="opt">(opcional)</span></label>
-              <input type="text" maxlength="80" id="op-modelo" value="${esc(op.modelo)}" placeholder="Ej. Civic 2015">
+              <input type="text" maxlength="80" id="op-modelo" value="${esc(op.modelo)}">
             </div>
             <div class="field">
               <label for="op-placa">Placa <span class="opt">(opcional)</span></label>
@@ -302,7 +315,6 @@ export function renderOperacion(contenedor) {
                 type="text"
                 maxlength="12"
                 autocomplete="off"
-                placeholder="Ej. P 123ABC"
                 value="${esc(op.placa)}"
               >
             </div></div>
@@ -315,19 +327,6 @@ export function renderOperacion(contenedor) {
                 `<option value="${esc(o.id)}" ${op.ordenId === o.id ? 'selected' : ''}>
                 ${esc([o.codigo || o.id, o.placa, o.vehiculo].filter(Boolean).join(' · '))}</option>`).join('')}
             </select></div>` : ''}
-          <div class="field">
-            <label for="op-nota">
-              ${op.pago === 'Pendiente' ? 'Cliente y teléfono' : 'Nota'} ${notaObligatoria ? '<span class="req">* obligatoria</span>' : '<span class="opt">(opcional)</span>'}
-            </label>
-            <input
-              id="op-nota"
-              type="text"
-              maxlength="180"
-              placeholder="${op.pago==='Pendiente'?'Nombre y teléfono del cliente':notaObligatoria ? 'Describe brevemente el trabajo o gasto' : 'Detalle adicional...'}"
-              value="${esc(op.nota)}"
-            >
-          </div>
-
           <div class="fecha-toggle-row">
             <label class="check-inline">
               <input type="checkbox" id="op-fecha-chk" ${op.usarFechaOtra ? 'checked' : ''}>
@@ -575,7 +574,7 @@ async function guardarMovimiento(contenedor) {
 
   const nota = String(op.nota || '').trim();
   if ((op.pago === 'Pendiente' || op.item.pideNota || op.anteriores.some(l => l.item.pideNota)) && !nota) {
-    toast('Este concepto requiere una nota breve.', true);
+    toast(op.pago==='Pendiente'?'Escribe el nombre y teléfono del cliente.':'Escribe una descripción breve.', true);
     const inp = contenedor.querySelector('#op-nota');
     if (inp) inp.focus();
     return;
@@ -607,7 +606,7 @@ async function guardarMovimiento(contenedor) {
     const actual = S.catalogo.find(c => c.id === l.item.id && c.activo !== false);
     if (!actual || actual.nombre !== l.item.nombre || (actual.rapido && r2(actual.precioSugerido*l.cantidad) !== l.monto)
         || !(l.monto > 0) || l.monto > 100000 || (actual.pideNota && !nota)) {
-      return toast('Revisa los precios y notas del catálogo antes de guardar.', true);
+      return toast('Revisa los precios y las descripciones antes de guardar.', true);
     }
     lineas.push({ catalogoId: actual.id, fija:!!actual.rapido, concepto: actual.nombre, categoria: actual.categoria,
       cantidad: l.cantidad, monto: l.monto });

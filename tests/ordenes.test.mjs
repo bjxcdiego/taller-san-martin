@@ -44,7 +44,7 @@ test('Un operador solo anula sus propios servicios y el historial se conserva',(
   assert.equal(fin.items[0].motivoAnulacion,'Duplicado');
   assert.throws(()=>aplicarCambio(cobrar(o,10).orden,a,autor),/abonos/);
 });
-test('Un anticipo, una entrega fiada y un pago posterior solo cuentan un trabajo',()=>{
+test('Un anticipo, una entrega a crédito y un pago posterior solo cuentan un trabajo',()=>{
   const a=cobrar(agregar(),20);
   assert.equal(a.orden.estado,'Recibido');
   const o=estado(estado(a.orden,'Listo'),'Entregado');

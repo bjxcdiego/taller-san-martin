@@ -13,7 +13,7 @@ export function cobrable(r,autor=S.usuario) {
 export async function cobrarFiado(vista,pago,importe=saldoFiado(vista)) {
   const monto=Number(importe);
   if (!cobrable(vista) || !['Efectivo','Tarjeta','Transferencia'].includes(pago))
-    throw new Aviso('Comprueba el fiado y la forma de pago.');
+    throw new Aviso('Comprueba el crédito y la forma de pago.');
   if(!(monto>0) || r2(monto)!==monto || monto>saldoFiado(vista))
     throw new Aviso('Revisa el importe. No puede superar el saldo pendiente.');
   return actualizar(vista,{id:uid('abono'),pago,monto});
@@ -35,14 +35,14 @@ async function actualizar(vista,accion) {
     const r=(await tx.get(ref)).data();
     if (!puedeEditar(autor,r) || r.ordenId || r.tipo!=='Trabajo' ||
         ['monto','creadoPorUid','concepto','nota','fecha','estado','revision'].some(k=>r[k]!==vista[k]))
-      throw new Aviso('El fiado cambió o ya se cobró. Revisa Registros.');
+      throw new Aviso('El crédito cambió o ya se cobró. Revisa Registros.');
     let abonos=[...(r.abonos||[])];
     if(accion.motivo) {
       if(!abonos.some(a=>a.id===accion.id && !a.baja)) throw new Aviso('Revisa el abono.');
       abonos=abonos.map(a=>a.id===accion.id?{...a,baja:{...por,motivo:accion.motivo}}:a);
     } else {
       if(!cobrable({...r,id:vista.id},autor) || accion.monto>saldoFiado(r))
-        throw new Aviso('El saldo cambió. Vuelve a abrir el fiado.');
+        throw new Aviso('El saldo cambió. Vuelve a abrir el crédito.');
       const tasa=accion.pago==='Tarjeta' ? (await tx.get(doc(db,'config','general'))).data()?.comisionPct ?? 0 : 0;
       abonos.push({...accion,...por,comision:r2(accion.monto*tasa)});
     }

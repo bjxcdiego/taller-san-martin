@@ -61,9 +61,9 @@ export function renderCierres(main) {
   main.innerHTML = '<h1>Hoy / Caja</h1>' +
     indicadores([['Cobrado hoy',q(r.I)],['Trabajos',r.n],['Gastos',q(r.G)],['Por cobrar',q(r.P)]]) +
     '<div class="caja-grid"><div>'+panel('Recuento de efectivo',panelCaja()) +
-    panel('Fiados pendientes', pendientes.map(x=>linea(x) + (x.ordenId ?
+    panel('Créditos pendientes', pendientes.map(x=>linea(x) + (x.ordenId ?
       '<button class="btn-ghost" data-cobrar="'+esc(x.ordenId)+'">Ver orden y cobrar</button>' : cobrable(x) ?
-      '<button class="btn-ghost" data-fiado="'+esc(x.id)+'">Cobrar fiado</button>' : '')).join('') || 'No hay fiados pendientes.')+
+      '<button class="btn-ghost" data-fiado="'+esc(x.id)+'">Cobrar crédito</button>' : '')).join('') || 'No hay créditos pendientes.')+
     '</div>'+panel('Movimientos','<div id="historial"></div>')+'</div>';
   main.querySelectorAll('[data-fiado]').forEach(btn=>btn.onclick=()=>{
     const r=S.registros.find(x=>x.id===btn.dataset.fiado);

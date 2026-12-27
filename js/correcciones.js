@@ -12,7 +12,7 @@ export const corregible=r=>!!r?.id && !r.ordenId && !r.fijoId && puedeEditar(S.u
 const directo=r=>!r.abonos?.length && !r.cobradoPor && r.estado!=='Por cobrar' &&
   (!r.fechaPago || r.fechaPago===r.fecha);
 const medios=r=>r.tipo==='Trabajo'?[...PAGOS_GASTO,'Tarjeta']:PAGOS_GASTO;
-const campos={nota:'Nota',placa:'Placa',modelo:'Modelo',pago:'Pago',monto:'Importe'};
+const campos={nota:'Descripción',placa:'Placa',modelo:'Modelo',pago:'Pago',monto:'Importe'};
 const resumen=e=>[dmy(e.fecha),e.hora,e.perfil,e.motivo].filter(Boolean).join(' · ');
 
 export async function corregir(vista,datos) {
@@ -32,7 +32,7 @@ export async function corregir(vista,datos) {
       if(v!==(r[k]??'')) { antes[k]=r[k]??''; cambio[k]=v; }
     };
     if(datos.nota!==undefined) poner('nota',datos.nota.trim().slice(0,200));
-    if(cambio.nota==='' && (r.estado==='Por cobrar' || r.abonos?.length)) throw new Aviso('Conserva los datos del cliente en la nota.');
+    if(cambio.nota==='' && (r.estado==='Por cobrar' || r.abonos?.length)) throw new Aviso('Conserva los datos del cliente en la descripción.');
     if(r.tipo==='Trabajo') {
       if(datos.placa!==undefined) poner('placa',normPlaca(datos.placa));
       if(datos.modelo!==undefined) poner('modelo',datos.modelo.trim().slice(0,80));
@@ -46,7 +46,7 @@ export async function corregir(vista,datos) {
       const nuevo=Number(datos['precio'+i]??l.monto);
       if(nuevo!==l.monto || cambio.nota==='') {
         const item=(await tx.get(doc(db,'catalogo',l.catalogoId))).data();
-        if(cambio.nota==='' && (!item || item.pideNota)) throw new Aviso('Este concepto requiere una nota.');
+        if(cambio.nota==='' && (!item || item.pideNota)) throw new Aviso('Este concepto requiere una descripción.');
         if(nuevo!==l.monto && (!item || item.rapido || l.fija || r.abonos?.length || r.cobradoPor ||
             !(nuevo>0) || r2(nuevo)!==nuevo)) throw new Aviso('Revisa el importe y la tarifa.');
       }
@@ -89,9 +89,9 @@ export function editar(r) {
   const d=ventana('Corregir registro',`<form><strong>${esc(r.concepto)} · ${q(r.monto)}</strong>
     ${precios}
     ${directo(r)?`<label>Pago<select name="pago">${medios(r).map(m=>`<option ${m===r.pago?'selected':''}>${m}</option>`).join('')}</select></label>`:''}
+    <label>Descripción<input name="nota" maxlength="200" value="${esc(r.nota)}"></label>
     ${r.tipo==='Trabajo'?`<label>Placa<input name="placa" maxlength="13" value="${esc(r.placa)}"></label>
     <label>Modelo<input name="modelo" maxlength="80" value="${esc(r.modelo)}"></label>`:''}
-    <label>Nota<input name="nota" maxlength="200" value="${esc(r.nota)}"></label>
     <label>Motivo de la corrección<input name="motivo" maxlength="200" required></label>
     <button class="btn-primary">Guardar corrección</button></form>`);
   enviar(d,datos=>corregir(r,datos),()=>{d.close();toast('Corrección guardada en el historial.');});

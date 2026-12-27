@@ -70,8 +70,8 @@ export function renderOrdenes(main) {
 function ingreso(o={},nueva=false) {
   return `<label>Nombre del cliente<input required name="cliente" maxlength="80" value="${esc(o.cliente)}"></label>
     <label>Teléfono<input name="telefono" type="tel" maxlength="24" required value="${esc(o.telefono)}"></label>
-    <div class="ot-par"><label>Placa<input name="placa" maxlength="13" placeholder="P 123ABC" value="${esc(o.placa)}"></label>
-    <label>Marca, modelo y año<input name="vehiculo" maxlength="80" placeholder="Honda Civic 2015" value="${esc(o.vehiculo)}"></label></div>
+    <div class="ot-par"><label>Placa<input name="placa" maxlength="13" value="${esc(o.placa)}"></label>
+    <label>Marca, modelo y año<input name="vehiculo" maxlength="80" value="${esc(o.vehiculo)}"></label></div>
     <small>Completa la placa o los datos del vehículo.</small>
     ${nueva?selectorOrden:''}
     <label><span class="etiqueta-motivo">Motivo de ingreso</span><textarea required name="motivo" maxlength="200" rows="2">${esc(o.motivo)}</textarea></label>`;
@@ -131,7 +131,7 @@ function historialPlaca(o) {
 
 export function solicitarCobro(r) {
   const saldo=saldoFiado(r);
-  const d=ventana('Cobrar fiado',`${fila(r.concepto,q(saldo),[r.nota,dmy(r.fecha),r.perfil].filter(Boolean).join(' · '))}
+  const d=ventana('Cobrar crédito',`${fila(r.concepto,q(saldo),[r.nota,dmy(r.fecha),r.perfil].filter(Boolean).join(' · '))}
     <form><label>Recibido hoy (Q)<input type="number" name="monto" min=".01" step=".01" max="${saldo}"
       inputmode="decimal" required value="${saldo}"></label><strong role="status"></strong>
     <fieldset class="opciones"><legend>Forma de pago</legend>
@@ -150,7 +150,7 @@ export function solicitarCobro(r) {
 
 export function solicitarAnulacion(r,orden=null) {
   const aviso = r.abonos?.some(a=>!a.baja)
-    ? 'Se anularán el trabajo y todos sus cobros. Para quitar solo un abono, entra en Registros y abre el detalle del fiado.'
+    ? 'Se anularán el trabajo y todos sus cobros. Para quitar solo un abono, entra en Registros y abre el detalle del crédito.'
     : r.ordenId && r.tipo==='Trabajo'
     ? 'El abono se descontará de caja y el saldo del vehículo aumentará en ' + q(r.monto) + '.'
     : 'Este movimiento dejará de contar en los totales. El original quedará en el historial.';
@@ -222,14 +222,14 @@ function cambiar(o,tipo,id) {
   const opciones = ESTADOS_OT.filter(s=>s!==o.estado && s!=='Cancelada');
   const campos={
     datos:ingreso(o)+'<label>Motivo de la corrección<input name="razon" maxlength="200" required></label>',
-    cancelar:`<p>Se conservarán la orden y la bitácora. La orden dejará de sumar a trabajos y fiados.</p>
+    cancelar:`<p>Se conservarán la orden y la bitácora. La orden dejará de sumar a trabajos y créditos.</p>
       ${gastos(o)>0?`<p class="alert-err">Los gastos vinculados (${q(gastos(o))}) seguirán registrados. Si también eran de prueba, anúlalos por separado.</p>`:''}
       <label>Motivo de cancelación<input name="motivo" required maxlength="200"></label>`,
     nota:'<label>Avance<textarea name="nota" required maxlength="200"></textarea></label>',
     estado:`<fieldset class="opciones"><legend>Estado actual · ${nombreEstado(o.estado)}</legend>
       ${opciones.map(s=>`<label><input type="radio" required name="estado" value="${esc(s)}">
         ${nombreEstado(s)}</label>`).join('')}</fieldset>
-      <p id="entrega" hidden>El vehículo quedará entregado. El saldo de ${q(saldo(o))} pasará a fiados.</p>`,
+      <p id="entrega" hidden>El vehículo quedará entregado. El saldo de ${q(saldo(o))} quedará como crédito pendiente.</p>`,
     anular:`<p>${esc(o.items?.find(x=>x.id===id)?.concepto)}</p>
       <label>Motivo<input name="motivo" required maxlength="200"></label>`,
     cobro:`<p>Saldo pendiente <b>${q(saldo(o))}</b></p>

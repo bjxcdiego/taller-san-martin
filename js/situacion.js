@@ -18,7 +18,8 @@ export function avisosMes(r,fijos,cierres,registros,fondos,mes,hoy=hoyISO()) {
       const caja=efectivoDia(cierre.fecha,registros,fondos);
       const modificado=Object.keys(caja).some(k=>caja[k]!==Number(cierre[k]||0));
       const dif=cierre.diferencia;
-      if(modificado||dif) agregar('cierre','Cierre · '+dmy(cierre.fecha),
+      if(cierre.automatico && !modificado) agregar('cierre','Cierre · '+dmy(cierre.fecha),'Sin recuento','revisar');
+      else if(modificado||dif) agregar('cierre','Cierre · '+dmy(cierre.fecha),
         modificado?'Cambió el efectivo':(dif<0?'Faltan ':'Sobran ')+q(Math.abs(dif)),'alerta');
     }
     if(r.pendiente>0) agregar('cobros','Por cobrar · total',q(r.pendiente),'revisar');
@@ -77,7 +78,7 @@ export function enlazarSituacion(main,r,mes) {
       const caja=efectivoDia(c.fecha);
       const actual=r2(c.fondo+caja.ingresos-caja.gastos-caja.retiros+caja.traslados);
       const d=ventana('Cierre · '+dmy(c.fecha),fila('Esperado al cerrar',q(c.esperado))+
-        fila('Contado',q(c.contado))+fila('Esperado ahora',q(actual))+
+        fila('Contado',c.automatico?'Sin recuento':q(c.contado))+fila('Esperado ahora',q(actual))+
         '<button class="btn-ghost full" id="ir-caja">Revisar en Caja</button>');
       d.querySelector('#ir-caja').onclick=()=>{d.close();ir('hoy');};
     } else ir('admin');

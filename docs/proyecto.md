@@ -38,9 +38,9 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 
 ## Reglas de operación y dinero
 
-1. El efectivo comienza seleccionado. Los servicios rápidos aplican tarifa por cantidad. En servicios variables se introduce el total. Un fiado requiere identificación del cliente en la nota.
-2. Una operación con varias líneas suma un trabajo en el indicador de operaciones. Los análisis por servicio usarán las líneas y cantidades. El primer cambio a Listo o Entregado determina el mes del trabajo. Cada orden se cuenta una vez. Cada pago se suma a la caja en su propia fecha. Los saldos de vehículos entregados aparecen en fiados hasta completar los pagos.
-3. Generado usa la fecha del trabajo. Cobrado usa la fecha de pago. Los fiados abiertos se presentan como deuda actual de todos los meses. Un movimiento anulado se excluye de los importes.
+1. El efectivo comienza seleccionado. Los servicios rápidos aplican tarifa por cantidad. En servicios variables se introduce el total. Un crédito requiere identificación del cliente en la nota.
+2. Una operación con varias líneas suma un trabajo en el indicador de operaciones. Los análisis por servicio usarán las líneas y cantidades. El primer cambio a Listo o Entregado determina el mes del trabajo. Cada orden se cuenta una vez. Cada pago se suma a la caja en su propia fecha. Los saldos de vehículos entregados aparecen en créditos hasta completar los pagos.
+3. Generado usa la fecha del trabajo. Cobrado usa la fecha de pago. Los créditos abiertos se presentan como deuda actual de todos los meses. Un movimiento anulado se excluye de los importes.
 4. Efectivo esperado equivale al fondo más los cobros en efectivo menos gastos y retiros en efectivo. Un gasto vinculado a un vehículo se carga una sola vez en el negocio.
 5. La ganancia del mes usa cobros, gastos puntuales, comisiones y costos fijos. Los retiros reducen el disponible del dueño. La reserva y reinversión se calculan sobre el resultado positivo después del impuesto configurado. La distribución estimada aplica los porcentajes vigentes en cada mes. Falta registrar apartados reales.
 6. Referencias iniciales editables del libro original son Q100 de fondo, siete días retroactivos, 24 días laborables, 10 % de reserva, 10 % de reinversión y tres meses de gastos fijos como meta. Impuestos y comisión parten en cero. Una cifra faltante de gastos fijos se avisa expresamente.
@@ -48,7 +48,7 @@ El identificador de la cuenta es la referencia de autoría. El nombre mostrado p
 ## Siguientes comprobaciones
 
 - Verificar la aplicación en navegador móvil y de escritorio y el comportamiento de las tres cuentas en un entorno Firebase de prueba. Confirmar que el dueño puede editar precios y el operador registrar sin modificar datos administrativos. Comprobar la autoría al editar. No se cambiaron las reglas desplegadas.
-- Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Verificar los fiados independientes en Firebase y completar las correcciones de pagos.
+- Verificar en el taller los cambios de estado y cobros parciales de las órdenes. Verificar los créditos independientes en Firebase y completar las correcciones de pagos.
 - Verificar cierres concurrentes, cambios de costos y porcentajes en Firebase. Incorporar los apartados reales y respaldos.
 - Comprobar la reconexión en los teléfonos del taller antes de usar datos reales. Las notificaciones quedan como mejora opcional.
 
@@ -59,7 +59,7 @@ El alcance actual excluye inventario, cotizaciones, fotos, FEL, múltiples sucur
 
 Para probar sin generar movimientos de dinero, el administrador puede crear una orden con un nombre ficticio, teléfono de prueba, motivo y una placa de ejemplo. Agrega dos tarugos, comprueba el total de Q50 si se mantiene la tarifa original y guarda un avance. Para cerrar la prueba, selecciona Cancelar orden y escribe el motivo. La orden permanece en Cerradas y no se contabiliza. No registres un pago de prueba en la caja de producción.
 
-En una orden real, Registrar cobro acepta el importe recibido. La entrega es una acción independiente. Para cobrar el resto después de entregar, abre Hoy / Caja, Fiados pendientes y Ver orden y cobrar. Los pagos anteriores se mantienen en la bitácora. Una orden con abonos no permite la cancelación directa.
+En una orden real, Registrar cobro acepta el importe recibido. La entrega es una acción independiente. Para cobrar el resto después de entregar, abre Hoy / Caja, Créditos pendientes y Ver orden y cobrar. Los pagos anteriores se mantienen en la bitácora. Una orden con abonos no permite la cancelación directa.
 
 
 ## Historial y anulaciones
@@ -67,13 +67,13 @@ En una orden real, Registrar cobro acepta el importe recibido. La entrega es una
 - Registrar muestra la preparación inicial si la colección de catálogo está vacía. El administrador crea los documentos faltantes en una transacción. La carga conserva los contadores y las tarifas existentes.
 - Hoy / Caja muestra los movimientos de hoy, el historial y los anulados. El registro original conserva su importe y la corrección añade el estado anterior, autor, fecha, hora y motivo. Los informes excluyen los anulados.
 - Al anular un cobro de una orden, una sola transacción modifica el movimiento, la bitácora y el saldo. Si ya se entregó el vehículo, el importe vuelve a quedar pendiente. Anular un gasto vinculado cambia los gastos y el margen de la orden, sin alterar el dinero cobrado.
-- Cancelar una orden conserva el historial y elimina su saldo de los fiados. Los gastos asociados se mantienen hasta que se revisen por separado. El dueño o el administrador pueden cancelar una entrega sin cobros vigentes. Un operador puede cancelar sus órdenes abiertas sin cobros y anular sus propios servicios, trabajos y gastos.
+- Cancelar una orden conserva el historial y elimina su saldo de los créditos. Los gastos asociados se mantienen hasta que se revisen por separado. El dueño o el administrador pueden cancelar una entrega sin cobros vigentes. Un operador puede cancelar sus órdenes abiertas sin cobros y anular sus propios servicios, trabajos y gastos.
 
 
 ## Versión 0.3
 
 - Registros contiene los documentos originales, con los cobros de las órdenes. Los trabajos derivados y las deudas de órdenes entregadas se calculan aparte. Las órdenes sin movimientos se consultan en En taller.
-- Un fiado individual se cobra completo sobre el documento original. Se conservan autor, fecha y hora del trabajo y se añaden la fecha, hora y persona que cobró. Cobrarlo dos veces se rechaza en la transacción. Anular después de cobrar anula el movimiento completo.
+- Un crédito individual se cobra completo sobre el documento original. Se conservan autor, fecha y hora del trabajo y se añaden la fecha, hora y persona que cobró. Cobrarlo dos veces se rechaza en la transacción. Anular después de cobrar anula el movimiento completo.
 - El cierre es una fotografía de los importes en efectivo. Se comprueban la revisión del día, el último número de registro y los importes locales antes de guardarlo. No bloquea operaciones posteriores. Las diferencias frente a los movimientos actuales se indican al consultar el cierre. La corrección del conteo se permite el mismo día. El responsable o la administración pueden anularlo con motivo.
 - Los filtros de Registros y los cambios de tarifa sin guardar se mantienen durante la sesión. Al cambiar de cuenta se limpian. Los módulos y hojas de estilo se versionan en index.html para evitar mezclar versiones de distintas publicaciones.
 
@@ -88,7 +88,7 @@ Los datos de usuarios y ajustes técnicos se mantienen separados del editor del 
 
 ## Versión 0.7
 
-- Los registros rápidos conservan el importe y fecha de trabajo. Cada abono de un fiado tiene fecha, forma de pago, responsable y comisión propios. El saldo se calcula descontando abonos vigentes. Las órdenes mantienen su circuito de cobros independiente. Las correcciones registran motivo, valores y autor. Los cambios se validan contra la revisión del documento.
+- Los registros rápidos conservan el importe y fecha de trabajo. Cada abono de un crédito tiene fecha, forma de pago, responsable y comisión propios. El saldo se calcula descontando abonos vigentes. Las órdenes mantienen su circuito de cobros independiente. Las correcciones registran motivo, valores y autor. Los cambios se validan contra la revisión del documento.
 - El pago completo de un fijo se enlaza a una salida en registros. Esa salida cuenta para el flujo en su fecha y se excluye de los gastos puntuales. El pago fija el costo real del mes seleccionado. La anulación conjunta recupera la factura previa. Los movimientos de caja muestran un concepto genérico sin nombres de nómina.
 - Los aportes y traslados guardan historial en config/general y modifican el recuento si afectan caja. La reserva y la reinversión reflejan los movimientos ingresados. Los porcentajes mensuales siguen siendo estimaciones. Este historial se carga con la configuración común. Antes de producción se debe revisar la separación de datos por perfil y el crecimiento de los documentos, especialmente el de fondos.
 - La proyección usa días calendario transcurridos para los cobros, gastos puntuales y comisiones. Los costos mensuales se descuentan una vez. El punto de equilibrio requiere margen de contribución positivo. Los gastos de una orden se descuentan de esa orden sin distribuirlos entre servicios individuales.

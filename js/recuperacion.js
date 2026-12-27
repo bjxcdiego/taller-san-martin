@@ -60,7 +60,7 @@ function obstaculo(r,c,numero,similar,cerrado) {
   if(c.formato!==2) return 'Copia anterior sin verificación';
   if(r.estado==='Anulado'||r.motivoAnulacion) return 'Anulado en la copia';
   if(r.ordenId||r.fijoId||r.mesCosto||r.tipo==='Retiro') return 'Orden, gasto fijo o retiro';
-  if(r.abonos||r.cobradoPor||r.estado==='Por cobrar') return 'Fiado o abono';
+  if(r.abonos||r.cobradoPor||r.estado==='Por cobrar') return 'Crédito o abono';
   if(r.correcciones||r.revision||r.recuperacion) return 'Tiene historial previo';
   if(!positivo(c.contadores?.seqReg)||r.correlativo>c.contadores.seqReg||!valido(r)) return 'Datos incompletos o incompatibles';
   if(numero||similar) return 'Posible duplicado';

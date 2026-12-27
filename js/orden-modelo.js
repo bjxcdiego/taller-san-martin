@@ -154,7 +154,7 @@ export function aplicarCambio(original, accion, autor) {
   return {orden:o, cobro};
 }
 
-// Los importes generados y los fiados de órdenes se derivan, nunca se suman a los cobros.
+// Los importes generados y los créditos de órdenes se derivan, nunca se suman a los cobros.
 export function movimientosOrdenes(ordenes) {
   const filas = [];
   for (const o of ordenes) {

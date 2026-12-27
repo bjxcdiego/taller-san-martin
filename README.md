@@ -19,10 +19,10 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.
 - Órdenes compartidas con ingreso del vehículo, estados, servicios, bitácora por cuenta y anulación de líneas con motivo. Cobros parciales y totales separados de la entrega.
-- Gastos vinculados, cobro de fiados y saldos de órdenes entregadas, recuentos con historial y resumen financiero mensual con gráficas.
+- Gastos vinculados, cobro de créditos y saldos de órdenes entregadas, recuentos con historial y resumen financiero mensual con gráficas.
 - Editor de tarifas para el dueño y el administrador, sujeto a los permisos de Firebase. Preparación explícita de los datos iniciales por el administrador.
 - Administración de gastos y sueldos habituales, facturas del mes, servicios y parámetros de negocio. Informe anual y exportación CSV.
-- Correcciones de registros rápidos, abonos a fiados, pago de gastos fijos y control de fondos.
+- Correcciones de registros rápidos, abonos a créditos, pago de gastos fijos y control de fondos.
 - Proyección mensual, punto de equilibrio, comparación por días equivalentes y desglose de servicios.
 - Búsqueda de órdenes, historial por placa y reutilización de datos de ingreso.
 
@@ -54,7 +54,7 @@ Usa **Registros → Anular** y escribe el motivo. Consulta el original en **Regi
 En **Finanzas → Mensual**, toca una partida de la distribución para verla en el centro del gráfico. Si la ganancia es insuficiente para ese reparto se muestran los importes en una lista. Toca **Ganancia neta** para revisar las restas. Elige una partida para ver sus movimientos. Las otras tres tarjetas abren sus detalles directamente. Los gastos fijos se consultan en el mes al que corresponden, aunque el pago se haya hecho en otra fecha.
 
 1. En **Registrar → Buscar servicio**, prueba con una categoría o parte del nombre. Si agregas varios servicios, puedes quitar el último y conservar los demás. En **Registros** usa Hoy, Este mes o Mes anterior para acotar por fecha de registro. Después, busca por nota o placa y revisa el historial. Los filtros de fecha usan el día del registro. La exportación CSV incluye todos los resultados filtrados, incluso los anulados si figuran en la lista.
-2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario y selecciona un día para revisar Caja y Banco. Los fiados pendientes reflejan el saldo actual de todos los meses.
+2. En **Finanzas** elige mes y año. Toca una semana para ver los importes o abre el detalle diario y selecciona un día para revisar Caja y Banco. Los créditos pendientes reflejan el saldo actual de todos los meses.
 3. En **En taller** abre una orden para buscar servicios por nombre o categoría. Selecciona un estado y confirma el cambio.
 4. En **Caja** el recuento usa el fondo de apertura y los movimientos en efectivo. Cada corrección conserva la versión previa. Un cierre no impide registrar después. Una variación en los totales muestra un aviso.
 5. En **Administrar → Servicios y tarifas**, cambia los precios o agrega un servicio. Pausarlo conserva sus registros anteriores. En móvil se accede desde el engranaje superior.
@@ -76,13 +76,13 @@ En **Finanzas → Mensual**, toca una partida de la distribución para verla en 
 
 17. **Revisar y recuperar** está disponible para un trabajo ya pagado o gasto independiente que figure en una copia verificada de formato 2 y falte en la app. Antes de confirmar, sincroniza los teléfonos y revisa el efecto en Caja o Banco. Se necesita conexión, un motivo y la cuenta administradora. La app vuelve a consultar los registros y comprueba que el día no tenga cierre y que el contador siga vigente. Guarda un movimiento por vez, con el identificador original y un número nuevo. En **Registros** queda el número anterior, quién lo recuperó y por qué. La acción afecta los totales de la fecha original.
 
-Las coincidencias por número o por fecha, tipo e importe requieren revisión. También se excluyen fiados, abonos, órdenes, pagos fijos, retiros, anulaciones, correcciones y movimientos ya recuperados. Los cierres y las cuentas de usuario se conservan. Esta función requiere que se mantenga el contador del taller. No sirve para reconstruir una base vacía.
+Las coincidencias por número o por fecha, tipo e importe requieren revisión. También se excluyen créditos, abonos, órdenes, pagos fijos, retiros, anulaciones, correcciones y movimientos ya recuperados. Los cierres y las cuentas de usuario se conservan. Esta función requiere que se mantenga el contador del taller. No sirve para reconstruir una base vacía.
 
 ### Uso sin conexión
 
 - El primer ingreso necesita internet. Si el navegador lo permite, utiliza su menú para instalar la aplicación en el teléfono. El inicio sin señal depende de que el navegador conserve los recursos y la sesión.
 - Los pendientes se guardan en el navegador y dispositivo de origen. Evita el modo privado. No borres los datos de navegación mientras queden pendientes. Antes de cerrar caja, revisa los dos teléfonos. El cierre solo puede comprobar los pendientes de la cuenta en ese dispositivo.
-- Las órdenes, retiros, cobros de fiados, cierres y cambios de administración requieren conexión.
+- Las órdenes, retiros, cobros de créditos, cierres y cambios de administración requieren conexión.
 
 Para probar la sincronización, abre la versión 1.0.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 

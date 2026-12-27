@@ -41,8 +41,9 @@ export async function guardarCierre(vista,datos,anular=false) {
   const hoy=hoyISO();
   const autor={perfil:S.perfil,creadoPorUid:S.usuario.uid,hora:horaActual()};
   const {fecha,revision}=vista;
-  const motivo=String(datos.motivo||'').trim().slice(0,200);
-  if(!anular && fecha!==hoy) throw new Aviso('Cambió el día. Vuelve a abrir Caja.');
+  const confirmar=vista.automatico===true && !anular;
+  const motivo=confirmar?'Recuento del cierre automático':String(datos.motivo||'').trim().slice(0,200);
+  if(!anular && fecha!==hoy && !(confirmar && fecha<hoy)) throw new Aviso('Cambió el día. Vuelve a abrir Caja.');
   if(anular && !revision) throw new Aviso('No hay cierre para anular.');
   if(!anular) await comprobarCola(fecha);
   const ref=doc(db,'cierres',fecha);
@@ -50,6 +51,9 @@ export async function guardarCierre(vista,datos,anular=false) {
     const previo=(await tx.get(ref)).data();
     if((previo?.revision??0)!==revision || (previo && previo.fecha!==fecha) || (previo && !previo.revision))
       throw new Aviso('El cierre cambió. Vuelve a abrir Caja para revisarlo.');
+    if(confirmar && (!vigente(previo) || previo.automatico!==true || !puedeVerFinanzas()))
+      throw new Aviso('Revisa el cierre automático con la cuenta de administración.');
+    if(anular && previo?.automatico) throw new Aviso('Este cierre todavía no tiene un recuento.');
     if(vigente(previo) && !propio(previo))
       throw new Aviso('Solo el responsable o la administración pueden corregir el cierre.');
     if((anular || vigente(previo)) && !motivo) throw new Aviso('Escribe el motivo.');
@@ -72,7 +76,8 @@ export async function guardarCierre(vista,datos,anular=false) {
       const {ingresos,gastos,retiros,traslados=0}=vista;
       const total=esperado({ingresos,gastos,retiros,traslados,fondo});
       cierre={...autor,fecha,ingresos,gastos,retiros,traslados,fondo,contado,esperado:total,
-        diferencia:r2(contado-total),motivo,anulado:false};
+        diferencia:r2(contado-total),motivo,anulado:false,
+        ...(confirmar?{fechaRecuento:hoy}: {})};
     }
     tx.set(ref,{...cierre,historial,revision:revision+1,actualizadoEn:serverTimestamp()});
   });
@@ -82,10 +87,11 @@ function detalle(c) {
   const nota=c.anulacion;
   return `<div class="detalle-cierre">
     <strong>${esc(c.perfil)} · ${esc(c.hora)}${c.anulado?' · Anulado':''}</strong>
-    ${fila('Fondo',q(c.fondo))}${fila('Cobrado en efectivo',q(c.ingresos))}
+    ${c.fechaRecuento?`<small>Recuento registrado el ${esc(dmy(c.fechaRecuento))}</small>`:''}
+    ${fila(c.automatico?'Fondo sugerido':'Fondo',q(c.fondo))}${fila('Cobrado en efectivo',q(c.ingresos))}
     ${fila('Gastos',q(c.gastos))}${fila('Retiros',q(c.retiros))}
-    ${lineaFondos(c)}${fila('Esperado',q(c.esperado))}${fila('Contado',q(c.contado))}
-    <b>${diferencia(c.diferencia)}</b>
+    ${lineaFondos(c)}${fila('Esperado',q(c.esperado))}${c.automatico?'<b>Sin recuento físico</b>':
+      fila('Contado',q(c.contado))+`<b>${diferencia(c.diferencia)}</b>`}
     ${c.motivo?`<p>${esc(c.motivo)}</p>`:''}
     ${nota?`<p class="texto-anulado">${esc([nota.perfil,dmy(nota.fecha),nota.hora,nota.motivo].join(' · '))}</p>`:''}
     </div>`;
@@ -93,16 +99,17 @@ function detalle(c) {
 
 function formulario(previo,anular=false) {
   const fecha=previo?.fecha || hoyISO();
-  const vista={fecha,revision:previo?.revision || 0,...efectivoDia(fecha)};
-  const titulo=anular?'Anular cierre':vigente(previo)?'Corregir cierre':'Cerrar caja';
+  const vista={fecha,automatico:!!previo?.automatico,revision:previo?.revision || 0,...efectivoDia(fecha)};
+  const titulo=anular?'Anular cierre':vista.automatico?'Registrar recuento':vigente(previo)?'Corregir cierre':'Cerrar caja';
   const d=ventana(titulo+' · '+dmy(fecha),`<form>
+    ${vista.automatico?'<small>Usa el efectivo contado al terminar ese día. Si no lo conoces, deja el cierre sin recuento.</small>':''}
     ${anular?detalle(previo):`<label>Fondo de apertura (Q)
        <input type="number" min="0" step=".01" name="fondo" value="${esc(previo?.fondo??S.config.fondoCajaSugerido)}" inputmode="decimal" required></label>
        <div>${fila('Cobros en efectivo',q(vista.ingresos))}${fila('Gastos en efectivo',q(vista.gastos))}
        ${fila('Retiros en efectivo',q(vista.retiros))}${lineaFondos(vista)}<div id="esperado"></div></div>
        <label>Efectivo contado (Q)<input type="number" min="0" step=".01" name="contado" inputmode="decimal" required></label>
        <strong role="status"></strong>`}
-    ${vigente(previo)?'<label>Motivo<input name="motivo" maxlength="200" required></label>':''}
+    ${vigente(previo)&&!vista.automatico?'<label>Motivo<input name="motivo" maxlength="200" required></label>':''}
     <button class="btn-primary ${anular?'confirmar-anulacion':''}">${anular?'Confirmar anulación':'Guardar cierre'}</button></form>`);
   if(!anular) {
     const form=d.querySelector('form');
@@ -124,9 +131,10 @@ function formulario(previo,anular=false) {
 
 function resumen(c) {
   const alerta=vigente(c) && cambio(c,efectivoDia(c.fecha));
-  return `<details class="cierre"><summary>${esc(dmy(c.fecha))} · ${c.anulado?'Anulado':q(c.contado)}</summary>
+  return `<details class="cierre"><summary>${esc(dmy(c.fecha))} · ${c.anulado?'Anulado':c.automatico?'Automático · Sin recuento':q(c.contado)}</summary>
     ${detalle(c)}
-    ${vigente(c)&&propio(c)?`<button class="btn-ghost-sm anular" data-baja="${esc(c.id)}">Anular cierre</button>`:''}
+    ${c.automatico && c.fecha<hoyISO() && puedeVerFinanzas()?`<button class="btn-ghost" data-recuento="${esc(c.id)}">Registrar recuento</button>`:''}
+    ${!c.automatico&&vigente(c)&&propio(c)?`<button class="btn-ghost-sm anular" data-baja="${esc(c.id)}">Anular cierre</button>`:''}
     ${c.historial?.length?`<details><summary>Versiones anteriores</summary>${[...c.historial].reverse().map(detalle).join('')}</details>`:''}
   </details>${alerta?'<p class="provisional">Los movimientos cambiaron después del cierre.</p>':''}`;
 }
@@ -141,7 +149,7 @@ export function panelCaja() {
     fila('Retiros en efectivo',q(caja.retiros))+lineaFondos(caja)+
     '<div class="disponible">'+fila('Debe haber',q(esperado({...caja,fondo})))+'</div>'+
     (actual?resumen(actual):'')+
-    (!vigente(actual)||propio(actual)?`<button class="btn-primary full" id="cerrar-caja">${vigente(actual)?'Corregir cierre':'Cerrar caja'}</button>`:'')+
+    (!vigente(actual)||propio(actual)?`<button class="btn-primary full" id="cerrar-caja">${actual?.automatico?'Registrar recuento':vigente(actual)?'Corregir cierre':'Cerrar caja'}</button>`:'')+
     '<details id="anteriores"><summary>Cierres anteriores</summary><div></div></details>';
 }
 
@@ -158,6 +166,10 @@ export function enlazarCaja(main) {
     const cierres=S.cierres.filter(c=>c.fecha!==hoyISO() || !c.revision);
     otros.querySelector('div').innerHTML=cierres.map(c=>c.revision && c.id===c.fecha ? resumen(c) :
       fila(dmy(c.fecha),q(c.contado),c.perfil)).join('') || 'Sin cierres anteriores.';
+    otros.querySelectorAll('[data-recuento]').forEach(b=>b.onclick=()=>{
+      const c=S.cierres.find(x=>x.id===b.dataset.recuento && x.automatico);
+      if(c) formulario(c);
+    });
     enlazar();
   };
   enlazar();

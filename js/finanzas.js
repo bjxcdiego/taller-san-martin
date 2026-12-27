@@ -153,7 +153,7 @@ export function renderFinanzas(main) {
     ${panel('Distribución estimada',distribucion(r,cfg))}
     ${panel('Avance del mes',(cobertura+proyeccion)||'<p class="muted-sm">Sin datos suficientes.</p>')}
     ${panel('Trabajos y cobros',fila('Trabajos',r.trabajos)+fila('Generado',q(r.generado))+
-      fila('Fiados pendientes · hoy',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
+      fila('Créditos pendientes · hoy',q(r.pendiente))+fila('Comisión de tarjeta',q(r.comisiones))+
       '<h3>Formas de pago</h3>'+barras(a.pagos,q,'azul'))}
     ${panel('Servicios destacados',ranking)}
 

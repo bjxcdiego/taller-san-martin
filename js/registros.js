@@ -35,7 +35,7 @@ function exportar(datos,ordenes) {
   if (!puedeVerFinanzas()) return;
   descargarCSV('Registros-taller',
     ['Número','Fecha','Hora','Perfil','Tipo','Concepto','Cantidad','Monto Q','Pago','Estado',
-      'Pagado el','Hora de pago','Cobrado por','Placa','Modelo','Nota','Registrado','Anulación',
+      'Pagado el','Hora de pago','Cobrado por','Placa','Modelo','Descripción','Registrado','Anulación',
       'Categoría','Orden','Comisión Q','ID','Saldo Q','Abonos','Correcciones','Recuperación'],
     datos.map(r=>[r.correlativo,r.fecha,r.hora,autor(r),r.tipo,r.concepto,r.cantidad,r.monto,r.pago,
       estado(r),r.fechaPago,r.horaPago,r.cobradoPor,r.placa || ordenes.get(r.ordenId)?.placa,r.modelo,r.nota,
@@ -95,7 +95,7 @@ export function renderRegistros(main) {
       ${rangos.map(([t],i)=>`<button class="pill" data-rango="${i}">${t}</button>`).join('')}
     </div>
     <form id="filtros" class="filtros">
-      <label class="buscar">Buscar<input type="search" name="buscar" value="${esc(f.buscar)}" placeholder="Concepto, nota, placa o número"></label>
+      <label class="buscar">Buscar<input type="search" name="buscar" value="${esc(f.buscar)}" placeholder="Concepto, descripción, placa o número"></label>
       <label>Estado<select name="estado">${opciones(['Vigentes','Pagado','Por cobrar','Registrado','Anulado'],f.estado,'Todos')}</select></label>
       <label>Tipo<select name="tipo">${opciones(['Trabajo','Gasto','Retiro'],f.tipo,'Todos')}</select></label>
       <details ${f.abierto?'open':''}><summary>Más filtros</summary><div>
