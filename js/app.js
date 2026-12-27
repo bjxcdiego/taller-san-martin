@@ -20,7 +20,7 @@ import {
   iniciarSincronizacion,
   reiniciarEstadoSesion
 } from './state.js';
-import { $, esc, rolLabel, toast } from './utils.js';
+import { $, esc, rolLabel, toast, hoyISO } from './utils.js';
 import { renderOperacion, resetFormulario } from './operacion.js';
 
 const TABS_DEF = [
@@ -312,6 +312,26 @@ function enlazarEventosBase() {
 
   $('cuenta-cerrar').onclick=()=>$('cuenta').close();
   $('cuenta-salir').onclick=()=>{ $('cuenta').close(); hacerLogout(); };
+
+  // La pestaña puede pasar la noche suspendida. No reemplazar el formulario de ingreso.
+  let dia=hoyISO();
+  function revisarDia() {
+    if(document.visibilityState==='hidden' || !S.user || !S.cargado || S.errorCarga) return;
+    const hoy=hoyISO();
+    if(dia===hoy) return;
+    const main=$('main-view');
+    if(main.mesInforme===dia.slice(0,7) && dia.slice(0,7)!==hoy.slice(0,7)) {
+      delete main.mesInforme;
+      delete main.semanaVista;
+    }
+    dia=hoy;
+    renderNavegacion();
+    if(['hist','hoy','fin'].includes(S.tab)) renderVistaActiva();
+  }
+  window.addEventListener('focus',revisarDia);
+  window.addEventListener('pageshow',revisarDia);
+  document.addEventListener?.('visibilitychange',revisarDia);
+  window.setInterval?.(revisarDia,60000);
 
   if(practica) { S.conectado=true; return; }
   // Estado de red

@@ -67,3 +67,33 @@ img.marca-oscura,img.marca-tinta,[data-tema=oscuro] img.marca-color {display:non
  .main-view {margin:0!important;padding:0!important}
  .main-view:before {content:"";display:block;width:42mm;height:23mm;background:url(../assets/logo-mono.svg?v=1.0.0) center/contain no-repeat;print-color-adjust:exact}
 }
+
+/* Acceso directo y selección de varios servicios */
+.otro-directo,.agregar-ot {display:flex;align-items:center;justify-content:center;border-radius:12px;font-weight:760;cursor:pointer}
+.otro-directo {min-height:42px;padding:6px 12px;margin:-8px 0;color:var(--naranja);background:var(--accent-soft);border:1px solid var(--accent);font-size:15px}
+.otro-directo:is(:hover,[aria-pressed=true]) {background:var(--accent);color:#082f40}
+.ot-modal :is(.seleccion-ot,.lineas-ot,.linea-ot,.elegir-ot) {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.ot-modal .lineas-ot:empty {display:none}
+.agregar-ot {border:1px solid var(--border-strong);background:var(--cielo);color:var(--brand);font-size:16px;min-height:46px}
+.agregar-ot:hover {border-color:var(--foco)}
+.ot-modal .linea-ot {border:1px solid var(--border-strong);background:var(--surface-2);padding:10px 12px 6px;border-radius:14px;margin:3px 0 0}
+.linea-ot legend {color:var(--brand);padding:0 5px;font-size:17px;font-weight:800;max-width:100%}
+.acciones-linea,.suma-ot {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.acciones-linea b {margin-right:auto;font-size:17px;font-variant-numeric:tabular-nums}
+.acciones-linea .quitar {color:var(--bad)}
+.linea-ot.confirmada legend:before {content:"✓ ";color:var(--positivo)}
+.suma-ot {justify-content:center;background:var(--suave);color:var(--positivo);font-weight:760;font-variant-numeric:tabular-nums;padding:11px;border-radius:10px}
+.elegir-ot .servicios-ot {max-height:38dvh}
+.resumen-cambios {font-size:15px;color:var(--text-muted);margin:5px 0 0;text-align:center}
+#resumen-version {max-width:355px;line-height:1.35}
+@media(max-width:540px) {
+  #nueva-version {flex-wrap:wrap;max-width:min(94vw,370px)}
+  #resumen-version {text-align:center;width:100%}
+  .ot-modal .linea-ot {padding-inline:9px}
+}
+@media(max-width:355px) {
+  .otro-directo {padding-inline:7px;font-size:14px}
+  .op-layout .card-head {gap:6px}
+}
+[data-tema=oscuro] :is(.ot-modal label:focus-within,.form-card .field:focus-within label) {color:var(--foco)}
+.mov-cab strong,.reg-concepto strong {overflow-wrap:anywhere;min-width:0}

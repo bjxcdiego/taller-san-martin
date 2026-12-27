@@ -4,7 +4,17 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
-## Versión 1.0.0
+## Versión 1.1.0
+
+- En **Registrar**, toca **＋ Otro trabajo** junto a las tarifas fijas. Se conserva la opción en Mecánica general. En trabajos individuales pagados directamente verás la descripción en Caja y Registros.
+- Para aplicar un precio por unidad puedes multiplicar una vez y deshacer la multiplicación si lo necesitas.
+- En **En taller → Nueva orden**, introduce los datos habituales. Agrega uno o varios servicios o escribe el motivo si todavía no conoces el trabajo. Con servicios, las observaciones son opcionales. Elige el importe total o el precio por unidad en los servicios variables. **Crear orden** guarda la selección. En una orden abierta usa **Servicios → + Agregar**.
+- Al cambiar de servicio se restablecen la cantidad, el precio y la nota de esa línea. Los importes de la orden no se cobran hasta registrar el pago.
+- Al cambiar el día se actualizan Caja, los rangos rápidos de Registros y el período actual de Finanzas.
+- Las reglas 0.9.1 requieren conexión y una escritura por servicio. Si se interrumpe el guardado, usa **Reintentar guardado** en la misma ventana. Si la cerraste, revisa primero la orden y su bitácora en **En taller**. Agrega solo los servicios que falten. Los servicios sin confirmar no se guardan al salir.
+- Para probar sin datos reales, abre **Modo de práctica** desde tu perfil. Usa **Salir** al terminar. Para ver la versión instalada, abre el perfil.
+
+## Funciones de la versión 1.0.0
 
 - Inicio de sesión con Firebase, identificación automática por cuenta y navegación según el rol.
 - Registro de servicios agrupados, gastos y retiros con anulación e historial. Catálogo del taller y tarifas fijas.

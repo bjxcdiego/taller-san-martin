@@ -1,13 +1,13 @@
 import { iconoUI } from './vistas.js';
-import { buscarServicios } from './buscador.js';
+import { selectorOrden, editarServicios } from './servicios-orden.js';
 import { saldoFiado } from './flujos.js';
 import { ventana, enviar } from './dialogo.js';
-import { S, serviciosActivos, puedeVerFinanzas } from './state.js';
+import { S, puedeVerFinanzas } from './state.js';
 import { anularMovimiento, filaMovimiento } from './anulaciones.js';
 import { normPlaca, q, dmy, esc, ESTADOS_OT, r2, toast } from './utils.js';
 import { cobrarFiado } from './fiados.js';
 import { fila } from './vistas.js';
-import { crearOrden, modificarOrden } from './orden-datos.js';
+import { modificarOrden } from './orden-datos.js';
 import { saldo, cerrada, propias, sugerencias, buscarOrdenes } from './orden-modelo.js';
 
 let filtro = 0;
@@ -67,20 +67,21 @@ export function renderOrdenes(main) {
   };
 }
 
-function ingreso(o={}) {
+function ingreso(o={},nueva=false) {
   return `<label>Nombre del cliente<input required name="cliente" maxlength="80" value="${esc(o.cliente)}"></label>
     <label>Teléfono<input name="telefono" type="tel" maxlength="24" required value="${esc(o.telefono)}"></label>
     <div class="ot-par"><label>Placa<input name="placa" maxlength="13" placeholder="P 123ABC" value="${esc(o.placa)}"></label>
     <label>Marca, modelo y año<input name="vehiculo" maxlength="80" placeholder="Honda Civic 2015" value="${esc(o.vehiculo)}"></label></div>
     <small>Completa la placa o los datos del vehículo.</small>
-    <label>Motivo de ingreso<textarea required name="motivo" maxlength="200" rows="2">${esc(o.motivo)}</textarea></label>`;
+    ${nueva?selectorOrden:''}
+    <label><span class="etiqueta-motivo">Motivo de ingreso</span><textarea required name="motivo" maxlength="200" rows="2">${esc(o.motivo)}</textarea></label>`;
 }
 
 function nueva(main) {
   const d=ventana('Nueva orden',`<form>
     ${S.ordenes.length?`<label>¿Ya vino al taller?<input type="search" autocomplete="off" id="repetir" placeholder="Buscar por placa, teléfono o nombre"></label>
       <div class="visitas" hidden></div>`:''}
-    ${ingreso()}
+    ${ingreso({},true)}
     <button class="btn-primary full">Crear orden</button></form>`);
   const buscar=d.querySelector('#repetir');
   if(buscar) {
@@ -106,7 +107,7 @@ function nueva(main) {
       f.motivo.focus();
     };
   }
-  enviar(d,crearOrden,o=>{
+  editarServicios(d,null,o=>{
     filtro=0;
     main.busquedaOT='';
     renderOrdenes(main);
@@ -208,8 +209,15 @@ export function abrirOrden(o) {
 }
 
 function cambiar(o,tipo,id) {
-  const servicios=serviciosActivos();
-  const titulos={datos:'Corregir ingreso',estado:'Cambiar estado', nota:'Agregar avance', servicio:'Agregar servicio',
+  if(tipo==='servicio') {
+    const d=ventana('Agregar servicios · '+o.codigo,`<form>${selectorOrden}
+      <button class="btn-primary full">Guardar servicio</button>
+      ${boton('volver','Volver a la orden')}</form>`);
+    d.querySelector('[data-ot="volver"]').onclick=()=>abrirOrden(o);
+    editarServicios(d,o,actualizada=>{filtro=0;abrirOrden(actualizada);});
+    return;
+  }
+  const titulos={datos:'Corregir ingreso',estado:'Cambiar estado', nota:'Agregar avance',
     cobro:'Registrar cobro', anular:'Anular servicio',cancelar:'Cancelar orden'};
   const opciones = ESTADOS_OT.filter(s=>s!==o.estado && s!=='Cancelada');
   const campos={
@@ -229,17 +237,7 @@ function cambiar(o,tipo,id) {
         value="${saldo(o)}" min="0.01" max="${Math.min(saldo(o),100000)}" step=".01" required></label>
       <label>Forma de pago<select name="pago"><option>Efectivo</option><option>Transferencia</option>
       <option>Tarjeta</option></select></label><label>Nota opcional<input name="nota" maxlength="200"></label>
-      <small>Este cobro se guarda en caja. El estado del vehículo se conserva.</small>`,
-    servicio:`<label>Buscar servicio<input id="buscar-servicio" type="search" placeholder="Nombre o categoría" autocomplete="off"></label>
-      <div class="servicios-ot"></div>
-      <div id="elegido" hidden><strong></strong>${boton('otro','Cambiar','btn-ghost-sm')}</div>
-      <input name="catalogoId" type="hidden">
-      <div id="editar-servicio" hidden>
-      <div class="ot-par"><label>Cantidad<input name="cantidad" type="number" min="1" max="99" required value="1"></label>
-      <label>Importe (Q)<input name="importe" type="number" inputmode="decimal" min=".01" step=".01" required></label></div>
-      <label><select aria-label="Tipo de precio" name="precio"><option value="total">Precio total</option>
-      <option value="unidad">Precio por unidad</option></select></label>
-      <b id="total-servicio"></b><label>Nota<input name="nota" maxlength="200"></label></div>`
+      <small>Este cobro se guarda en caja. El estado del vehículo se conserva.</small>`
   };
   const d=ventana(titulos[tipo]+' · '+o.codigo,`<form>${campos[tipo]}
     <button class="btn-primary full">${tipo==='cobro'?'Guardar cobro en caja':tipo==='cancelar'?'Confirmar cancelación':tipo==='anular'?'Confirmar anulación':'Guardar'}</button>
@@ -249,44 +247,7 @@ function cambiar(o,tipo,id) {
   if(tipo==='estado') d.querySelector('fieldset').onchange=()=>{
     d.querySelector('#entrega').hidden=f.estado.value!=='Entregado'||!saldo(o);
   };
-  const servicio=()=>servicios.find(s=>s.id===f.catalogoId.value);
-  if(tipo==='servicio') {
-    const calcular=()=>{
-      const total=Number(f.importe.value)*(f.precio.value==='unidad'?Number(f.cantidad.value):1);
-      d.querySelector('#total-servicio').textContent='Total '+q(r2(total));
-    };
-    const buscar=d.querySelector('#buscar-servicio');
-    const lista=d.querySelector('.servicios-ot');
-    const elegido=d.querySelector('#elegido');
-    const guardar=d.querySelector('form .btn-primary');
-    function seleccionar(id) {
-      f.catalogoId.value=id;
-      const item=servicio();
-      lista.hidden=buscar.closest('label').hidden=!!item;
-      elegido.hidden=d.querySelector('#editar-servicio').hidden=guardar.hidden=guardar.disabled=!item;
-      if(!item) {
-        buscar.value='';
-        buscar.oninput();
-        buscar.focus();
-        return;
-      }
-      elegido.querySelector('strong').textContent=item.nombre;
-      const s=servicio();
-      f.importe.readOnly=f.precio.disabled=!!s?.rapido;
-      f.importe.value=s?.rapido?s.precioSugerido:'';
-      f.precio.value=s?.rapido?'unidad':'total';
-      f.nota.required=!!s?.pideNota;
-      f.nota.placeholder=s?.pideNota?'Obligatoria':'Opcional';
-      calcular();
-      if(!s.rapido) f.importe.focus();
-    }
-    buscarServicios(d,servicios,seleccionar);
-    d.querySelector('[data-ot="otro"]').onclick=()=>seleccionar('');
-    seleccionar('');
-    f.cantidad.oninput=f.importe.oninput=f.precio.onchange=calcular;
-  }
-  enviar(d,datos=>modificarOrden(o,tipo==='cancelar' ? {tipo:'estado',estado:'Cancelada',motivo:datos.motivo} : {...datos,tipo,id,unitario:datos.precio==='unidad',
-    precioVisto:tipo==='servicio'?servicio()?.precioSugerido:undefined}),actualizada=>{
+  enviar(d,datos=>modificarOrden(o,tipo==='cancelar' ? {tipo:'estado',estado:'Cancelada',motivo:datos.motivo} : {...datos,tipo,id}),actualizada=>{
       if(S.tab==='ot') filtro=cerrada(actualizada)?2:0;
       if(S.tab==='ot') renderOrdenes(document.getElementById('main-view'));
       abrirOrden(actualizada);

@@ -63,6 +63,7 @@ const op = {
 
 export function resetFormulario(mantenerModo = true) {
   op.anteriores = [];
+  op.unitario = null;
   op.modelo = '';
   op.ordenId = '';
   op.guardando = false;
@@ -89,19 +90,21 @@ function seleccionarItem(item) {
       return;
     }
     if (num(op.monto) > 0) {
-      op.anteriores.push({ item: op.item, monto: r2(op.monto), cantidad: op.cantidad });
+      op.anteriores.push({ item: op.item, monto: r2(op.monto), cantidad: op.cantidad, unitario:op.unitario });
     }
     const previa = op.anteriores.findIndex(l => l.item.id === item.id);
     if (previa >= 0) {
       const l = op.anteriores.splice(previa, 1)[0];
       op.item = item;
       op.cantidad = l.cantidad;
+      op.unitario = l.unitario;
       op.monto = String(l.monto);
       return;
     }
   }
   if (item.nombre === RET) op.ordenId = '';
   op.item = item;
+  op.unitario = null;
   op.cantidad = 1;
   op.monto = item.precioSugerido > 0 ? String(r2(item.precioSugerido)) : '';
 }
@@ -110,6 +113,7 @@ function cambiarCantidad(delta) {
   const nueva = Math.max(1, Math.min(99, op.cantidad + delta));
   if (nueva === op.cantidad) return;
   op.cantidad = nueva;
+  if(nueva===1) op.unitario=null;
   if (op.item && op.item.precioSugerido > 0) {
     op.monto = String(r2(op.item.precioSugerido * op.cantidad));
   }
@@ -132,6 +136,7 @@ export function renderOperacion(contenedor) {
   const esTrabajo = op.modo === 'Trabajo';
   const servicios = serviciosActivos();
   const gastos = gastosActivos().filter(g => g.nombre !== RET || puedeVerFinanzas());
+  const otro=servicios.find(s=>s.id==='svc_28' && !s.rapido);
   const rapidos = servicios.filter((s) => s.rapido);
   const grupos = [...new Set([...CATEGORIAS_SVC,...servicios.map(s=>s.categoria)])]
     .filter(c=>c && servicios.some(s=>s.categoria===c && !s.rapido));
@@ -177,7 +182,9 @@ export function renderOperacion(contenedor) {
             <div class="card">
               <div class="card-head">
                 <span class="card-title">Tarifas fijas</span>
-                <span class="chip chip-soft">${rapidos.every(s=>s.categoria==='Pinchazos')?'Pinchazos':'Servicios'}</span>
+                ${otro?`<button type="button" class="otro-directo" data-item-id="svc_28"
+                  aria-pressed="${op.item?.id===otro.id || op.anteriores.some(l=>l.item.id===otro.id)}">＋ Otro trabajo</button>`:
+                  '<span class="chip chip-soft">Servicios</span>'}
               </div>
               <div class="cat-grid fixed-rates">
                 ${rapidos.map((s) => renderBotonCatalogo(s)).join('')}
@@ -268,7 +275,7 @@ export function renderOperacion(contenedor) {
 
           ${mostrarMultiplicar ? `
             <button type="button" class="btn-helper" id="op-mult" ${montoNum > 0 ? '' : 'hidden'}>
-              ¿Era c/u? ×${op.cantidad} = ${q(r2(montoNum * op.cantidad))}
+              ${op.unitario!=null?'Deshacer multiplicación · '+q(op.unitario):'¿Era c/u? ×'+op.cantidad+' = '+q(r2(montoNum*op.cantidad))}
             </button>
           ` : ''}
 
@@ -426,7 +433,7 @@ function enlazarEventos(contenedor) {
   if (btnLimpiar) {
     btnLimpiar.addEventListener('click', () => {
       const anterior=op.anteriores.pop();
-      if(anterior) Object.assign(op,{item:anterior.item,cantidad:anterior.cantidad,monto:String(anterior.monto)});
+      if(anterior) Object.assign(op,{item:anterior.item,cantidad:anterior.cantidad,unitario:anterior.unitario,monto:String(anterior.monto)});
       else resetFormulario(true);
       renderOperacion(contenedor);
     });
@@ -452,6 +459,7 @@ function enlazarEventos(contenedor) {
   const inpMonto = contenedor.querySelector('#op-monto');
   if (inpMonto) {
     inpMonto.addEventListener('input', (e) => {
+      op.unitario = null;
       op.monto = e.target.value;
       const tot = contenedor.querySelector('#op-total-txt');
       if (tot) tot.textContent = q(total());
@@ -468,7 +476,13 @@ function enlazarEventos(contenedor) {
   const btnMult = contenedor.querySelector('#op-mult');
   if (btnMult) {
     btnMult.addEventListener('click', () => {
-      op.monto = String(r2(num(op.monto) * op.cantidad));
+      if (op.unitario!=null) {
+        op.monto=String(op.unitario);
+        op.unitario=null;
+      } else {
+        op.unitario=num(op.monto);
+        op.monto=String(r2(op.unitario*op.cantidad));
+      }
       renderOperacion(contenedor);
     });
   }

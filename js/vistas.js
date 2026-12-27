@@ -42,3 +42,12 @@ const trazos={
 export function iconoUI(id) {
   return `<svg class="ui-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${trazos[id]||trazos.detalle}"/></svg>`;
 }
+
+// Nunca usar los datos de un cliente o una nota compartida como título.
+export function tituloTrabajo(r) {
+  const destacar=r.tipo==='Trabajo' && r.lineas?.length===1 &&
+    r.lineas[0].catalogoId==='svc_28' && r.nota?.trim() &&
+    r.estado!=='Por cobrar' && r.estadoAnterior!=='Por cobrar' && r.pago!=='Pendiente' &&
+    !r.abonos?.length && !r.cobradoPor && !r.cobradoPorUid && !r.ordenId;
+  return destacar ? [r.nota,r.concepto] : [r.concepto,r.nota];
+}

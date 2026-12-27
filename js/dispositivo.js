@@ -39,7 +39,16 @@ function actualizaciones() {
     try {
       const registro=await sw.register('./sw.js');
       function disponible() {
-        if(sw.controller && registro.waiting) aviso.hidden=false;
+        const nueva=registro.waiting;
+        if(!sw.controller || !nueva) return;
+        aviso.hidden=false;
+        const canal=new MessageChannel();
+        canal.port1.onmessage=({data})=>{
+          if(nueva===registro.waiting && data?.version && data.resumen)
+            porId('resumen-version').textContent='Versión '+data.version+' · '+data.resumen;
+          canal.port1.close();
+        };
+        nueva.postMessage('consultar-version',[canal.port2]);
       }
       disponible();
       function verInstalacion() {

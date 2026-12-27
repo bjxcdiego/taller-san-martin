@@ -956,3 +956,86 @@ test('El filtro de vigentes conserva historial y excluye anulaciones',()=>{
   assert.deepEqual(filtrarRegistros(datos,{estado:'Vigentes'}),[datos[0],datos[2]]);
   assert.equal(datos.length,3);
 });
+
+const {prepararLote,guardarLote}=await import('../js/lote-orden.js');
+const {tituloTrabajo}=await import('../js/vistas.js');
+const datosOT={cliente:'Prueba',telefono:'55550000',placa:'P123ABC'};
+const variable=catalogo.find(x=>x.id==='svc_28');
+function ejemploLote() {
+  prepararUsuario();
+  const lineas=[{servicio:catalogo[0],cantidad:2},{servicio:variable,cantidad:3,unitario:true,importe:40,nota:'Soldadura'}];
+  const tablas=simular({'catalogo/svc_01':catalogo[0],'catalogo/svc_28':variable});
+  return {tablas,lineas};
+}
+test('Alta por motivo o servicios, con validación completa antes de abrir la orden',async()=>{
+  const {tablas,lineas}=ejemploLote();
+  assert.throws(()=>prepararLote(null,datosOT,[]),/motivo/);
+  assert.throws(()=>prepararLote(null,datosOT,[lineas[0],{...lineas[1],nota:' '}]),/nota/);
+  assert.throws(()=>prepararLote(null,datosOT,[{...lineas[1],importe:0}]),/importe/);
+  assert.equal(tablas.size,2);
+  const o=await guardarLote(prepararLote(null,{...datosOT,motivo:'Revisar ruido'},[]));
+  assert.equal(o.motivo,'Revisar ruido');
+  assert.equal(o.total,0);
+  assert.equal(o.revision,1);
+});
+test('La misma selección se guarda al ingresar o en una orden abierta sin cobrar',async()=>{
+  const {tablas,lineas}=ejemploLote();
+  const lote=prepararLote(null,datosOT,lineas);
+  const o=await guardarLote(lote);
+  assert.equal(o.motivo,'Tarugo vehículo · Otro trabajo general');
+  assert.deepEqual([o.revision,o.total,o.saldo,o.pagado,o.bitacora.length],[3,170,170,0,3]);
+  assert.equal(o.items[1].nota,'Soldadura');
+  const otra=await guardarLote(prepararLote(o,{},[lineas[0],{...lineas[1],unitario:false}]));
+  assert.deepEqual([otra.total,otra.items.length,otra.bitacora.length],[260,4,5]);
+  assert.equal(new Set(otra.items.map(i=>i.id)).size,4);
+  assert.ok(otra.items.every(i=>i.creadoPorUid==='u1'));
+  assert.deepEqual(tablas.get('config/contadores'),{seqOt:1});
+  assert.equal(movimientosOrdenes([otra]).length,0);
+});
+test('Una tarifa que cambió antes del alta no deja una orden vacía',async()=>{
+  const {tablas,lineas}=ejemploLote();
+  tablas.set('catalogo/svc_01',{...catalogo[0],precioSugerido:99});
+  await assert.rejects(guardarLote(prepararLote(null,datosOT,lineas)),/tarifa/);
+  assert.equal(tablas.size,2);
+});
+test('Una interrupción después de confirmar el primer servicio no repite la línea ni el ingreso',async()=>{
+  const {tablas,lineas}=ejemploLote();
+  const lote=prepararLote(null,datosOT,lineas);
+  await assert.rejects(guardarLote(lote,l=>{if(l.confirmadas===1) throw Error('corte');}),/corte/);
+  assert.equal(lote.vista.total,50);
+  assert.equal((await guardarLote(lote)).total,170);
+  assert.equal((await guardarLote(lote)).items.length,2);
+  assert.equal(tablas.get('config/contadores').seqOt,1);
+});
+test('Un acuse perdido durante el alta o el agregado permite reintentar con el mismo identificador',async()=>{
+  for (const revision of [1,2,3]) {
+    const {tablas,lineas}=ejemploLote();
+    const lote=prepararLote(null,datosOT,lineas);
+    const escribir=tx.set;
+    let perdido=false;
+    tx.set=(ruta,d,opts)=>{
+      escribir(ruta,d,opts);
+      if(d.revision===revision && !perdido) {perdido=true;throw Error('sin respuesta');}
+    };
+    await assert.rejects(guardarLote(lote),/sin respuesta/);
+    const o=await guardarLote(lote);
+    assert.equal(o.total,170);
+    assert.equal(o.revision,3);
+    assert.equal(tablas.get('config/contadores').seqOt,1);
+  }
+});
+test('Un cambio de cuenta o una modificación concurrente detiene la selección',async()=>{
+  const {lineas}=ejemploLote();
+  const o=await guardarLote(prepararLote(null,datosOT,lineas));
+  const lote=prepararLote(o,{},lineas);
+  await guardarLote(prepararLote(o,{},lineas));
+  await assert.rejects(guardarLote(lote),/otro dispositivo/);
+  S.user={uid:'u2'};
+  await assert.rejects(guardarLote(lote),/cuenta/);
+});
+test('El título personalizado excluye fiados, abonos y notas de trabajos agrupados',()=>{
+  const mov={tipo:'Trabajo',concepto:variable.nombre,estado:'Pagado',pago:'Efectivo',nota:'Soldadura',lineas:[{catalogoId:variable.id}]};
+  assert.deepEqual(tituloTrabajo(mov),[mov.nota,mov.concepto]);
+  for (const extra of [{estado:'Por cobrar'},{pago:'Pendiente'},{abonos:[{}]},{lineas:[...mov.lineas,{}]},{lineas:[]}])
+    assert.deepEqual(tituloTrabajo({...mov,...extra}),[mov.concepto,mov.nota]);
+});

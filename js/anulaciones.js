@@ -1,3 +1,4 @@
+import { tituloTrabajo } from './vistas.js';
 import { saldoFiado, abonosActivos } from './flujos.js';
 import { db, doc, runTransaction, serverTimestamp } from './firebase.js';
 import { S } from './state.js';
@@ -54,14 +55,15 @@ export async function anularMovimiento(vista, motivo) {
 }
 
 export function filaMovimiento(r, mostrarAnular=true) {
+  const [titulo,nota]=tituloTrabajo(r);
   const anulado = r.estado === 'Anulado';
   const fecha = r.fechaAnulacion ? dmy(r.fechaAnulacion)+' '+r.horaAnulacion : tsToTexto(r.anuladoEn);
   const info = [dmy(r.fecha),r.hora,r.perfil,r.tipo,r.pago,r.estadoAnterior||r.estado].filter(x=>x&&x!=='—');
   const auditoria = [r.anuladoPor,fecha,r.motivoAnulacion].filter(Boolean).join(' · ');
   return `<article class="mov ${anulado?'mov-anulado':''}">
-    <div class="mov-cab"><strong>${esc(r.concepto)}</strong><b>${q(r.monto)}</b></div>
+    <div class="mov-cab"><strong>${esc(titulo)}</strong><b>${q(r.monto)}</b></div>
     <small>${esc(info.join(' · '))}</small>
-    ${r.nota?`<small>${esc(r.nota)}</small>`:''}
+    ${nota?`<small>${esc(nota)}</small>`:''}
     ${r.abonos?.length && !anulado?`<small>${esc(abonosActivos(r).map(a=>dmy(a.fecha)+' · '+q(a.monto)+' '+a.pago).join(' / '))} · Saldo ${q(saldoFiado(r))}</small>`:''}
     ${r.fijoId && !anulado && ['admin','dueno'].includes(S.usuario?.rol)?'<small>Gestionar en Administrar · Gastos y sueldos</small>':''}
     ${anulado?`<p><b>Anulado</b> · ${esc(auditoria)}</p>`:''}

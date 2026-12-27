@@ -1,4 +1,4 @@
-import { iconoUI } from './vistas.js';
+import { tituloTrabajo, iconoUI } from './vistas.js';
 import { corregible, editar, detalleCambios, quitarAbono } from './correcciones.js';
 import { saldoFiado, abonosActivos } from './flujos.js';
 import { S, puedeVerFinanzas } from './state.js';
@@ -50,15 +50,16 @@ function origen(r) {
 }
 
 function ficha(r,ot) {
+  const [titulo,nota]=tituloTrabajo(r);
   const anulado=r.estado==='Anulado';
   const boton=(accion,nombre,clase='')=>`<button type="button" class="btn-ghost-sm ${clase}" data-accion="${accion}">${nombre}</button>`;
   const detalle=r.lineas?.length>1 ? `<details><summary>${r.lineas.length} conceptos</summary>
     ${r.lineas.map(l=>`<div>${esc(l.concepto)} × ${esc(l.cantidad)} · ${q(l.monto)}</div>`).join('')}</details>` : '';
   return `<article class="registro ${anulado?'baja':''}" data-reg="${esc(r.id)}" data-estado="${esc(estado(r))}" data-tipo="${esc(r.tipo)}">
     <div class="reg-fecha">${esc(dmy(r.fecha))}<small>${unir(r.hora,r.correlativo?'#'+r.correlativo:'')}</small></div>
-    <div class="reg-concepto">${iconoUI(r.tipo==='Trabajo'?'cobrado':'gastos')}<strong>${esc(r.concepto)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
+    <div class="reg-concepto">${iconoUI(r.tipo==='Trabajo'?'cobrado':'gastos')}<strong>${esc(titulo)}${r.cantidad>1 && !detalle?' × '+esc(r.cantidad):''}</strong>
       <small>${unir(r.tipo,autor(r),r.placa||ot?.placa,r.modelo||ot?.vehiculo)}</small>
-      ${r.nota?`<div>${esc(r.nota)}</div>`:''}${detalle}${detalleCambios(r)}
+      ${nota?`<div>${esc(nota)}</div>`:''}${detalle}${detalleCambios(r)}
       ${r.recuperacion?`<small>${esc(origen(r))}</small>`:''}
       ${r.fijoId && puedeVerFinanzas()?`<small>Administrar · Gastos y sueldos · ${esc(r.mesCosto)}</small>`:''}
       ${r.cobradoPor?`<small>Cobrado · ${unir(dmy(r.fechaPago),r.horaPago,r.cobradoPor)}</small>`:''}
@@ -82,6 +83,7 @@ export function rangosRapidos(hoy=hoyISO()) {
 export function renderRegistros(main) {
   const rangos=rangosRapidos();
   const f=main.filtrosRegistro ??= {limite:40};
+  if(f.atajo!=null) [,f.desde,f.hasta]=rangos[f.atajo];
   const ordenes=new Map(S.ordenes.map(o=>[o.id,o]));
   const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
   const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
@@ -113,7 +115,8 @@ export function renderRegistros(main) {
   const extra=form.querySelector('details');
   const atajos=main.querySelectorAll('[data-rango]');
   atajos.forEach(b=>b.onclick=()=>{
-    const [,desde,hasta]=rangos[b.dataset.rango];
+    f.atajo=Number(b.dataset.rango);
+    const [,desde,hasta]=rangos[f.atajo];
     form.elements.desde.value=f.desde=desde;
     form.elements.hasta.value=f.hasta=hasta;
     f.limite=40;
@@ -122,7 +125,8 @@ export function renderRegistros(main) {
   let datos;
   function pintar() {
     atajos.forEach(b=>{
-      const [,desde,hasta]=rangos[b.dataset.rango];
+      f.atajo=Number(b.dataset.rango);
+    const [,desde,hasta]=rangos[f.atajo];
       const activo=desde===(f.desde||'') && hasta===(f.hasta||'');
       b.classList.toggle('active',activo);
       b.setAttribute('aria-pressed',String(activo));
@@ -140,7 +144,7 @@ export function renderRegistros(main) {
   }
   form.onsubmit=e=>e.preventDefault();
   extra.ontoggle=()=>{f.abierto=extra.open;};
-  form.oninput=e=>{f[e.target.name]=e.target.value;f.limite=40;pintar();};
+  form.oninput=e=>{if(['desde','hasta'].includes(e.target.name)) delete f.atajo;f[e.target.name]=e.target.value;f.limite=40;pintar();};
   limpiar.onclick=()=>{delete main.filtrosRegistro;renderRegistros(main);};
   siguiente.onclick=()=>{f.limite+=40;pintar();};
   if(csv) csv.onclick=()=>exportar(datos,ordenes);
