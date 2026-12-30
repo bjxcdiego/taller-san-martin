@@ -276,7 +276,7 @@ const {actividadMensual}=await import('../js/negocio.js');
 test('Todos los módulos comparten versión en GitHub Pages',async()=>{
   const {readdirSync}=await import('node:fs');
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  const version=html.match(/Versión ([\d.]+)/)[1];
+  const version=html.match(/Versión ([\d.]+(?:-[a-z0-9.-]+)?)/)[1];
   const {imports}=JSON.parse(html.split('type="importmap">')[1].split('</script>')[0]);
   for(const file of readdirSync(new URL('../js/',import.meta.url))) {
     const base='./js/'+file;

@@ -1,3 +1,5 @@
+import { compatible } from './ficha-modelo.js';
+import { abrirFicha, gestionarFichas } from './fichas.js';
 import { iconoUI } from './vistas.js';
 import { selectorOrden, editarServicios } from './servicios-orden.js';
 import { saldoFiado } from './flujos.js';
@@ -30,12 +32,13 @@ export function renderOrdenes(main) {
   const busqueda=main.busquedaOT||'';
   const enfocado=main.querySelector('#buscar-ot')===document.activeElement;
   const cursor=enfocado?document.activeElement.selectionStart:null;
-  main.innerHTML = `<div class="ot-cab"><h1>En taller</h1>${boton('nueva','+ Nueva orden','btn-primary')}</div>
+  main.innerHTML = `<div class="ot-cab"><h1>En taller</h1><div class="fc-acciones"><button class="btn-ghost" data-mis-fichas>Mis fichas</button>${boton('nueva','+ Nueva orden','btn-primary')}</div></div>
     <div class="barra-ordenes"><label class="busca-servicio buscador-ot">Buscar en todas las órdenes
       <input id="buscar-ot" type="search" placeholder="Placa, cliente, teléfono o vehículo" value="${esc(busqueda)}"></label>
     <div class="pill-row ot-filtros">${['Activas','Listas','Cerradas'].map((s,i)=>
       boton(i,s+' · '+vistas[i].length,'pill'+(filtro===i?' active':''))).join('')}</div></div>
     <div class="ot-grid"></div>`;
+  main.querySelector('[data-mis-fichas]').onclick=gestionarFichas;
   const entrada=main.querySelector('#buscar-ot');
   const cont=main.querySelector('.ot-grid');
   function listar() {
@@ -180,6 +183,7 @@ export function abrirOrden(o) {
     ${historialPlaca(o)}
     <div class="ot-cab">${insignia(o.estado)}${editable?boton('estado','Cambiar estado'):''}</div>
     ${totales(o)}
+    ${compatible(o,true,S.usuario)?'<button class="btn-ghost full fc-acceso" data-ficha>Ficha de servicio</button>':''}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
     <div class="ot-cab"><h3>Servicios</h3>${editable?boton('servicio','+ Agregar'):''}</div>
     ${items.map(x=>`<div class="line ${x.anulado?'texto-anulado':''}"><span>${esc(x.concepto)} × ${esc(x.cantidad)}
@@ -196,6 +200,11 @@ export function abrirOrden(o) {
       boton('cancelar','Cancelar orden','btn-ghost anular')):''}
     <div class="ot-cab"><h3>Bitácora</h3>${editable?boton('nota','+ Avance'):''}</div>
     ${[...(o.bitacora || [])].reverse().map(x=>fila(x.texto,x.hora,dmy(x.fecha)+' · '+x.perfil)).join('')}`);
+  const ficha=d.querySelector('[data-ficha]');
+  if(ficha)ficha.onclick=()=>abrirFicha(o,true,()=>{
+    const actual=S.ordenes.find(x=>x.id===o.id);
+    if(actual)abrirOrden(actual);else d.close();
+  });
   d.querySelectorAll('[data-visita]').forEach(b=>b.onclick=()=>{
     const visita=S.ordenes.find(x=>x.id===b.dataset.visita);
     if(visita) abrirOrden(visita);

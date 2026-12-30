@@ -1,3 +1,5 @@
+import { compatible } from './ficha-modelo.js';
+import { abrirFicha, gestionarFichas } from './fichas.js';
 import { volverConsulta } from './consulta.js';
 import { moverDia, lunes } from './jornadas.js';
 import { tituloTrabajo, iconoUI } from './vistas.js';
@@ -76,7 +78,7 @@ function ficha(r,ot,dia) {
     <div class="reg-estado"><span class="chip ${anulado?'':'chip-soft'}">${esc(estado(r))}</span>
       <small>${esc(r.pago)}</small></div>
     <b class="reg-monto">${q(r.monto)}</b>
-    <div class="reg-acciones">${ot?boton('ot',esc(ot.codigo)):''}
+    <div class="reg-acciones">${compatible(r,false,S.usuario)?boton('ficha','Ficha de servicio'):''}${ot?boton('ot',esc(ot.codigo)):''}
       ${corregible(r)?boton('editar','Editar'):''}${cobrable(r)?boton('cobrar','Cobrar'):''}${anulable(r)?boton('anular','Anular','anular'):''}</div>
     ${anulado?`<div class="texto-anulado">${esc(auditoria(r) || 'Anulado')}</div>`:''}
   </article>`;
@@ -99,8 +101,8 @@ export function renderRegistros(main) {
   const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
   const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
   const cursor=foco==='buscar' ? document.activeElement.selectionStart : null;
-  main.innerHTML=`<div class="ot-cab"><h1>Registros</h1>
-    ${puedeVerFinanzas()?`<button id="csv" class="btn-ghost">${iconoUI('exportar')}Exportar CSV</button>`:''}</div>
+  main.innerHTML=`<div class="ot-cab"><h1>Registros</h1><div class="fc-acciones"><button class="btn-ghost" data-mis-fichas>Mis fichas</button>
+    ${puedeVerFinanzas()?`<button id="csv" class="btn-ghost">${iconoUI('exportar')}Exportar CSV</button>`:''}</div></div>
     <section class="card registros">
     ${f.jornada?'<p class="jc-abono">Registros y cobros del '+esc(dmy(f.desde))+' · Importes originales</p>':''}
     <div class="atajos-reg" role="group" aria-label="Fecha de registro">
@@ -119,6 +121,7 @@ export function renderRegistros(main) {
     </form>
     <div class="reg-cuenta"><span role="status"></span><button class="btn-ghost-sm">Limpiar filtros</button></div>
     <div id="lista-reg"></div><button class="btn-ghost" id="siguiente">Ver más</button></section>`;
+  main.querySelector('[data-mis-fichas]').onclick=gestionarFichas;
   const form=main.querySelector('#filtros');
   const lista=main.querySelector('#lista-reg');
   const siguiente=main.querySelector('#siguiente');
@@ -166,6 +169,7 @@ export function renderRegistros(main) {
     if (!b) return;
     const r=datos.find(x=>x.id===b.closest('[data-reg]').dataset.reg);
     if (!r) return;
+    if(b.dataset.accion==='ficha') abrirFicha(r);
     if(b.dataset.accion==='editar') editar(r);
     if(b.dataset.accion==='abono') quitarAbono(r,b.dataset.abono);
     if(b.dataset.accion==='anular') solicitarAnulacion(r);

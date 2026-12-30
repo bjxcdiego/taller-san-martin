@@ -65,7 +65,7 @@ export function contenido(datos){
   return {
     folio:[dia,numero?'N.º '+numero:''].filter(Boolean).join(' · '),
     html:`<div class="portada">
-      <div class="escena">${paisaje()}${ilustracion(datos.tipo,datos.color)}</div>
+      <div class="escena">${paisaje()}${datos.mostrarIlustracion===false?"":ilustracion(datos.tipo,datos.color)}</div>
       <div class="datos"><div class="etiqueta">Vehículo atendido</div><h1>${titulo}</h1>
       ${identidad?'<div class="modelo">'+identidad+'</div>':''}
       ${km(datos.kilometraje)?'<div class="km">'+icono('odo')+km(datos.kilometraje)+'</div>':''}</div>

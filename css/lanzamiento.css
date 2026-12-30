@@ -65,7 +65,7 @@ img.marca-oscura,img.marca-tinta,[data-tema=oscuro] img.marca-color {display:non
 @media print {
  .topbar-mob,.bottom-nav,.sidebar-desk,.selector-tema,#nueva-version {display:none!important}
  .main-view {margin:0!important;padding:0!important}
- .main-view:before {content:"";display:block;width:42mm;height:23mm;background:url(../assets/logo-mono.svg?v=1.0.0) center/contain no-repeat;print-color-adjust:exact}
+ .main-view:before {content:"";display:block;width:42mm;height:23mm;background:url(../assets/logo-mono.svg?v=2.0.0-b2) center/contain no-repeat;print-color-adjust:exact}
 }
 
 /* Acceso directo y selección de varios servicios */

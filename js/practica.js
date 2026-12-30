@@ -73,7 +73,17 @@ export async function onAuthChange(callback) {
       esperado,contado:auto?null:esperado+diferencia,diferencia:auto?null:diferencia,
       ...(auto?{automatico:true}:{}),revision:1,anulado:false,historial:[]});
   });
-  almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:0});
+  const autor={perfil:'Práctica',uid:sesion,fecha,hora:'09:00'};
+  almacen.set('ordenes/ejemploFicha',{codigo:'OT-001',cliente:'Cliente de ejemplo',telefono:'00000000',
+    placa:'P-123ABC',vehiculo:'Toyota Hilux 2020',motivo:'Ruido en el escape',
+    estado:'Listo',ingreso:fecha,fechaTrabajo:fecha,creadoPorUid:sesion,responsable:autor.perfil,
+    total:350,pagado:0,saldo:350,revision:4,
+    items:['Cambio de silenciador','Revisión de uniones'].map((concepto,i)=>({
+      id:'demo'+i,concepto,cantidad:1,monto:i?50:300,nota:'Ejemplo interno',creadoPorUid:sesion,perfil:autor.perfil,fecha})),
+    bitacora:[{...autor,texto:'Orden de práctica para preparar una ficha'}]});
+  const ejemplo=almacen.get('registros/ejemplo0');
+  Object.assign(ejemplo,{modelo:'Honda CR-V 2018',placa:'P-456DEF'});
+  almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:1});
   await callback({uid:sesion});
 }
 export function logout(){location.replace('./');}
