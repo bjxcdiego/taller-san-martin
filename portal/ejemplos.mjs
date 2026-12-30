@@ -1,0 +1,28 @@
+// Datos ficticios exclusivos de la demostración. Nunca importar órdenes completas.
+export const ejemplos = [
+ { ejemplo:'Mantenimiento', tipo:'sedan', color:'plata', vehiculo:'Toyota Corolla', modelo:2017,
+   placaFinal:'ABC', numero:'0248', fecha:'2026-12-30', kilometraje:85000,
+   trabajos:[{titulo:'Cambio de aceite',detalle:'Aceite sintético 5W-30'},{titulo:'Cambio de filtro de aceite'},{titulo:'Revisión de niveles',detalle:'Aceite y refrigerante en nivel adecuado.'}],
+   repuestos:[{nombre:'Filtro de aceite',cantidad:1, referencia:'DEMO-12'}],
+   proximo:{titulo:'Próximo cambio de aceite',kilometraje:90000, fecha:'2027-06-30'} },
+ { ejemplo:'Escape',tipo:'pickup',color:'azul',vehiculo:'Toyota Hilux',modelo:2020,placaFinal:'DEF',
+   numero:'0247',fecha:'2026-12-29',
+   trabajos:[{titulo:'Cambio de silenciador',detalle:'Se sustituyó la sección trasera del escape.'},{titulo:'Prueba de fugas',detalle:'Se revisaron las uniones con el motor encendido.'}],
+   repuestos:[{nombre:'Silenciador trasero',cantidad:1},{nombre:'Soportes de goma',cantidad:2}],
+   recomendaciones:['Si vuelve a escuchar una vibración debajo del vehículo, comuníquese con el taller.'] },
+ { ejemplo:'Frenos',tipo:'suv',color:'rojo',vehiculo:'Honda CR-V',modelo:2018,placaFinal:'GHJ',numero:'0246',fecha:'2026-12-28',kilometraje:112460,
+   trabajos:[{titulo:'Cambio de pastillas delanteras'},{titulo:'Revisión de discos y limpieza de mordazas'}],
+   repuestos:[{nombre:'Juego de pastillas delanteras',cantidad:1,referencia:'DEMO-08'}],
+   recomendaciones:['Conserve esta ficha para la siguiente revisión.'],
+   proximo:{titulo:'Próxima revisión de frenos',fecha:'2027-03-28'} },
+ { ejemplo:'Pinchazo',tipo:'hatch',color:'verde',vehiculo:'Kia Picanto',numero:'0245',fecha:'2026-12-27',
+   trabajos:[{titulo:'Reparación de pinchazo',detalle:'Llanta trasera derecha. Se colocó un parche y se comprobó el sellado.'}] },
+ { ejemplo:'Mecánica',tipo:'panel',color:'blanco',vehiculo:'Hyundai H-1',modelo:2016,numero:'0244',fecha:'2026-12-26',kilometraje:148020,
+   trabajos:[{titulo:'Corrección de fuga de refrigerante'},{titulo:'Sustitución de manguera superior'},{titulo:'Prueba de presión'}],
+   repuestos:[{nombre:'Manguera de radiador',cantidad:1},{nombre:'Abrazaderas',cantidad:2}],
+   proximo:{titulo:'Revisión del sistema de enfriamiento',kilometraje:149000} },
+ { ejemplo:'Llantas',tipo:'camion',color:'naranja',vehiculo:'Isuzu NPR',modelo:2019,numero:'0243',fecha:'2026-12-24',placaFinal:'KLM',
+   trabajos:[{titulo:'Rotación de llantas'},{titulo:'Calibración',detalle:'Se ajustó la presión de las llantas de ambos ejes.'}] },
+ { ejemplo:'Motocicleta',tipo:'moto',color:'negro',vehiculo:'Honda CGL 125',modelo:2021,numero:'0242',fecha:'2026-12-23',
+   trabajos:[{titulo:'Cambio de tubo',detalle:'Rueda delantera.'}],repuestos:[{nombre:'Tubo para motocicleta',cantidad:1}] }
+];

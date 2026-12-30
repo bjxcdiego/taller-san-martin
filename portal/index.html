@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es-GT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#073247">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Ficha de servicio · Taller San Martín Multiservicios</title>
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body>
+  <aside id="prueba" aria-label="Controles de demostración">
+    <div class="banda">
+      <span class="marca-prueba">Vista de prueba</span>
+      <div class="select"><select aria-label="Ejemplo de servicio" id="ejemplo"></select></div>
+      <button id="personalizar" aria-haspopup="dialog"><span class="pintura"></span><span>Vehículo y color</span></button>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <img src="../assets/logo.svg" alt="Taller San Martín Multiservicios">
+      <div><b>Ficha de servicio</b><span id="folio"></span></div>
+    </header>
+    <article id="ficha"></article>
+    <footer>Vista de prueba con datos ficticios · Ilustración de referencia</footer>
+  </main>
+  <dialog id="selector" aria-labelledby="titulo-selector">
+    <div class="cabecera"><h2 id="titulo-selector">Vehículo y color</h2><button class="cerrar" aria-label="Cancelar">×</button></div>
+    <p>Prueba el diseño con otra carrocería. Solo cambia la ilustración.</p>
+    <div class="miniatura"></div>
+    <fieldset><legend>Tipo de vehículo</legend><div id="tipos"></div></fieldset>
+    <fieldset><legend>Color <span id="tono"></span></legend><div id="colores"></div></fieldset>
+    <div class="botonera"><button id="restablecer">Restablecer</button><button id="aplicar" class="principal">Aplicar</button></div>
+  </dialog>
+  <dialog id="aviso" aria-labelledby="titulo-aviso">
+    <h2 id="titulo-aviso"></h2><p></p>
+    <form method="dialog"><button class="principal">Entendido</button></form>
+  </dialog>
+  <noscript>Activa JavaScript para ver la ficha de ejemplo.</noscript>
+  <script type="module" src="demo.mjs"></script>
+</body>
+</html>
