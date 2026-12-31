@@ -1,3 +1,4 @@
+import { enlacesTaller } from './contacto.mjs';
 import { ilustracion } from './vehiculos.mjs';
 import { icono } from './iconos.mjs';
 
@@ -47,14 +48,19 @@ export function paisaje(){
     <path d="M17 282L168 278M347 274L511 270M603 268L660 266" stroke="#afccda77" stroke-width="4"/>
   </svg>`;
 }
-function contacto(){
-  const boton=(id,icon,nombre)=>`<button data-accion="${id}">${icono(icon)}${nombre}</button>`;
-  return `<section class="contacto"><h2>Contacta al taller</h2><p>¿Tienes alguna duda sobre el servicio?</p>
-    ${boton('whatsapp','whats','Escribir por WhatsApp')}
-    <div class="rutas">${boton('maps','maps','Google Maps')}${boton('waze','waze','Waze')}${boton('facebook','fb','Facebook')}</div></section>
-    <section class="opinion"><div class="etiqueta">${icono('star')}Deja una reseña</div>
-    <h2>¿Cómo fue tu experiencia?</h2><p>Elige dónde compartir tu opinión.</p>
-    <div class="redes">${boton('resena','google','Google')}${boton('recomendar','fb','Facebook')}</div></section>`;
+export function contacto(numero,simular=false){
+  const enlaces=enlacesTaller(numero);
+  function acceso(id,icon,nombre){
+    const interior=icono(icon)+nombre;
+    if(simular)return `<button type="button" data-accion="${id}">${interior}</button>`;
+    return `<a href="${txt(enlaces[id])}" data-accion="${id}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${interior}</a>`;
+  }
+  return `<section class="contacto externos" aria-label="Contacto y ubicación">
+    <h2>Contacto y ubicación</h2>
+    ${acceso('whatsapp','whats','Escribir por WhatsApp')}
+    <div class="rutas">${acceso('maps','maps','Google Maps')}${acceso('waze','waze','Waze')}</div>
+    ${enlaces.resena?acceso('resena','google','Dejar una reseña en Google'):''}
+  </section>`;
 }
 export function contenido(datos,{acciones=true}={}){
   const placa=/^[A-Z]{3}$/.test(datos.placaFinal)?'P••• '+datos.placaFinal:'';
@@ -72,6 +78,6 @@ export function contenido(datos,{acciones=true}={}){
     </div>
     <div class="columnas"><div class="grupo">${detalle(datos)}
       ${acciones?`<button class="principal guardar" data-accion="pdf">${icono('down')}Guardar en PDF</button>` : ''}
-      </div>${acciones?`<div class="grupo externos">${contacto()}</div>`:''}</div>`
+      </div>${acciones?`<div class="grupo externos">${contacto(datos.numero,true)}</div>`:''}</div>`
   };
 }

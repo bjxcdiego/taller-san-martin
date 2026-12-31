@@ -1,4 +1,4 @@
-# Portal de clientes · Bloque 4 en desarrollo
+# Portal de clientes · Bloque 5 en desarrollo
 
 La versión pública del taller sigue separada de esta rama. Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revisar las diferencias e integrar las adiciones de `firestore/firestore.rules` sin perder cambios externos. Probar con datos ficticios antes de habilitar el envío a clientes. La URL objetivo es `https://bjxcdiego.github.io/taller-san-martin/portal/`.
 
@@ -11,7 +11,13 @@ La versión pública del taller sigue separada de esta rama. Para el lanzamiento
 - Cada persona con el enlace completo puede abrir la ficha. Puede reenviarlo. Revisar los textos libres antes de compartir. No enviar el enlace a acortadores o servicios de analítica. Un enlace revocado deja de permitir nuevas consultas. No elimina copias ya descargadas o visibles.
 - Enlace listo → Mostrar código QR permite escanear o guardar un PNG. Quien reciba ese código tiene el mismo acceso que quien reciba el enlace.
 - El cliente puede usar Descargar PDF directamente en la ficha. El PDF incluye el QR para volver al portal y la fecha de vencimiento. La copia descargada se conserva aunque el enlace ya no funcione. Se ocultan los campos internos al preparar la ficha, antes de la publicación.
-- En práctica, Ver como cliente permite descargar un PDF de ejemplo. Los QR de práctica contienen texto de demostración sin un enlace real. Queda pendiente el bloque de contactos y reseñas.
+- En práctica, Ver como cliente permite descargar un PDF de ejemplo. Los QR de práctica contienen texto de demostración sin un enlace real.
+
+## Contacto y ubicación
+
+Los destinos públicos se configuran en `portal/contacto.mjs`. Para activar el botón de reseñas, completar `resena` con el vínculo HTTPS de Google para solicitar opiniones y publicar la actualización. Si falta el enlace o no es válido, el botón se oculta. No se solicita acceso a la cuenta de Google.
+
+El enlace de WhatsApp prepara una consulta con el folio, si tiene un formato reconocido. El cliente decide si la envía. Google Maps abre el establecimiento por su identificador y Waze usa las coordenadas del centro del código MCHX+73X de Bulevar Minerva. Confirmar la entrada vehicular antes del lanzamiento. La vista previa dentro del taller simula los botones sin abrir aplicaciones externas.
 
 ## Datos y límites
 

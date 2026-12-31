@@ -2,7 +2,7 @@
 import { identificador, abrir, duracion } from './sobre.mjs';
 import { descargar } from './descarga.mjs';
 import { icono } from './iconos.mjs';
-import { contenido } from './ficha.mjs';
+import { contenido, contacto } from './ficha.mjs';
 const raiz='https://firestore.googleapis.com/v1/projects/taller-san-martin/databases/(default)/documents/fichasPublicas/';
 const estado=document.querySelector('#estado'),articulo=document.querySelector('#ficha');
 const pie=document.querySelector('footer'),folio=document.querySelector('#folio');
@@ -52,7 +52,7 @@ async function cargar(){
     const fechaFin=new Date(vence).toLocaleDateString('es-GT',{timeZone:'America/Guatemala',dateStyle:'long'});
     const url='https://bjxcdiego.github.io/taller-san-martin/portal/#'+clave;
     articulo.insertAdjacentHTML('beforeend',`<button type="button" class="principal guardar" id="descargar">${icono('down')}Descargar PDF</button>
-      <p role="status" id="mensaje-pdf" class="guardar"></p>`);
+      <p role="status" id="mensaje-pdf" class="guardar"></p>${contacto(datos.numero)}`);
     const guardar=articulo.querySelector('#descargar'),mensaje=articulo.querySelector('#mensaje-pdf');
     guardar.onclick=()=>descargar(guardar,datos,{logo:document.querySelector('header img'),url,vence:fechaFin},texto=>mensaje.textContent=texto);
     pie.textContent='Enlace válido hasta el '+fechaFin+' · Comparte esta ficha solo con personas de confianza.';

@@ -54,10 +54,8 @@ el('aplicar').onclick=()=>{datos={...datos,...actual()};mostrar();selector.close
 const destinos={
   whatsapp:['WhatsApp','Abriría el chat del taller con una consulta sobre la ficha. Tú decides si envías el mensaje.'],
   maps:['Google Maps','Abriría la ruta al taller en Google Maps.'],
-  waze:['Waze','Abriría la navegación hasta la entrada del taller.'],
-  facebook:['Facebook','Abriría la página oficial del taller.'],
+  waze:['Waze','Abriría la navegación hasta el taller.'],
   resena:['Reseña en Google','Abriría el formulario de reseñas del taller en Google.'],
-  recomendar:['Recomendación en Facebook','Abriría las recomendaciones del taller en Facebook si están habilitadas.']
 };
 el('ficha').onclick=e=>{
   const id=e.target.closest('[data-accion]')?.dataset.accion;

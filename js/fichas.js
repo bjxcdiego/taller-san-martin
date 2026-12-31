@@ -9,7 +9,8 @@ import { ventana } from './dialogo.js';
 import { iniciarFicha, datosPublicos, sugerirTipo, huellaFuente, clavePlaca } from './ficha-modelo.js';
 import { aspecto, buscar, fuente, guardarBorrador, quitarBorrador, borradores } from './ficha-almacen.js';
 import { ilustracion, colores, tipos } from '../portal/vehiculos.mjs';
-import { contenido } from '../portal/ficha.mjs';
+import { mensajeConsulta } from '../portal/contacto.mjs';
+import { contenido, contacto } from '../portal/ficha.mjs';
 
 const aviso=practica?'Práctica · Los borradores se descartan al recargar.':'Borradores privados de tu cuenta.';
 const botones=(izq,der)=>`<div class="fc-pie"><button type="button" class="btn-ghost" data-atras>${izq}</button><button class="btn-primary" data-avanzar>${der}</button></div>`;
@@ -30,10 +31,24 @@ async function esperar(d,accion,mensaje){
 }
 function marco(dlg,datos){
   const vista=contenido(datos,{acciones:false});
-  dlg.querySelector('iframe').srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.0.0-b4">
+  const frame=dlg.querySelector('iframe');
+  frame.onload=()=>{
+    const bloque=frame.contentDocument?.querySelector('.contacto');
+    if(!bloque)return;
+    const estado=document.createElement('p');
+    estado.setAttribute('role','status');bloque.append(estado);
+    bloque.onclick=e=>{
+      const id=e.target.closest('button')?.dataset.accion;
+      if(!id)return;
+      estado.textContent=id==='whatsapp'?'Mensaje de ejemplo · '+mensajeConsulta(datos.numero):
+        'Vista previa · '+({maps:'Google Maps',waze:'Waze',resena:'Reseñas de Google'})[id];
+      estado.scrollIntoView({block:'nearest'});
+    };
+  };
+  frame.srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.0.0-b5">
     <style>body{color-scheme:light}main{padding:12px;max-width:760px}.columnas{grid-template-columns:minmax(0,1fr)}</style></head>
-    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.0.0-b4">
-    <div><b>Ficha de servicio</b><span>${esc(vista.folio)}</span></div></header><article>${vista.html}</article></main></body></html>`;
+    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.0.0-b5">
+    <div><b>Ficha de servicio</b><span>${esc(vista.folio)}</span></div></header><article>${vista.html}${contacto(datos.numero,true)}</article></main></body></html>`;
 }
 const visor='<iframe title="Ficha para el cliente" sandbox="allow-same-origin"></iframe>';
 function mostrarQR(c){
