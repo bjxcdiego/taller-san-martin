@@ -15,7 +15,7 @@ Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revi
 
 ## Contacto y ubicación
 
-Los destinos públicos se configuran en `portal/contacto.mjs`. Para activar el botón de reseñas, completar `resena` con el vínculo HTTPS de Google para solicitar opiniones y publicar la actualización. Si falta el enlace o no es válido, el botón se oculta. No se solicita acceso a la cuenta de Google.
+Los destinos públicos se configuran en `portal/contacto.mjs`. El botón «Dejar una reseña en Google» utiliza el vínculo del taller configurado en `resena`. Se abre en otra pestaña sin incluir datos del trabajo, el folio ni la dirección de la ficha. Si falta el enlace o no es válido, el botón se oculta. No se solicita acceso a la cuenta de Google.
 
 El enlace de WhatsApp prepara una consulta con el folio, si tiene un formato reconocido. El cliente decide si la envía. Google Maps abre el establecimiento por su identificador y Waze usa las coordenadas del centro del código MCHX+73X de Bulevar Minerva. La vista previa dentro del taller simula los botones sin abrir aplicaciones externas.
 
