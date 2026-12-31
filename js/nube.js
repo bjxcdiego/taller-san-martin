@@ -19,7 +19,7 @@ import {
   persistentMultipleTabManager,
   doc,
   getDoc,
-  getDocs,
+  getDocs, getDocsFromServer,
   setDoc,
   addDoc,
   updateDoc,
@@ -88,7 +88,7 @@ export function onAuthChange(callback) {
 export {
   doc,
   getDoc,
-  getDocs,
+  getDocs, getDocsFromServer,
   setDoc,
   addDoc,
   updateDoc,

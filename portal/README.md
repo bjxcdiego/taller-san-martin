@@ -1,22 +1,26 @@
-# Portal de clientes · bloque 1
+# Portal de clientes · Bloque 3 en desarrollo
 
-La página de este directorio es una demostración con ejemplos ficticios. Se sirve por HTTP desde la raíz del repositorio y se abre en /portal/. No inicia sesión ni pide datos a Firestore. No se debe desplegar la raíz del repositorio como portal de clientes.
+La versión pública del taller sigue separada de esta rama. Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revisar las diferencias e integrar las adiciones de `firestore/firestore.rules` sin perder cambios externos. Probar con datos ficticios antes de habilitar el envío a clientes. La URL objetivo es `https://bjxcdiego.github.io/taller-san-martin/portal/`.
 
-Desde la raíz, con Node 24, se puede crear una copia portátil fuera del repositorio y verificar el componente.
+## Uso
 
-```sh
-node portal/empaquetar.mjs ../Ficha-Taller-B1.html
-node --test tests/portal.test.mjs
-```
+- En taller → Ver orden → Ficha de servicio. Disponible para órdenes listas o entregadas. También se puede entrar desde un trabajo independiente en Registros.
+- Guardar borrador conserva una edición privada de la cuenta. Los borradores se sincronizan entre dispositivos con Firestore y admiten escrituras pendientes. El modo de práctica usa memoria y descarta todo al recargar.
+- Vista previa → Crear enlace para el cliente → Crear enlace. Cada enlace es una copia independiente de la selección confirmada. No se envía automáticamente. Crear un enlace no reemplaza otros ni guarda cambios del borrador.
+- En Mis fichas se puede volver a compartir o desactivar cada enlace. Los operadores gestionan los suyos y las cuentas de dueño y administración pueden desactivar cualquiera. Solo los enlaces y sus controles requieren conexión en este flujo, además de la eliminación de borradores.
+- Cada persona con el enlace completo puede abrir la ficha. Puede reenviarlo. Revisar los textos libres antes de compartir. No enviar el enlace a acortadores o servicios de analítica. Un enlace revocado deja de permitir nuevas consultas. No elimina copias ya descargadas o visibles.
+- Los botones para PDF y contactos se reservan para los bloques siguientes.
 
-Los selectores superiores y los mensajes de los botones pertenecen a la demostración. Cambiar el servicio restablece la ilustración. Cambiar la ilustración mantiene los datos del ejemplo. El botón de PDF usa la impresión del navegador y el estilo A4 de portal.css.
+## Datos y límites
 
-## Integración posterior
+Los borradores se almacenan en `usuarios/{uid}/borradoresFicha`. Las reglas comprueban autor, origen y versión. El taller conserva los controles privados en `fichasControl`. Cifrado y clave se generan en el navegador con Web Crypto y AES-GCM. La URL usa un fragmento con la clave. La consulta del portal solo envía el identificador derivado mediante SHA-256. La clave también se conserva en el control privado para poder volver a compartir el enlace desde otra sesión autorizada.
 
-La función contenido de ficha.mjs recibe una ficha destinada al cliente y devuelve el folio en texto y el contenido visual. La función ilustracion de vehiculos.mjs acepta las claves de tipos y colores. La ilustración representa la carrocería, independientemente de la marca y modelo reales.
+El portal pide una única ficha cifrada de `fichasPublicas` mediante REST, sin sesión del taller y sin caché de datos. Las reglas rechazan listados, cambios del contenido publicado, accesos transcurridos 90 días desde la hora del servidor y consultas de trabajos anulados o de órdenes que ya no sean aptas. El plazo se cuenta desde la creación, sin renovación al abrirlo. La caducidad bloquea la lectura, no borra automáticamente los documentos. Desactivar elimina el contenido cifrado y la clave, conserva el control con autor y fecha de baja e impide reactivar el mismo enlace.
 
-- Requeridos para integrar una ficha real, número, fecha local AAAA-MM-DD, vehículo y lista de trabajos con título. Los nombres de las propiedades y los ejemplos están en ejemplos.mjs.
-- Opcionales, año en modelo, tres letras finales de placa para vehículo particular, kilometraje, detalle de cada trabajo, repuestos, recomendaciones y proximo. El siguiente mantenimiento admite distancia, fecha o ambas. Las recomendaciones y los intervalos solo se muestran cuando los indica el taller.
-- No incluir órdenes completas ni notas internas en una ficha compartida. La selección de campos públicos debe realizarse antes de guardar o transmitir los datos. En este bloque no se implementaron permisos ni almacenamiento.
-- Sustituir demo.mjs, quitar la banda de prueba, el selector y el pie de demostración al integrar la versión para clientes. Revisar los mensajes de enlaces caducados y anulados en el bloque 3.
-- Quedan pendientes el PDF descargable y el QR del bloque 4, además de los destinos reales del bloque 5.
+La selección de datos ocurre en el cliente del taller. Las reglas no inspeccionan el texto cifrado. El taller debe comprobar los campos visibles. El portal vuelve a consultar al recuperar el foco de la pestaña. El cliente puede guardar una copia antes de una baja.
+
+## Pruebas sin tocar producción
+
+Desde la raíz, con Node 24, ejecutar `node --test tests/*.test.mjs`. Para verificar permisos instalar las dependencias de desarrollo con `npm install --prefix firestore`. Iniciar el emulador de Firestore en 127.0.0.1 puerto 8199 para el proyecto ficticio demo-sanmartin y ejecutar `npm test --prefix firestore`. Este ensayo vacía exclusivamente la base local de ese proyecto de prueba.
+
+Al servir la raíz por HTTP local, abrir `/?practica=1` para el flujo simulado. La página `/portal/demo.html` conserva la muestra visual del bloque 1. La ruta `/portal/` sin fragmento muestra el aviso de ficha no disponible. No usar datos reales en demostraciones.

@@ -56,7 +56,7 @@ function contacto(){
     <h2>¿Cómo fue tu experiencia?</h2><p>Elige dónde compartir tu opinión.</p>
     <div class="redes">${boton('resena','google','Google')}${boton('recomendar','fb','Facebook')}</div></section>`;
 }
-export function contenido(datos){
+export function contenido(datos,{acciones=true}={}){
   const placa=/^[A-Z]{3}$/.test(datos.placaFinal)?'P••• '+datos.placaFinal:'';
   const modelo=Number.isInteger(datos.modelo)?datos.modelo:'';
   const identidad=[modelo,placa].filter(Boolean).join(' <span>·</span> ');
@@ -71,7 +71,7 @@ export function contenido(datos){
       ${km(datos.kilometraje)?'<div class="km">'+icono('odo')+km(datos.kilometraje)+'</div>':''}</div>
     </div>
     <div class="columnas"><div class="grupo">${detalle(datos)}
-      <button class="principal guardar" data-accion="pdf">${icono('down')}Guardar en PDF</button>
-      </div><div class="grupo externos">${contacto()}</div></div>`
+      ${acciones?`<button class="principal guardar" data-accion="pdf">${icono('down')}Guardar en PDF</button>` : ''}
+      </div>${acciones?`<div class="grupo externos">${contacto()}</div>`:''}</div>`
   };
 }

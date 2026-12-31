@@ -1,3 +1,4 @@
+import { iniciarBorradores } from './ficha-almacen.js';
 import { limpiarConsultas } from './consulta.js';
 import { practica } from './modo.js';
 import { iniciarCola, sincronizar, sinRed } from './pendientes.js';
@@ -395,6 +396,7 @@ function init() {
     document.querySelector?.('#orden-modal')?.remove();
     if($('cuenta').open) $('cuenta').close();
     reiniciarEstadoSesion();
+    iniciarBorradores();
     $('pendientes-locales').hidden=true;
     resetFormulario(false);
     $('main-view').removeAttribute?.('data-filtro-caja');
@@ -430,6 +432,7 @@ function init() {
       S.user = user;
 
       iniciarSincronizacion();
+      iniciarBorradores();
     } catch (err) {
       if(!S.conectado||sinRed(err)) {
         $('load-error').textContent='Conéctate para verificar esta cuenta y vuelve a intentarlo. Los pendientes siguen en este dispositivo.';

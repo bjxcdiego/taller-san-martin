@@ -5,39 +5,29 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#073247">
   <meta name="referrer" content="no-referrer">
-  <meta name="robots" content="noindex,nofollow">
-  <title>Ficha de servicio · Taller San Martín Multiservicios</title>
-  <link rel="stylesheet" href="portal.css">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://firestore.googleapis.com; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ficha de servicio · Taller San Martín</title>
+  <link rel="stylesheet" href="portal.css?v=2.0.0-b3">
+  <style>
+    main{max-width:760px;margin:auto}#estado{margin:30px auto;background:white;border-radius:20px;padding:26px;line-height:1.55}
+    #estado h1{font-size:1.5rem;margin:0;color:#073247}#estado p{margin:12px 0}
+    #estado [hidden],main [hidden]{display:none!important}.columnas{grid-template-columns:minmax(0,1fr)}
+    footer{line-height:1.6}
+  </style>
 </head>
 <body>
-  <aside id="prueba" aria-label="Controles de demostración">
-    <div class="banda">
-      <span class="marca-prueba">Vista de prueba</span>
-      <div class="select"><select aria-label="Ejemplo de servicio" id="ejemplo"></select></div>
-      <button id="personalizar" aria-haspopup="dialog"><span class="pintura"></span><span>Vehículo y color</span></button>
-    </div>
-  </aside>
   <main>
-    <header>
-      <img src="../assets/logo.svg" alt="Taller San Martín Multiservicios">
-      <div><b>Ficha de servicio</b><span id="folio"></span></div>
-    </header>
+    <header><img src="../assets/logo.svg?v=2.0.0-b3" alt="Taller San Martín Multiservicios">
+      <div><b>Ficha de servicio</b><span id="folio"></span></div></header>
+    <section id="estado" role="status">
+      <h1>Consultando tu ficha…</h1><p></p>
+      <button class="principal" hidden>Volver a intentar</button>
+      <noscript>Abre este enlace en un navegador con JavaScript habilitado.</noscript>
+    </section>
     <article id="ficha"></article>
-    <footer>Vista de prueba con datos ficticios · Ilustración de referencia</footer>
+    <footer hidden></footer>
   </main>
-  <dialog id="selector" aria-labelledby="titulo-selector">
-    <div class="cabecera"><h2 id="titulo-selector">Vehículo y color</h2><button class="cerrar" aria-label="Cancelar">×</button></div>
-    <p>Prueba el diseño con otra carrocería. Solo cambia la ilustración.</p>
-    <div class="miniatura"></div>
-    <fieldset><legend>Tipo de vehículo</legend><div id="tipos"></div></fieldset>
-    <fieldset><legend>Color <span id="tono"></span></legend><div id="colores"></div></fieldset>
-    <div class="botonera"><button id="restablecer">Restablecer</button><button id="aplicar" class="principal">Aplicar</button></div>
-  </dialog>
-  <dialog id="aviso" aria-labelledby="titulo-aviso">
-    <h2 id="titulo-aviso"></h2><p></p>
-    <form method="dialog"><button class="principal">Entendido</button></form>
-  </dialog>
-  <noscript>Activa JavaScript para ver la ficha de ejemplo.</noscript>
-  <script type="module" src="demo.mjs"></script>
+  <script type="module" src="cliente.mjs"></script>
 </body>
 </html>

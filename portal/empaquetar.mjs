@@ -6,7 +6,7 @@ const fuente='data:font/woff2;base64,'+leer('../assets/dm-sans.woff2','base64');
 const css=leer('portal.css').replace('../assets/dm-sans.woff2',fuente);
 const js=['vehiculos','iconos','ejemplos','ficha','demo'].map(n=>
   leer(n+'.mjs').replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
-const pagina=leer('index.html').replace('../assets/logo.svg',logo)
+const pagina=leer('demo.html').replace('../assets/logo.svg',logo)
   .replace('<link rel="stylesheet" href="portal.css">',()=>'<style>'+css+'</style>')
   .replace('<script type="module" src="demo.mjs"></script>',()=>'<script type="module">'+js+'</script>')
   .replace('</head>',()=>'<!-- '+leer('../assets/DM-Sans-LICENSE.txt').replaceAll('--','—')+' -->\n</head>');

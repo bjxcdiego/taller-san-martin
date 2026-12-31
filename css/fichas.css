@@ -50,3 +50,13 @@
   .fc-editor .fc-auto{padding:8px}
   .fc-auto .fc-razon{font-size:12px}
 }
+.fc-envio{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere}
+.fc-envio p,.fc-envio small{margin:0;line-height:1.55}
+.fc-envio input{width:100%;min-width:0}
+.fc-envio small,.fc-envio .btn-ghost-sm{color:var(--text-muted)}
+.fc-envio button,.fc-preview button{min-height:44px}
+.fc-envio .fc-baja{color:var(--danger,#bd3228)}
+.fc-item b{overflow-wrap:anywhere}
+.fc-preview iframe{height:max(200px,calc(92dvh - 235px))}
+.ot-modal[aria-busy=true] button{cursor:wait;opacity:.6}
+@media(max-width:540px){.fc-preview iframe{height:max(180px,calc(100dvh - 237px))}}
