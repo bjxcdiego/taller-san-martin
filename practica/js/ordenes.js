@@ -183,7 +183,7 @@ export function abrirOrden(o) {
     ${historialPlaca(o)}
     <div class="ot-cab">${insignia(o.estado)}${editable?boton('estado','Cambiar estado'):''}</div>
     ${totales(o)}
-    ${compatible(o,true,S.usuario)?'<button class="btn-ghost full fc-acceso" data-ficha>Ficha de servicio</button>':''}
+    ${compatible(o,true,S.usuario)?`<button type="button" class="btn-ghost fc-acceso" data-ficha>${iconoUI('detalle')}<span>Preparar ficha de servicio</span></button>`:''}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
     <div class="ot-cab"><h3>Servicios</h3>${editable?boton('servicio','+ Agregar'):''}</div>
     ${items.map(x=>`<div class="line ${x.anulado?'texto-anulado':''}"><span>${esc(x.concepto)} × ${esc(x.cantidad)}
