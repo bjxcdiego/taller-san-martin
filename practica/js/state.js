@@ -99,8 +99,13 @@ export function movimientos() {
   return [...S.registros, ...movimientosOrdenes(S.ordenes)];
 }
 
+// Las colecciones se reemplazan en cada cambio de Firestore. El día también
+// forma parte de la clave para dispositivos que pasan la noche con la app abierta.
+let ultimoResumen;
 export function resumenHoy() {
   const hoy = hoyISO();
+  if(ultimoResumen?.dia===hoy&&ultimoResumen.registros===S.registros&&ultimoResumen.ordenes===S.ordenes)
+    return ultimoResumen.valor;
   const r = {
     n: 0, I: 0, P: 0, np: 0, G: 0, Rt: 0,
     efI: 0, efG: 0, efR: 0, tr: 0, tj: 0, late: 0
@@ -160,7 +165,9 @@ export function resumenHoy() {
     return ka.localeCompare(kb);
   });
 
-  return { r, registrosHoy, pendientes };
+  const valor={r,registrosHoy,pendientes};
+  ultimoResumen={dia:hoy,registros:S.registros,ordenes:S.ordenes,valor};
+  return valor;
 }
 
 /* =================== AUTORIZACIÓN (/usuarios/{uid}) =================== */
@@ -218,10 +225,49 @@ export function reiniciarEstadoSesion() {
   S.config = { ...CONFIG_DEFECTO };
   S.catalogo = [];
   S.gastosFijos = [];
+  ultimoResumen=null;
   S.registros = [];
   S.ordenes = [];
   S.cierres = [];
   S.pendientes = [];
+}
+
+// Una lista por suscripción. Se conserva el orden cronológico y se reemplaza
+// la referencia de la lista únicamente cuando cambia su contenido.
+const ordenHistorial={
+  registros:r=>`${r.fecha||''} ${r.hora||''} ${String(r.correlativo||0).padStart(6,'0')}`,
+  cierres:r=>`${r.fecha||''} ${r.hora||''}`,
+  ordenes:o=>Number(String(o.codigo||o.id).replace(/\D/g,''))||0
+};
+export function historialOrdenado(tipo){
+  const clave=ordenHistorial[tipo],claves=new WeakMap();
+  let lista;
+  function convertir(doc){
+    const fila={...doc.data(),id:doc.id};
+    claves.set(fila,clave(fila));
+    return fila;
+  }
+  function comparar(a,b){
+    const x=claves.get(a),y=claves.get(b);
+    return (tipo==='ordenes'?y-x:y.localeCompare(x)) || (a.id<b.id?-1:a.id>b.id?1:0);
+  }
+  return snap=>{
+    if(!lista||!snap.docChanges)return lista=snap.docs.map(convertir).sort(comparar);
+    const cambios=snap.docChanges();
+    if(!cambios.length)return lista;
+    if(cambios.length>Math.max(32,lista.length/3))return lista=snap.docs.map(convertir).sort(comparar);
+    const ids=new Set(cambios.map(c=>c.doc.id));
+    const altas=cambios.filter(c=>c.type!=='removed').map(c=>convertir(c.doc)).sort(comparar);
+    const resultado=[];
+    let i=0;
+    for(const fila of lista){
+      if(ids.has(fila.id))continue;
+      while(i<altas.length&&comparar(altas[i],fila)<0)resultado.push(altas[i++]);
+      resultado.push(fila);
+    }
+    while(i<altas.length)resultado.push(altas[i++]);
+    return lista=resultado;
+  };
 }
 
 export function iniciarSincronizacion() {
@@ -288,55 +334,13 @@ export function iniciarSincronizacion() {
     )
   );
 
-  // 5) Registros (caja diaria e historial)
-  unsubs.push(
-    onSnapshot(
-      collection(db, 'registros'),
-      (snap) => {
-        S.registros = snap.docs
-          .map((d) => ({ ...d.data(), id: d.id }))
-          .sort((a, b) => {
-            const ka = `${a.fecha || ''} ${a.hora || ''} ${String(a.correlativo || 0).padStart(6, '0')}`;
-            const kb = `${b.fecha || ''} ${b.hora || ''} ${String(b.correlativo || 0).padStart(6, '0')}`;
-            return kb.localeCompare(ka);
-          });
-        marcarLista('registros');
-      },
-      onErr('registros')
-    )
-  );
-
-  // 6) Órdenes de trabajo (En taller)
-  unsubs.push(
-    onSnapshot(
-      collection(db, 'ordenes'),
-      (snap) => {
-        S.ordenes = snap.docs
-          .map((d) => ({ ...d.data(), id: d.id }))
-          .sort((a, b) => {
-            const na = Number(String(a.codigo || a.id).replace(/\D/g, '')) || 0;
-            const nb = Number(String(b.codigo || b.id).replace(/\D/g, '')) || 0;
-            return nb - na;
-          });
-        marcarLista('ordenes');
-      },
-      onErr('ordenes')
-    )
-  );
-
-  // 7) Cierres de caja
-  unsubs.push(
-    onSnapshot(
-      collection(db, 'cierres'),
-      (snap) => {
-        S.cierres = snap.docs
-          .map((d) => ({ ...d.data(), id: d.id }))
-          .sort((a, b) => `${b.fecha || ''} ${b.hora || ''}`.localeCompare(`${a.fecha || ''} ${a.hora || ''}`));
-        marcarLista('cierres');
-      },
-      onErr('cierres')
-    )
-  );
+  for(const nombre of ['registros','ordenes','cierres']){
+    const actualizar=historialOrdenado(nombre);
+    unsubs.push(onSnapshot(collection(db,nombre),snap=>{
+      S[nombre]=actualizar(snap);
+      marcarLista(nombre);
+    },onErr(nombre)));
+  }
 }
 
 /* =================== SEMILLA INICIAL (SOLO ADMIN) =================== */

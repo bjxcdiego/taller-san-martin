@@ -33,15 +33,26 @@ export async function publicar(d,orden,f,base){
   });
   return {...control,id,creado:Date.now()};
 }
-export async function enlaces(){
-  const uid=S.user?.uid;
-  if(!uid||uid!==S.usuario?.uid||!S.usuario.activo)throw Error('Sesión cerrada');
-  if(practica)return [...demo].map(([id,v])=>({...v.control,id})).reverse();
-  let consulta=collection(db,coleccion);
-  if(!['dueno','admin'].includes(S.usuario.rol))consulta=fb.query(consulta,fb.where('creadoPorUid','==',uid));
+export const tamPagina=12;
+export async function enlaces(cursor=null){
+  const usuario=S.usuario,uid=S.user?.uid;
+  if(!uid||uid!==usuario?.uid||!usuario.activo)throw Error('Sesión cerrada');
+  if(practica){
+    const ids=[...demo.keys()].reverse();
+    const inicio=cursor?ids.indexOf(cursor)+1:0;
+    const items=ids.slice(inicio,inicio+tamPagina).map(id=>({...demo.get(id).control,id}));
+    return {items,siguiente:inicio+items.length<ids.length?items.at(-1).id:null};
+  }
+  const filtros=[];
+  if(!['dueno','admin'].includes(usuario.rol))filtros.push(fb.where('creadoPorUid','==',uid));
+  filtros.push(fb.orderBy('creado','desc'));
+  // El documento completo conserva el desempate por ID si dos fechas coinciden.
+  if(cursor)filtros.push(fb.startAfter(cursor));
+  const consulta=fb.query(collection(db,coleccion),...filtros,fb.limit(tamPagina+1));
   const snap=await fb.getDocsFromServer(consulta);
-  if(S.user?.uid!==uid)throw Error('Sesión cerrada');
-  return snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>vencimiento(b)-vencimiento(a));
+  if(S.user?.uid!==uid||S.usuario!==usuario||!usuario.activo)throw Error('Sesión cerrada');
+  const docs=snap.docs.slice(0,tamPagina);
+  return {items:docs.map(d=>({...d.data(),id:d.id})),siguiente:snap.size>tamPagina?docs.at(-1):null};
 }
 export async function revocar(c){
   if(practica){

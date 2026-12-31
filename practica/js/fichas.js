@@ -1,11 +1,11 @@
-import { publicar, enlaces, revocar, verEjemplo, enlace, fin, vencimiento } from './ficha-enlaces.js';
+import { publicar, enlaces, tamPagina, revocar, verEjemplo, enlace, fin, vencimiento } from './ficha-enlaces.js';
 import { DIAS } from '../portal/sobre.mjs';
 import { esc, toast, dmy } from './utils.js';
 import { S } from './state.js';
 import { practica } from './modo.js';
 import { ventana } from './dialogo.js';
 import { iniciarFicha, datosPublicos, sugerirTipo, huellaFuente, clavePlaca } from './ficha-modelo.js';
-import { aspecto, buscar, fuente, guardarBorrador, quitarBorrador, borradores } from './ficha-almacen.js';
+import { aspecto, buscar, fuente, guardarBorrador, quitarBorrador, borradores, prepararBorradores } from './ficha-almacen.js';
 import { ilustracion, colores, tipos } from '../portal/vehiculos.mjs';
 import { mensajeConsulta } from '../portal/contacto.mjs';
 import { contenido, contacto } from '../portal/ficha.mjs';
@@ -111,43 +111,69 @@ function desactivar(d,c){
   esperar(d,async()=>{await revocar(c);if(d.isConnected)gestionarFichas()},
     'No pudimos confirmar la baja. Revisa tu conexión y vuelve a consultar Mis fichas.');
 }
-async function mostrarEnlaces(div){
-  div.innerHTML='<small>Consultando enlaces…</small>';
+function paginar(div,pagina,hayMas,cambiar){
+  if(!pagina&&!hayMas)return;
+  const nav=document.createElement('div');
+  nav.className='fc-paginas';
+  nav.innerHTML=(pagina?btn('Anterior','data-prev'):'')+'<small>Página '+(pagina+1)+'</small>'+
+    (hayMas?btn('Siguiente','data-next'):'');
+  div.append(nav);
+  nav.onclick=e=>{
+    if(!e.target.closest('button'))return;
+    cambiar(pagina+(e.target.closest('[data-next]')?1:-1));
+    div.previousElementSibling?.scrollIntoView({block:'start'});
+  };
+}
+async function mostrarEnlaces(div,cursores=[null],pagina=0){
+  div.innerHTML='<small role="status">Consultando enlaces…</small>';
   try{
-    const items=await enlaces();
-    if(!div.isConnected)return;
+    const {items,siguiente}=await enlaces(cursores[pagina]);
+    if(!div.isConnected||!div.closest('dialog')?.open)return;
+    if(siguiente)cursores[pagina+1]=siguiente;
     div.innerHTML=items.map((c,i)=>{
       const orden=c.origen==='ordenes',original=fuente(c.fuente,orden);
       const nombre=original?(orden?original.codigo:'R-'+original.correlativo)+' · '+((orden?original.vehiculo:original.modelo)||original.concepto||'Vehículo'):'Trabajo no disponible';
       const vencido=vencimiento(c)<=Date.now();
       const estado=c.baja?'Desactivado':vencido?'Vencido':!original?'Sin acceso':'Válido hasta el '+fin(c);
-      return `<div class="fc-item"><b>${esc(nombre)}</b><small>${esc(estado)}</small><div>
+      return `<div class="fc-item"><b>${esc(nombre)}</b><small>${esc(new Date(c.creado?.toMillis?.()??c.creado).toLocaleDateString('es-GT',{timeZone:'America/Guatemala'}))} · <span>${esc(estado)}</span></small><div>
         ${!c.baja&&!vencido&&original?btn(practica?'Ver enlace':'Compartir','data-abrir-link="'+i+'"'):''}
         ${!c.baja?btn('Desactivar','data-desactivar="'+i+'"'):''}</div></div>`;
     }).join('')||'<p>Aún no has creado enlaces.</p>';
     div.querySelectorAll('[data-abrir-link]').forEach(b=>b.onclick=()=>compartir(items[b.dataset.abrirLink]));
     div.querySelectorAll('[data-desactivar]').forEach(b=>b.onclick=()=>desactivar(div.closest('dialog'),items[b.dataset.desactivar]));
+    paginar(div,pagina,!!siguiente,n=>mostrarEnlaces(div,cursores,n));
   }catch{
     div.innerHTML='<p>No pudimos consultar los enlaces. Revisa la conexión y los permisos.</p>'+btn('Reintentar','data-reintentar');
-    div.querySelector('button').onclick=()=>mostrarEnlaces(div);
+    div.querySelector('button').onclick=()=>mostrarEnlaces(div,cursores,pagina);
   }
 }
 
 export function gestionarFichas(){
-  let lista,mensaje=aviso;
-  try {lista=borradores()} catch {lista=[];mensaje=sinAlmacen}
-  const d=ventana('Mis fichas',`<h3>Enlaces para clientes</h3><div data-enlaces></div><h3>Borradores</h3><p class="muted-sm">${mensaje}</p>
+  const d=ventana('Mis fichas','<h3>Enlaces para clientes</h3><div data-enlaces></div><h3>Borradores</h3><div data-borradores></div>');
+  mostrarEnlaces(d.querySelector('[data-enlaces]'));
+  const div=d.querySelector('[data-borradores]');
+  div.innerHTML='<small role="status">Consultando borradores…</small>';
+  Promise.resolve(prepararBorradores()).then(()=>{if(div.isConnected&&d.open)mostrarBorradores(div,0)});
+}
+function mostrarBorradores(div,pagina){
+  const d=div.closest('dialog');
+  let datos;
+  try{datos=borradores(pagina*tamPagina,tamPagina)}
+  catch{div.textContent=sinAlmacen;return}
+  const {items:lista,total}=datos;
+  if(!lista.length&&pagina)return mostrarBorradores(div,pagina-1);
+  div.innerHTML=`<p class="muted-sm">${aviso}</p>
     ${lista.map(({datos:f,vigente,pendiente},i)=>`<div class="fc-item">
     <b>${esc(f.numero)} · ${esc(f.vehiculo||'Vehículo')}</b>
     <small>${esc(dmy(f.fecha))} · ${vigente?(pendiente?'Sincronización pendiente':'Borrador'):'El original cambió o ya no está disponible'}</small>
     <div>${vigente?btn('Abrir','data-abrir="'+i+'"'):''}${btn('Quitar borrador','data-quitar="'+i+'"')}</div>
-    </div>`).join('')||'<p>Aún no hay borradores. Abre «Ficha de servicio» en un trabajo o una orden lista o entregada.</p>'}`);
-  mostrarEnlaces(d.querySelector('[data-enlaces]'));
-  d.querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>{
+    </div>`).join('')||'<p>Aún no hay borradores. Abre «Ficha de servicio» en un trabajo o una orden lista o entregada.</p>'}`;
+  paginar(div,pagina,total>(pagina+1)*tamPagina,n=>mostrarBorradores(div,n));
+  div.querySelectorAll('[data-abrir]').forEach(b=>b.onclick=()=>{
     const item=lista[b.dataset.abrir];
     abrirFicha(item.original,item.orden,gestionarFichas);
   });
-  d.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=()=>{
+  div.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=()=>{
     if(!confirm('¿Quitar este borrador de tu cuenta? El trabajo y los enlaces se conservan.'))return;
     const item=lista[b.dataset.quitar];
     esperar(d,async()=>{await quitarBorrador(item);if(d.isConnected)gestionarFichas()},'No se pudo quitar. Revisa tu conexión y vuelve a abrir Mis fichas.')
@@ -164,7 +190,15 @@ function detalle(t,i){
     <input aria-label="Trabajo ${i+1}" value="${esc(t.titulo)}" required maxlength="160">
     <input aria-label="Detalle ${i+1}" maxlength="240" value="${esc(t.detalle)}" placeholder="Detalle para el cliente (opcional)"></div>`;
 }
-export function abrirFicha(original,orden=false,volver){
+export async function abrirFicha(original,orden=false,volver){
+  const sesion=S.user,origen=document.activeElement;
+  const carga=prepararBorradores();
+  if(carga){
+    const espera=setTimeout(()=>toast('Consultando borradores…'),350);
+    await carga;
+    clearTimeout(espera);
+    if(sesion!==S.user||!origen?.isConnected||origen.closest('dialog:not([open])'))return;
+  }
   const d=fuente(original.id,orden);
   if(!d)return toast('Este trabajo ya no está disponible.');
   const base=huellaFuente(d,orden),uid=S.user.uid;
