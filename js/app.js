@@ -77,6 +77,44 @@ const modulosDinamicos = {
 const cacheModulos = {};
 let versionVista = 0;
 
+// Preparar el código no consulta datos ni dibuja secciones ocultas.
+const cargas = new Map();
+function prepararVista(tab) {
+  const meta = modulosDinamicos[tab];
+  if (!cargas.has(tab)) {
+    const carga = import(meta.ruta).then(mod => cacheModulos[tab] = mod[meta.fn])
+      .finally(() => cargas.delete(tab));
+    cargas.set(tab, carga);
+  }
+  return cargas.get(tab);
+}
+let programado = false;
+function anticiparVistas() {
+  if (programado || navigator.connection?.saveData) return;
+  programado = true;
+  const preparar = () => {
+    programado = false;
+    if (!S.user || !S.usuario || !S.cargado || document.hidden) return;
+    for (const {id} of tabsPermitidas()) {
+      if (modulosDinamicos[id] && !cacheModulos[id]) {
+        // Una descarga fallida en segundo plano se reintentará al abrir la sección.
+        prepararVista(id).catch(() => {});
+      }
+    }
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(preparar, {timeout: 700});
+  else window.setTimeout(preparar, 60);
+}
+
+// Las cantidades cambian al recibir datos, no al pulsar otra pestaña.
+function marcarPestana() {
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    const activa = btn.dataset.tab === S.tab;
+    btn.classList.toggle('active', activa);
+    btn.setAttribute('aria-current', activa ? 'page' : 'false');
+  });
+}
+
 /* =================== CONTROL DE PANTALLAS =================== */
 
 function mostrarPantalla(id) {
@@ -105,8 +143,9 @@ function renderNavegacion() {
     S.tab = tabs[0]?.id || 'reg';
   }
 
+  const cantidades = new Map(tabs.filter(t=>t.badge).map(t=>[t.id,t.badge()]));
   const navHtml = (items,movil=false) => items.map((t) => {
-    const count = typeof t.badge === 'function' ? t.badge() : 0;
+    const count = cantidades.get(t.id) || 0;
     return `
       <button type="button" aria-current="${S.tab === t.id ? 'page' : 'false'}" class="nav-btn ${S.tab === t.id ? 'active' : ''}" data-tab="${t.id}">
         <span class="nav-ico">
@@ -144,7 +183,7 @@ function renderNavegacion() {
         delete main.fondos;
       }
       S.tab = nueva;
-      renderNavegacion();
+      marcarPestana();
       renderVistaActiva();
       window.scrollTo({ top: 0, behavior: 'instant' });
     });
@@ -191,6 +230,10 @@ async function renderVistaActiva() {
   const version = ++versionVista;
   const main = $('main-view');
   if (!main) return;
+  if (main.inert) {
+    main.inert = false;
+    main.removeAttribute('aria-busy');
+  }
 
   if (S.tab === 'reg') {
     try {
@@ -202,25 +245,34 @@ async function renderVistaActiva() {
     return;
   }
 
-  const meta = modulosDinamicos[S.tab];
-  if (!meta) return;
-
-  // Si ya se cargó el módulo, renderiza directo
-  if (cacheModulos[S.tab]) {
-    cacheModulos[S.tab](main);
+  const tab = S.tab;
+  if (!modulosDinamicos[tab]) return;
+  if (cacheModulos[tab]) {
+    cacheModulos[tab](main);
     return;
   }
 
-  main.textContent = 'Cargando…';
+  // Mantener la vista anterior inactiva durante una espera breve evita un destello.
+  main.inert = true;
+  main.setAttribute('aria-busy','true');
+  const aviso = setTimeout(() => {
+    if (version === versionVista) main.textContent = 'Cargando…';
+  }, 160);
   try {
-    const mod = await import(meta.ruta);
-    if (version !== versionVista || !S.user) return;
-    cacheModulos[S.tab] = mod[meta.fn];
-    mod[meta.fn](main);
+    const render = await prepararVista(tab);
+    if (version !== versionVista || !S.user || S.tab !== tab) return;
+    main.inert = false;
+    render(main);
   } catch (error) {
     if (version !== versionVista) return;
     console.error(error);
     main.textContent = 'No se pudo abrir la sección. Intenta recargar la página.';
+  } finally {
+    clearTimeout(aviso);
+    if (version === versionVista) {
+      main.inert = false;
+      main.removeAttribute('aria-busy');
+    }
   }
 }
 
@@ -241,6 +293,7 @@ function actualizarInterfaz(origen = 'general') {
   if(origen==='listo' && !practica) iniciarCola();
   mostrarPantalla('app-shell');
   renderNavegacion();
+  if (origen === 'listo') anticiparVistas();
 
   // Evita re-renderizar un formulario si el usuario está escribiendo en otro cambio de fondo
   const focoEnInput =
@@ -374,7 +427,7 @@ function init() {
   $('main-view').addEventListener('consulta',async ({detail})=>{
     if(!S.usuario||!['hoy','hist','fin'].includes(detail.tab)||!tabsPermitidas().some(t=>t.id===detail.tab)) return;
     S.tab=detail.tab;
-    renderNavegacion();
+    marcarPestana();
     await renderVistaActiva();
     if(S.tab!==detail.tab) return;
     const lista=$('main-view').querySelector('.jc-lista');

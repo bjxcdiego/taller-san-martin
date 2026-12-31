@@ -21,6 +21,7 @@ const opciones = (lista,valor,titulo)=>`<option value="">${titulo}</option>`+
   lista.map(v=>`<option ${v===valor?'selected':''}>${esc(v)}</option>`).join('');
 const unir = (...campos)=>esc(campos.filter(Boolean).join(' · '));
 
+const busquedas=new WeakMap();
 export function filtrarRegistros(datos,f,ordenes=new Map()) {
   const busqueda=normalizar(f.buscar);
   return datos.filter(r=>{
@@ -33,8 +34,12 @@ export function filtrarRegistros(datos,f,ordenes=new Map()) {
         (f.pago && r.pago!==f.pago && !abonosActivos(r).some(a=>a.pago===f.pago)) || (f.estado && f.estado!=='Vigentes' && estado(r)!==f.estado)) return false;
     if (!busqueda) return true;
     const ot=ordenes.get(r.ordenId);
-    return [r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,r.monto,q(r.monto),...abonosActivos(r).map(a=>a.monto),...(r.lineas||[]).map(l=>l.concepto),autor(r),r.id,r.motivoAnulacion,r.recuperacion?.numero,r.recuperacion?.motivo,
-      ot?.codigo,ot?.cliente,ot?.placa,ot?.vehiculo].some(v=>normalizar(v).includes(busqueda));
+    const previa=busquedas.get(r);
+    if(previa&&previa.ot===ot)return previa.texto.includes(busqueda);
+    const texto=[r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,r.monto,q(r.monto),...abonosActivos(r).map(a=>a.monto),...(r.lineas||[]).map(l=>l.concepto),autor(r),r.id,r.motivoAnulacion,r.recuperacion?.numero,r.recuperacion?.motivo,
+      ot?.codigo,ot?.cliente,ot?.placa,ot?.vehiculo].map(normalizar).filter(Boolean).join('\n');
+    busquedas.set(r,{ot,texto});
+    return texto.includes(busqueda);
   });
 }
 
@@ -93,12 +98,14 @@ export function rangosRapidos(hoy=hoyISO()) {
     ['Semana anterior',moverDia(lunesActual,-7),moverDia(lunesActual,-1)],['Este mes',inicio,hoy],['Mes anterior',desplazar(actual,-1)+'-01',ayer]];
 }
 
+const porOrden=new WeakMap(),porPerfil=new WeakMap();
 export function renderRegistros(main) {
   const rangos=rangosRapidos();
   const f=main.filtrosRegistro ??= {limite:40};
   if(f.atajo!=null) [,f.desde,f.hasta]=rangos[f.atajo];
-  const ordenes=new Map(S.ordenes.map(o=>[o.id,o]));
-  const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
+  if(!porOrden.has(S.ordenes))porOrden.set(S.ordenes,new Map(S.ordenes.map(o=>[o.id,o])));
+  if(!porPerfil.has(S.registros))porPerfil.set(S.registros,[...new Set(S.registros.map(autor).filter(Boolean))].sort());
+  const ordenes=porOrden.get(S.ordenes),perfiles=porPerfil.get(S.registros);
   const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
   const cursor=foco==='buscar' ? document.activeElement.selectionStart : null;
   main.innerHTML=`<div class="ot-cab"><h1>Registros</h1><div class="fc-acciones"><button class="btn-ghost" data-mis-fichas>Mis fichas</button>

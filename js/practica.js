@@ -84,7 +84,44 @@ export async function onAuthChange(callback) {
   const ejemplo=almacen.get('registros/ejemplo0');
   Object.assign(ejemplo,{modelo:'Honda CR-V 2018',placa:'P-456DEF'});
   almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:1});
+  const historial=new URLSearchParams(location.search).get('historial')==='1';
+  if(historial)simularHistorial(fecha);
   await callback({uid:sesion});
+  if(historial)await simularFichas();
 }
 export function logout(){location.replace('./');}
 export function login(){throw Error('La práctica no usa cuentas.');}
+
+// Escenario opcional de volumen. Se crea solo en memoria, sin servicios externos.
+function simularHistorial(hoy){
+  const modelos=['Toyota Corolla','Honda CR-V','Toyota Hilux','Kia Picanto','Honda XR150'];
+  const trabajos=['Servicio de frenos','Revisión de escape','Cambio de aceite','Rotación de llantas'];
+  for(let i=0;i<4993;i++){
+    const fecha=moverDia(hoy,-5-Math.floor(i/12)),hora=String(7+i%12).padStart(2,'0')+':15';
+    const concepto=trabajos[i%4],monto=50+25*(i%6),modelo=modelos[i%5],placa='P-'+(100+i%900)+'TSM';
+    const r={fecha,fechaPago:fecha,hora,tipo:'Trabajo',estado:'Pagado',monto,concepto,modelo,placa,
+      cantidad:1,pago:'Efectivo',creadoPorUid:sesion,perfil:'Práctica',correlativo:5000-i};
+    if(i>=30&&i<78){
+      const codigo='OT-'+String(79-i).padStart(3,'0');
+      almacen.set('ordenes/'+codigo,{codigo,cliente:'Ejemplo '+codigo,telefono:'00000000',placa,
+        vehiculo:modelo,motivo:concepto,estado:'Entregado',ingreso:fecha,fechaTrabajo:fecha,entrega:fecha,
+        creadoPorUid:sesion,responsable:r.perfil,total:monto,pagado:monto,saldo:0,revision:1,
+        items:[{id:'pieza',concepto,cantidad:1,monto,perfil:r.perfil,fecha,creadoPorUid:sesion}],bitacora:[]});
+      r.ordenId=codigo;
+    }
+    almacen.set('registros/historial'+i,r);
+  }
+  almacen.set('config/contadores',{seqReg:5000,seqOt:49});
+}
+async function simularFichas(){
+  const {S}=await import('./state.js');
+  const {iniciarFicha,huellaFuente}=await import('./ficha-modelo.js');
+  const {guardarBorrador}=await import('./ficha-almacen.js');
+  const {publicar}=await import('./ficha-enlaces.js');
+  const ejemplos=S.registros.filter(r=>/^historial(\d|[12]\d)$/.test(r.id)).reverse();
+  for(const r of ejemplos){
+    const f=iniciarFicha(r,false);
+    await guardarBorrador(r,false,f,0);
+    await publicar(r,false,f,huellaFuente(r,false));
+  }
+}

@@ -21,7 +21,7 @@ registerHooks({load(url,ctx,next){
 }});
 const { S }=await import('../js/state.js');
 const { publicar, revocar, enlaces }=await import('../js/ficha-enlaces.js');
-const { iniciarBorradores,guardarBorrador,buscar,quitarBorrador }=await import('../js/ficha-almacen.js');
+const { iniciarBorradores,prepararBorradores,guardarBorrador,buscar,quitarBorrador }=await import('../js/ficha-almacen.js');
 const id='trabajo1',r={id,tipo:'Trabajo',creadoPorUid:'op',estado:'Pagado',concepto:'Escape',monto:250,
   modelo:'Hilux',fecha:'2026-12-30',nota:'INTERNA',cliente:'INTERNO',placa:'P123ABC'};
 const f=iniciarFicha(r,false);
@@ -45,6 +45,8 @@ try{
   });
   S.user={uid:'op'};S.usuario={uid:'op',activo:true,rol:'operador'};S.registros=[r];
   iniciarBorradores();
+  assert.throws(()=>buscar(r,false),/disponibles/);
+  await prepararBorradores();
   await esperar(()=>buscar(r,false).version===0);
   assert.ok(await guardarBorrador(r,false,f,0));
   await esperar(()=>buscar(r,false).version===1);
@@ -58,7 +60,7 @@ try{
   const sobre=(await leer(publica(anon,c.id))).data();
   assert.deepEqual(Object.keys(sobre).sort(),['creado','iv','texto','v']);
   assert.equal((await abrir(c.clave,sobre)).vehiculo,'Hilux');
-  assert.equal((await enlaces())[0].id,c.id);
+  assert.equal((await enlaces()).items[0].id,c.id);
   assert.ok((await leer(control(dueno,c.id))).exists());
   await denegar(leer(control(otro,c.id)));await denegar(leer(control(anon,c.id)));
   await denegar(leer(control(desactivado,c.id)));await denegar(leer(doc(anon,'registros',id)));
@@ -97,6 +99,29 @@ try{
   const baja=writeBatch(dueno);
   baja.update(control(dueno,otroId),{clave:'',baja:serverTimestamp(),por:'jefe'});
   baja.delete(publica(dueno,otroId));await baja.commit();
+  // Fechas idénticas en varios límites de página. El operador solo ve sus controles.
+  const ids=[];
+  await preparar(async base=>{
+    const lote=writeBatch(base),fecha=Timestamp.fromMillis(Date.now()+120000);
+    for(let i=0;i<40;i++){
+      const codigo=('demo'+i).padEnd(43,'x'),ajeno=i%5===0;
+      if(!ajeno)ids.push(codigo);
+      lote.set(control(base,codigo),{creadoPorUid:ajeno?'otro':'op',creado:fecha,baja:fecha,clave:'',por:'op',origen:'registros',fuente:id});
+    }
+    await lote.commit();
+  });
+  const vistos=[];
+  let cursor=null;
+  do{
+    const pagina=await enlaces(cursor);
+    assert.ok(pagina.items.length<=12);
+    assert.ok(pagina.items.every(c=>c.creadoPorUid==='op'));
+    vistos.push(...pagina.items.map(c=>c.id));cursor=pagina.siguiente;
+    assert.ok(vistos.length<100);
+  }while(cursor);
+  assert.equal(new Set(vistos).size,vistos.length);
+  assert.deepEqual(vistos.slice(0,ids.length),ids.sort().reverse());
+  console.log('Paginación por usuario y desempate de 32 controles correctos');
   console.log('OK · Publicación, lectura individual, borradores, baja y caducidad. Accesos bloqueados:',denegadas);
 }finally{
   S.user=null;iniciarBorradores();await env.cleanup();

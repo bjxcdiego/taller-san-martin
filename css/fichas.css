@@ -1,7 +1,9 @@
 .fc-acciones,.fc-item>div,.fc-pie,.fc-auto,.fc-fechas,.fc-pieza,.fc-pintura>div{display:flex;align-items:center;gap:9px}
 .fc-acciones,.fc-item>div{flex-wrap:wrap}
 .fc-acciones{justify-content:flex-end}
-.fc-acceso{margin:12px auto 0;background:var(--surface-2);color:var(--brand);font-weight:750}
+.ot-modal .fc-acceso{display:flex;align-items:center;justify-content:center;text-align:center;gap:9px;width:100%;min-height:48px;margin:0;padding:10px 12px;background:var(--cielo);border:1px solid var(--border-strong);border-radius:12px;color:var(--brand-2);font-size:16px;line-height:1.3;font-weight:750}
+.ot-modal .fc-acceso:is(:hover,:focus-visible){border-color:var(--brand-2)}
+.ot-modal .fc-acceso + [data-ot="cobro"]{margin-top:14px;min-height:48px}
 .fc-item{display:grid;gap:8px;border-bottom:1px solid var(--border);padding:14px 0}
 .fc-item small,.fc-editor small,.fc-ayuda,.fc-preview small,.fc-ref{color:var(--text-muted);font-size:14px}
 .fc-editor .fc-ref{font-weight:650}
@@ -65,3 +67,7 @@
 .fc-qr canvas{display:block;width:min(100%,345px,49dvh);height:auto;margin:auto;border:1px solid var(--border);border-radius:14px}
 .fc-qr small{color:var(--text-muted);font-size:14px;line-height:1.5}
 .fc-envio [data-qr]{color:var(--brand);background:var(--surface-2)}
+.fc-paginas{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:14px 0 20px}
+.fc-paginas small{color:var(--text-muted);font-variant-numeric:tabular-nums}
+.fc-paginas button{min-height:44px;padding-inline:10px}
+.ot-mas{display:block;margin:16px auto;min-height:44px}

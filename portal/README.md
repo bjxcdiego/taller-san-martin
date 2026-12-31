@@ -46,3 +46,13 @@ node_modules/.bin/esbuild pdf-entry.mjs --bundle --minify --format=esm --outfile
 ```
 
 Si cambia el dominio de despliegue, actualizar en conjunto la ruta en `js/ficha-enlaces.js`, `portal/cliente.mjs` y la validación de `portal/qr.mjs`. Verificar el escaneo con una ficha de prueba y confirmar que el fragmento del enlace permanece intacto.
+
+## Historial de la V2
+
+Antes de activar la V2 en cuentas reales, agregar el índice compuesto de `firestore/firestore.indexes.json` a los existentes en Firestore. No eliminar otros índices. Esperar a que esté habilitado y probar con un operador. El emulador comprueba las reglas pero no exige el índice compuesto.
+
+La lista de enlaces muestra 12 por página en orden de creación descendente y solicita como máximo 13 controles por consulta para detectar la siguiente página. El cursor conserva el identificador para desempatar fechas. No se descarga el contenido cifrado del cliente al recorrer la lista. La caducidad de 90 días restringe la lectura del enlace, sin purgar el historial.
+
+La primera consulta de fichas activa la sincronización de los borradores de la cuenta. La lista de borradores se divide en páginas localmente, conservando el acceso por trabajo y el recuerdo por placa. Caja y finanzas mantienen la lectura inicial completa de registros, órdenes y cierres. Tras la carga inicial se aplican los cambios de cada colección. No modificar en sitio las filas o listas recibidas, pues se reutilizan índices por referencia.
+
+El escenario opcional de práctica con `?historial=1` dentro de `/practica/` genera 5000 movimientos, 48 órdenes cerradas, una lista, 30 enlaces y 30 borradores ficticios. Los enlaces y QR no son válidos fuera de esa sesión. La práctica habitual conserva los ejemplos breves.
