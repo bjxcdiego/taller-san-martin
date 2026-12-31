@@ -80,6 +80,7 @@ if(practica) {
   document.documentElement.classList.add('es-practica');
   document.title='Práctica · Taller San Martín';
   porId('practicando').hidden=false;
+  document.querySelector('#cuenta .resumen-cambios').textContent='Los enlaces son simulados. Al recargar o salir se descartan los ejemplos y borradores.';
   porId('instalar').hidden=porId('abrir-practica').hidden=porId('btn-logout-desk').hidden=true;
   porId('salir-practica').onclick=()=>location.replace('./');
   porId('cuenta-salir').textContent='Salir de la práctica';

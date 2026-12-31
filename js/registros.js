@@ -1,3 +1,5 @@
+import { compatible } from './ficha-modelo.js';
+import { abrirFicha, gestionarFichas } from './fichas.js';
 import { volverConsulta } from './consulta.js';
 import { moverDia, lunes } from './jornadas.js';
 import { tituloTrabajo, iconoUI } from './vistas.js';
@@ -19,6 +21,7 @@ const opciones = (lista,valor,titulo)=>`<option value="">${titulo}</option>`+
   lista.map(v=>`<option ${v===valor?'selected':''}>${esc(v)}</option>`).join('');
 const unir = (...campos)=>esc(campos.filter(Boolean).join(' · '));
 
+const busquedas=new WeakMap();
 export function filtrarRegistros(datos,f,ordenes=new Map()) {
   const busqueda=normalizar(f.buscar);
   return datos.filter(r=>{
@@ -31,8 +34,12 @@ export function filtrarRegistros(datos,f,ordenes=new Map()) {
         (f.pago && r.pago!==f.pago && !abonosActivos(r).some(a=>a.pago===f.pago)) || (f.estado && f.estado!=='Vigentes' && estado(r)!==f.estado)) return false;
     if (!busqueda) return true;
     const ot=ordenes.get(r.ordenId);
-    return [r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,r.monto,q(r.monto),...abonosActivos(r).map(a=>a.monto),...(r.lineas||[]).map(l=>l.concepto),autor(r),r.id,r.motivoAnulacion,r.recuperacion?.numero,r.recuperacion?.motivo,
-      ot?.codigo,ot?.cliente,ot?.placa,ot?.vehiculo].some(v=>normalizar(v).includes(busqueda));
+    const previa=busquedas.get(r);
+    if(previa&&previa.ot===ot)return previa.texto.includes(busqueda);
+    const texto=[r.concepto,r.nota,r.placa,r.modelo,r.categoria,r.correlativo,r.monto,q(r.monto),...abonosActivos(r).map(a=>a.monto),...(r.lineas||[]).map(l=>l.concepto),autor(r),r.id,r.motivoAnulacion,r.recuperacion?.numero,r.recuperacion?.motivo,
+      ot?.codigo,ot?.cliente,ot?.placa,ot?.vehiculo].map(normalizar).filter(Boolean).join('\n');
+    busquedas.set(r,{ot,texto});
+    return texto.includes(busqueda);
   });
 }
 
@@ -76,7 +83,7 @@ function ficha(r,ot,dia) {
     <div class="reg-estado"><span class="chip ${anulado?'':'chip-soft'}">${esc(estado(r))}</span>
       <small>${esc(r.pago)}</small></div>
     <b class="reg-monto">${q(r.monto)}</b>
-    <div class="reg-acciones">${ot?boton('ot',esc(ot.codigo)):''}
+    <div class="reg-acciones">${compatible(r,false,S.usuario)?boton('ficha','Ficha de servicio'):''}${ot?boton('ot',esc(ot.codigo)):''}
       ${corregible(r)?boton('editar','Editar'):''}${cobrable(r)?boton('cobrar','Cobrar'):''}${anulable(r)?boton('anular','Anular','anular'):''}</div>
     ${anulado?`<div class="texto-anulado">${esc(auditoria(r) || 'Anulado')}</div>`:''}
   </article>`;
@@ -91,16 +98,18 @@ export function rangosRapidos(hoy=hoyISO()) {
     ['Semana anterior',moverDia(lunesActual,-7),moverDia(lunesActual,-1)],['Este mes',inicio,hoy],['Mes anterior',desplazar(actual,-1)+'-01',ayer]];
 }
 
+const porOrden=new WeakMap(),porPerfil=new WeakMap();
 export function renderRegistros(main) {
   const rangos=rangosRapidos();
   const f=main.filtrosRegistro ??= {limite:40};
   if(f.atajo!=null) [,f.desde,f.hasta]=rangos[f.atajo];
-  const ordenes=new Map(S.ordenes.map(o=>[o.id,o]));
-  const perfiles=[...new Set(S.registros.map(autor).filter(Boolean))].sort();
+  if(!porOrden.has(S.ordenes))porOrden.set(S.ordenes,new Map(S.ordenes.map(o=>[o.id,o])));
+  if(!porPerfil.has(S.registros))porPerfil.set(S.registros,[...new Set(S.registros.map(autor).filter(Boolean))].sort());
+  const ordenes=porOrden.get(S.ordenes),perfiles=porPerfil.get(S.registros);
   const foco=main.contains(document.activeElement) ? document.activeElement.name : '';
   const cursor=foco==='buscar' ? document.activeElement.selectionStart : null;
-  main.innerHTML=`<div class="ot-cab"><h1>Registros</h1>
-    ${puedeVerFinanzas()?`<button id="csv" class="btn-ghost">${iconoUI('exportar')}Exportar CSV</button>`:''}</div>
+  main.innerHTML=`<div class="ot-cab"><h1>Registros</h1><div class="fc-acciones"><button class="btn-ghost" data-mis-fichas>Mis fichas</button>
+    ${puedeVerFinanzas()?`<button id="csv" class="btn-ghost">${iconoUI('exportar')}Exportar CSV</button>`:''}</div></div>
     <section class="card registros">
     ${f.jornada?'<p class="jc-abono">Registros y cobros del '+esc(dmy(f.desde))+' · Importes originales</p>':''}
     <div class="atajos-reg" role="group" aria-label="Fecha de registro">
@@ -119,6 +128,7 @@ export function renderRegistros(main) {
     </form>
     <div class="reg-cuenta"><span role="status"></span><button class="btn-ghost-sm">Limpiar filtros</button></div>
     <div id="lista-reg"></div><button class="btn-ghost" id="siguiente">Ver más</button></section>`;
+  main.querySelector('[data-mis-fichas]').onclick=gestionarFichas;
   const form=main.querySelector('#filtros');
   const lista=main.querySelector('#lista-reg');
   const siguiente=main.querySelector('#siguiente');
@@ -166,6 +176,7 @@ export function renderRegistros(main) {
     if (!b) return;
     const r=datos.find(x=>x.id===b.closest('[data-reg]').dataset.reg);
     if (!r) return;
+    if(b.dataset.accion==='ficha') abrirFicha(r);
     if(b.dataset.accion==='editar') editar(r);
     if(b.dataset.accion==='abono') quitarAbono(r,b.dataset.abono);
     if(b.dataset.accion==='anular') solicitarAnulacion(r);

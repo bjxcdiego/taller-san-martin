@@ -2,163 +2,17 @@
 <html lang="es-GT">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'none'; object-src 'none'">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#073247">
-  <script src="./js/tema.js?v=2.0.0"></script>
-  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <title>Taller San Martín · Control</title>
-
-  <link rel="apple-touch-icon" href="./assets/icono-192.png?v=1.0.0">
-  <link rel="icon" href="./assets/emblema.svg">
-  <link rel="stylesheet" href="./css/styles.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/taller.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/control.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/gestion.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/economia.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/identidad.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/lanzamiento.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/jornadas.css?v=2.0.0">
-  <link rel="stylesheet" href="./css/fichas.css?v=2.0.0-p3">
-  <script type="importmap">
-{
-  "imports": {
-    "./js/ficha-enlaces.js": "./js/ficha-enlaces.js?v=2.0.0-p3",
-    "./portal/sobre.mjs": "./portal/sobre.mjs?v=2.0.0",
-    "./portal/qr.mjs": "./portal/qr.mjs?v=2.0.0",
-    "./portal/vendor/qrcode.mjs": "./portal/vendor/qrcode.mjs?v=2.0.0",
-    "./portal/descarga.mjs": "./portal/descarga.mjs?v=2.0.0",
-    "./portal/vendor/pdf-lib.mjs": "./portal/vendor/pdf-lib.mjs?v=2.0.0",
-    "./js/ficha-modelo.js": "./js/ficha-modelo.js?v=2.0.0",
-    "./js/ficha-almacen.js": "./js/ficha-almacen.js?v=2.0.0-p3",
-    "./js/fichas.js": "./js/fichas.js?v=2.0.0-p3",
-    "./portal/contacto.mjs": "./portal/contacto.mjs?v=2.0.0-p4",
-    "./portal/ficha.mjs": "./portal/ficha.mjs?v=2.0.0",
-    "./portal/vehiculos.mjs": "./portal/vehiculos.mjs?v=2.0.0",
-    "./portal/iconos.mjs": "./portal/iconos.mjs?v=2.0.0",
-    "./js/servicios-orden.js": "./js/servicios-orden.js?v=2.0.0",
-    "./js/lote-orden.js": "./js/lote-orden.js?v=2.0.0",
-    "./js/modo.js": "./js/modo.js?v=2.0.0",
-    "./js/practica.js": "./js/practica.js?v=2.0.0-p3",
-    "./js/dispositivo.js": "./js/dispositivo.js?v=2.0.0",
-    "./js/situacion.js": "./js/situacion.js?v=2.0.0",
-    "./js/admin.js": "./js/admin.js?v=2.0.0",
-    "./js/anual.js": "./js/anual.js?v=2.0.0",
-    "./js/anulaciones.js": "./js/anulaciones.js?v=2.0.0",
-    "./js/app.js": "./js/app.js?v=2.0.0-p2",
-    "./js/consulta.js": "./js/consulta.js?v=2.0.0",
-    "./js/jornadas.js": "./js/jornadas.js?v=2.0.0",
-    "./js/historial-caja.js": "./js/historial-caja.js?v=2.0.0",
-    "./js/diario.js": "./js/diario.js?v=2.0.0",
-    "./js/arqueo.js": "./js/arqueo.js?v=2.0.0",
-    "./js/buscador.js": "./js/buscador.js?v=2.0.0",
-    "./js/cierres.js": "./js/cierres.js?v=2.0.0",
-    "./js/copias.js": "./js/copias.js?v=2.0.0",
-    "./js/recuperacion.js": "./js/recuperacion.js?v=2.0.0",
-    "./js/correcciones.js": "./js/correcciones.js?v=2.0.0",
-    "./js/detalle-mes.js": "./js/detalle-mes.js?v=2.0.0",
-    "./js/dialogo.js": "./js/dialogo.js?v=2.0.0",
-    "./js/fiados.js": "./js/fiados.js?v=2.0.0",
-    "./js/finanzas.js": "./js/finanzas.js?v=2.0.0",
-    "./js/firebase.js": "./js/firebase.js?v=2.0.0",
-    "./js/flujos.js": "./js/flujos.js?v=2.0.0",
-    "./js/gestion-datos.js": "./js/gestion-datos.js?v=2.0.0",
-    "./js/ilustraciones.js": "./js/ilustraciones.js?v=2.0.0",
-    "./js/negocio.js": "./js/negocio.js?v=2.0.0",
-    "./js/operacion.js": "./js/operacion.js?v=2.0.0",
-    "./js/orden-datos.js": "./js/orden-datos.js?v=2.0.0",
-    "./js/orden-modelo.js": "./js/orden-modelo.js?v=2.0.0",
-    "./js/ordenes.js": "./js/ordenes.js?v=2.0.0-p3",
-    "./js/pendientes.js": "./js/pendientes.js?v=2.0.0",
-    "./js/periodos.js": "./js/periodos.js?v=2.0.0",
-    "./js/registros.js": "./js/registros.js?v=2.0.0-p3",
-    "./js/secuencia.js": "./js/secuencia.js?v=2.0.0",
-    "./js/state.js": "./js/state.js?v=2.0.0-p3",
-    "./js/tarifas.js": "./js/tarifas.js?v=2.0.0",
-    "./js/tema.js": "./js/tema.js?v=2.0.0",
-    "./js/tesoreria.js": "./js/tesoreria.js?v=2.0.0",
-    "./js/utils.js": "./js/utils.js?v=2.0.0",
-    "./js/vistas.js": "./js/vistas.js?v=2.0.0"
-  }
-}
-  </script>
+  <meta name="referrer" content="no-referrer">
+  <title>Práctica · Taller San Martín</title>
 </head>
 <body>
-  <section id="view-loading" class="center-screen" role="status">
-    <div class="cargando"><img class="logo marca-color" src="./assets/logo.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-oscura" src="./assets/logo-neg.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-tinta" src="./assets/logo-mono.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><div class="loading-box"><div class="spinner"></div>Abriendo el taller…</div></div>
-    <noscript>Activa JavaScript para continuar.</noscript>
-  </section>
-  <section id="view-login" class="center-screen" hidden>
-    <form class="auth-card" id="form-login">
-      <div class="marca-login"><img class="logo marca-color" src="./assets/logo.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-oscura" src="./assets/logo-neg.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-tinta" src="./assets/logo-mono.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"></div>
-      <div class="login-campos">
-      <h1>Iniciar sesión</h1>
-      <div class="field"><label for="login-email">Correo electrónico</label>
-        <input required type="email" autocomplete="username" id="login-email"></div>
-      <div class="field"><label for="login-pass">Contraseña</label>
-        <input required type="password" autocomplete="current-password" id="login-pass"></div>
-      <p class="alert-err" id="login-err" role="alert" hidden></p>
-      <button class="btn-primary btn-lg full" id="login-btn">Entrar al taller</button>
-      <p class="version">Versión 2.0.0</p><div class="selector-tema" role="group" aria-label="Apariencia"></div><small hidden>El tema solo se aplicará en esta pestaña.</small></div>
-    </form>
-  </section>
-  <section id="view-error" class="center-screen" hidden>
-    <div class="auth-card"><h1>No se pudo abrir el taller</h1>
-      <p id="load-error" role="alert"></p>
-      <button type="button" id="retry" class="btn-primary full">Reintentar</button>
-      <button type="button" id="exit-error" class="btn-ghost" hidden>Cerrar sesión</button>
-    </div>
-  </section>
-  <div id="nueva-version" hidden role="status"><span id="resumen-version">Nueva versión disponible</span> <button id="actualizar-app">Actualizar</button><button id="posponer">Después</button></div>
-  <div class="app-shell" id="app-shell" hidden>
-    <div id="practicando" hidden><b>Práctica V2 · Datos ficticios</b><button id="salir-practica">Salir</button></div>
-    <header class="topbar-mob">
-      <img class="marca-movil marca-color" src="./assets/logo.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="marca-movil marca-oscura" src="./assets/logo-neg.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="marca-movil marca-tinta" src="./assets/logo-mono.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731">
-      <div class="topbar-right"><div id="mobile-admin"></div><span class="net-dot" id="net-status"></span>
-        <button id="btn-perfil-mob" class="perfil-chip-mob"></button></div>
-    </header>
-    <aside class="sidebar-desk">
-      <div class="side-brand"><img class="logo marca-color" src="./assets/logo.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-oscura" src="./assets/logo-neg.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"><img class="logo marca-tinta" src="./assets/logo-mono.svg?v=2.0.0" alt="Taller San Martín Multiservicios" width="1334" height="731"></div>
-      <nav id="side-nav" class="side-nav" aria-label="Secciones"></nav>
-      <div class="side-footer">
-        <div id="estado-red"></div>
-        <div class="selector-tema" role="group" aria-label="Apariencia"></div><small hidden>El tema solo se aplicará en esta pestaña.</small>
-        <button id="btn-perfil-desk" class="side-user-btn"><span id="side-user-info"></span></button>
-        <div class="salir"><button id="btn-logout-desk" class="side-logout">Cerrar sesión</button><small>v2.0.0</small></div>
-      </div>
-    </aside>
-    <main class="main-view">
-      <p id="connection" class="alert-err" role="status" hidden></p>
-      <button type="button" id="pendientes-locales" class="btn-ghost full" aria-live="polite" hidden></button>
-      <div id="main-view"></div>
-      <footer class="version">Taller San Martín · Versión 2.0.0</footer>
-    </main>
-    <nav id="bottom-nav" class="bottom-nav" aria-label="Secciones móviles"></nav>
-  </div>
-  <dialog id="cuenta" class="ot-modal" aria-labelledby="cuenta-nombre">
-    <div class="ot-cab"><h2 id="cuenta-nombre">Mi cuenta</h2><button class="btn-ghost-sm" id="cuenta-cerrar" aria-label="Cerrar">✕</button></div>
-    <h3>Apariencia</h3><div class="selector-tema" role="group" aria-label="Apariencia"></div><small hidden>El tema solo se aplicará en esta pestaña.</small>
-    <div class="opciones-app">
-      <button type="button" class="btn-ghost" id="instalar">Instalar aplicación</button>
-      <button type="button" class="btn-ghost" id="abrir-practica">Modo de práctica</button>
-    </div>
-    <p id="pasos-instalar" class="muted-sm" hidden></p>
-    <button class="btn-ghost full" id="cuenta-salir">Cerrar sesión</button>
-    <p class="version">Taller San Martín · Versión 2.0.0</p>
-    <p class="resumen-cambios">Prueba las fichas desde En taller o Registros. Los enlaces son simulados y se descartan al recargar.</p>
-  </dialog>
-  <div id="toast" class="toast" role="status"><span id="tmsg"></span>
-    <button class="toast-btn" id="undo" hidden>Deshacer</button></div>
-  <script type="module">
-    import('./js/dispositivo.js').catch(()=>console.warn('Instalación no disponible.'));
-    document.getElementById('retry').onclick = () => location.reload();
-    import('./js/app.js').catch(() => {
-      document.getElementById('view-loading').hidden = true;
-      document.getElementById('view-error').hidden = false;
-      document.getElementById('load-error').textContent =
-        'Comprueba tu conexión para cargar la aplicación e intenta de nuevo.';
-    });
+  <a href="../?practica=1">Abrir el modo de práctica</a>
+  <script>
+    // Conserva los accesos de la prueba anterior. Nunca acepta un destino ni un modo externos.
+    const historial = new URLSearchParams(location.search).get('historial') === '1';
+    location.replace(historial ? '../?practica=1&historial=1' : '../?practica=1');
   </script>
 </body>
 </html>

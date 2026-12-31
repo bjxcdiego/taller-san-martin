@@ -1,0 +1,442 @@
+rules_version = '2';
+
+// Ampliación V2 sobre las reglas 0.9.1 del taller.
+// usuarios/{uid}/borradoresFicha/{origen_id}: origen, fuente, base y datos (texto), actualizado (fecha), version (entero).
+// fichasControl/{id}: creadoPorUid, origen, fuente, clave, por (texto), creado y baja (fecha o baja nula).
+// fichasPublicas/{id}: v (1), iv y texto (base64url), creado (fecha). Inmutable. Vigencia de 90 días.
+// Solo las fichas cifradas admiten lectura individual sin sesión. El resto conserva sus permisos.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Taller San Martín 0.9.1. Roles definidos por el administrador.
+    function cuenta() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function autorizado() {
+      return request.auth != null && cuenta().activo == true
+        && cuenta().rol in ['admin','dueno','operador'];
+    }
+    function admin() {
+      return autorizado() && cuenta().rol == 'admin';
+    }
+    function gestion() {
+      return autorizado() && cuenta().rol in ['admin','dueno'];
+    }
+    function propio(d) {
+      return d.get('creadoPorUid','') == request.auth.uid;
+    }
+    function solo(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    function importe(v) {
+      return v is number && v > 0 && v <= 100000;
+    }
+    function porcentaje(v) {
+      return v is number && v >= 0 && v <= 1;
+    }
+    function agregaEvento(antes, despues) {
+      return antes is list && despues is list && despues.size() == antes.size() + 1
+        && despues == antes.concat([despues[antes.size()]])
+        && despues[antes.size()].uid == request.auth.uid;
+    }
+
+    function razon(s) {
+      return s is string && s.size() > 0 && s.size() <= 200;
+    }
+    // Solo cambia un elemento y los demás deben conservar su orden.
+    function reemplazo(a,b,antes,despues) {
+      return a.size() == b.size() && antes.size() == 1 && despues.size() == 1
+        && a.removeAll(antes) == b.removeAll(despues);
+    }
+    function baja(a,b,campo) {
+      let ant = a.removeAll(b);
+      let sig = b.removeAll(a);
+      return reemplazo(a,b,ant,sig) && !('baja' in ant[0])
+        && sig[0].diff(ant[0]).affectedKeys().hasOnly(['baja'])
+        && sig[0].baja.uid == request.auth.uid && razon(sig[0].baja[campo]);
+    }
+    function igualImporte(a,b) {
+      return a-b < 0.001 && b-a < 0.001;
+    }
+    function nuevoNumero(campo,numero) {
+      let ruta = /databases/$(database)/documents/config/contadores;
+      return getAfter(ruta).data[campo] == numero &&
+        ((!exists(ruta) && numero == 1) ||
+          (exists(ruta) && get(ruta).data.get(campo,0) + 1 == numero));
+    }
+    function sigRevision(d) {
+      return d.revision == resource.data.get('revision',0) + 1;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || admin();
+      allow list, create, update, delete: if admin();
+    }
+    match /perfiles/{id} {
+      allow read: if autorizado();
+      allow create, update, delete: if admin();
+    }
+
+    // El dueño edita solo parámetros del negocio. Los campos técnicos se conservan.
+    match /config/general {
+      function movimientoFondo(m) {
+        return importe(m.monto) && m.origen != m.destino
+          && m.origen in ['Caja','Banco','Reserva','Reinversión','Aporte']
+          && m.destino in ['Caja','Banco','Reserva','Reinversión'];
+      }
+      function fondo(d) {
+        let anterior = resource.data.get('fondos',[]);
+        return solo(['fondos','revisionFondos','actualizadoEn'])
+          && d.actualizadoEn == request.time
+          && d.revisionFondos == resource.data.get('revisionFondos',0) + 1
+          && ((agregaEvento(anterior,d.fondos) && movimientoFondo(d.fondos[anterior.size()]))
+            || baja(anterior,d.fondos,'nota'));
+      }
+      allow update: if gestion() && fondo(request.resource.data);
+      function ajustes(d) {
+        return porcentaje(d.impuestosPct) && porcentaje(d.reservaPct)
+          && porcentaje(d.reinversionPct) && porcentaje(d.comisionPct)
+          && d.reservaPct + d.reinversionPct <= 1
+          && d.fondoCajaSugerido is number && d.fondoCajaSugerido >= 0
+          && d.fondoCajaSugerido <= 100000
+          && d.metaReservaMeses is int && d.metaReservaMeses >= 1 && d.metaReservaMeses <= 120
+          && d.diasTrabajoMes is int && d.diasTrabajoMes >= 1 && d.diasTrabajoMes <= 31;
+      }
+      allow read: if autorizado();
+      allow create: if admin();
+      allow update: if admin() || (gestion()
+        && solo(['fondoCajaSugerido','comisionPct','impuestosPct','reservaPct',
+          'reinversionPct','diasTrabajoMes','metaReservaMeses','historialAjustes',
+          'revisionAjustes','actualizadoEn'])
+        && ajustes(request.resource.data)
+        && request.resource.data.revisionAjustes == resource.data.get('revisionAjustes',0) + 1
+        && agregaEvento(resource.data.get('historialAjustes',[]), request.resource.data.historialAjustes)
+        && request.resource.data.actualizadoEn == request.time);
+      allow delete: if false;
+    }
+    match /config/contadores {
+      allow read: if autorizado();
+      allow create: if admin() || (autorizado() && (
+        (request.resource.data.keys().hasOnly(['seqReg']) && request.resource.data.seqReg == 1)
+        || (request.resource.data.keys().hasOnly(['seqOt']) && request.resource.data.seqOt == 1)));
+      allow update: if autorizado() && (
+        (solo(['seqReg']) && request.resource.data.seqReg == resource.data.get('seqReg',0) + 1)
+        || (solo(['seqOt']) && request.resource.data.seqOt == resource.data.get('seqOt',0) + 1));
+      allow delete: if false;
+    }
+    match /config/{otro} {
+      allow read, create, update: if otro != 'general' && otro != 'contadores' && admin();
+    }
+
+    match /catalogo/{id} {
+      function nuevoServicio(d) {
+        return d.keys().hasOnly(['nombre','tipo','categoria','activo','orden','icono','rapido',
+          'precioSugerido','pideNota','creadoPorUid','creadoEn'])
+          && d.tipo == 'Servicio' && d.nombre is string && d.nombre.size() >= 2
+          && d.nombre.size() <= 70 && d.categoria is string && d.activo == true
+          && propio(d) && d.creadoEn == request.time && d.pideNota is bool
+          && ((d.rapido == true && importe(d.precioSugerido))
+            || (d.rapido == false && d.precioSugerido == 0));
+      }
+      allow read: if autorizado();
+      allow create: if admin() || (gestion() && nuevoServicio(request.resource.data));
+      allow update: if admin() || (gestion() && resource.data.tipo == 'Servicio' && (
+        (solo(['precioSugerido']) && resource.data.rapido == true
+          && resource.data.get('activo',true) == true && importe(request.resource.data.precioSugerido))
+        || (solo(['activo','modificadoPorUid','actualizadoEn'])
+          && request.resource.data.activo is bool
+          && request.resource.data.modificadoPorUid == request.auth.uid
+          && request.resource.data.actualizadoEn == request.time)));
+      allow delete: if false;
+    }
+
+    // Los sueldos solo se consultan desde gestión.
+    match /gastos_fijos/{id} {
+      function costo(d) {
+        let e = d.cambios[d.cambios.size()-1];
+        return e.mes is string && e.accion in ['mensual','real','quitar','pausar']
+          && e.monto is number && e.monto >= 0 && e.monto <= 1000000
+          && d.actualizadoEn == request.time;
+      }
+      allow read: if gestion();
+      allow create: if admin() || (gestion() && propio(request.resource.data)
+        && request.resource.data.revision == 1 && request.resource.data.activo == true
+        && request.resource.data.concepto is string && request.resource.data.categoria is string
+        && agregaEvento([],request.resource.data.cambios) && costo(request.resource.data));
+      function pagosValidos(a,b) {
+        return a == b || (agregaEvento(a,b) && importe(b[a.size()].monto)
+          && b[a.size()].pago in ['Efectivo','Transferencia']) || baja(a,b,'nota');
+      }
+      allow update: if gestion() && solo(['cambios','pagos','revision','actualizadoEn'])
+        && pagosValidos(resource.data.get('pagos',[]),request.resource.data.get('pagos',[]))
+        && request.resource.data.revision == resource.data.get('revision',0) + 1
+        && agregaEvento(resource.data.get('cambios',[]),request.resource.data.cambios)
+        && costo(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Registros originales, abonos y correcciones con historial.
+    match /registros/{id} {
+      function puedeCorregir(d) {
+        return gestion() || (propio(d) && d.tipo in ['Trabajo','Gasto']
+          && d.get('fijoId','') == '' && d.concepto != 'Retiro personal');
+      }
+      function enlaceOrden(d) {
+        let ruta = /databases/$(database)/documents/ordenes/$(d.ordenId);
+        let ot = getAfter(ruta).data;
+        let mov = ot.bitacora[ot.bitacora.size()-1];
+        return ot.actualizadoEn == request.time && mov.registroId == id && mov.uid == request.auth.uid
+          && igualImporte(ot.pagado-get(ruta).data.pagado,d.estado == 'Anulado' ? -d.monto : d.monto);
+      }
+      function vinculado(d) {
+        return d.tipo != 'Trabajo' || d.get('ordenId','') == '' || enlaceOrden(d);
+      }
+      function anulacion(d) {
+        return d.estado == 'Anulado' && d.estadoAnterior == resource.data.estado
+          && d.anuladoPorUid == request.auth.uid && d.anuladoEn == request.time
+          && d.motivoAnulacion is string && d.motivoAnulacion.size() > 0
+          && d.motivoAnulacion.size() <= 200 && vinculado(d)
+          && solo(['estado','estadoAnterior','motivoAnulacion','anuladoPorUid',
+            'anuladoPor','fechaAnulacion','horaAnulacion','anuladoEn']);
+      }
+      function abonoValido(a,b,d) {
+        return (agregaEvento(a,b) && resource.data.estado == 'Por cobrar'
+          && importe(b[a.size()].monto) && b[a.size()].monto <= d.monto
+          && b[a.size()].pago in ['Efectivo','Transferencia','Tarjeta']
+          && !('baja' in b[a.size()]))
+          || (baja(a,b,'motivo') && d.estado == 'Por cobrar');
+      }
+      function cobro(d) {
+        return solo(['estado','pago','fechaPago','horaPago','comision','cobradoPor',
+            'cobradoPorUid','cobradoEn','abonos','revision'])
+          && resource.data.tipo == 'Trabajo' && resource.data.get('ordenId','') == ''
+          && sigRevision(d) && d.comision is number && d.comision >= 0 && d.comision <= d.monto
+          && ((d.estado == 'Pagado' && d.pago in ['Efectivo','Transferencia','Tarjeta','Mixto']
+            && d.cobradoPorUid == request.auth.uid && d.cobradoEn == request.time)
+            || (d.estado == 'Por cobrar' && d.pago == 'Pendiente' && d.cobradoEn == null
+              && d.fechaPago == '' && d.cobradoPorUid == ''))
+          && abonoValido(resource.data.get('abonos',[]),d.abonos,d);
+      }
+      function corregir(d) {
+        let anteriores = resource.data.get('correcciones',[]);
+        return solo(['nota','placa','modelo','pago','monto','lineas','comision',
+            'tasaComision','correcciones','revision','actualizadoEn'])
+          && resource.data.get('ordenId','') == '' && resource.data.get('fijoId','') == ''
+          && sigRevision(d) && d.actualizadoEn == request.time && importe(d.monto)
+          && agregaEvento(anteriores,d.correcciones) && razon(d.correcciones[anteriores.size()].motivo)
+          && (solo(['nota','placa','modelo','correcciones','revision','actualizadoEn'])
+            || (resource.data.get('abonos',[]).size() == 0 && resource.data.get('cobradoPor','') == ''
+              && (d.pago == resource.data.pago || (d.estado != 'Por cobrar' &&
+                (d.pago in ['Efectivo','Transferencia'] || (d.tipo == 'Trabajo' && d.pago == 'Tarjeta'))))
+              && d.comision >= 0 && d.comision <= d.monto));
+      }
+      function movimiento(d,estado) {
+        return ((d.tipo == 'Trabajo' && ((estado == 'Pagado'
+              && d.pago in ['Efectivo','Transferencia','Tarjeta'])
+            || (estado == 'Por cobrar' && d.pago == 'Pendiente')))
+          || (estado == '—' && d.pago in ['Efectivo','Transferencia']
+            && ((d.tipo == 'Gasto' && d.concepto != 'Retiro personal')
+              || (d.tipo == 'Retiro' && gestion()))));
+      }
+      function nuevo(d) {
+        return importe(d.monto) && propio(d) && d.creadoEn == request.time
+          && d.correlativo is int && d.correlativo > 0 && nuevoNumero('seqReg',d.correlativo)
+          && vinculado(d)
+          && (d.get('fijoId','') == '' || (gestion() && d.tipo == 'Gasto'))
+          && d.get('idOperacion',id) == id && d.get('abonos',[]).size() == 0
+          && d.get('correcciones',[]).size() == 0
+          && (movimiento(d,d.estado) || (d.estado == 'Anulado' && d.guardadoLocal == true
+            && d.tipo in ['Trabajo','Gasto'] && d.anuladoPorUid == request.auth.uid
+            && razon(d.motivoAnulacion) && d.anuladoEn == request.time && movimiento(d,d.estadoAnterior)));
+      }
+      allow read: if autorizado();
+      allow create: if autorizado() && nuevo(request.resource.data);
+      allow update: if autorizado() && resource.data.estado != 'Anulado'
+        && puedeCorregir(resource.data)
+        && (anulacion(request.resource.data) || cobro(request.resource.data) || corregir(request.resource.data));
+      allow delete: if false;
+    }
+
+    // Órdenes compartidas entre los integrantes del taller.
+    match /ordenes/{id} {
+      function anulaItem(a,b) {
+        let ant = a.removeAll(b);
+        let sig = b.removeAll(a);
+        return reemplazo(a,b,ant,sig) && (gestion() || propio(ant[0]))
+          && !ant[0].get('anulado',false) && sig[0].anulado == true
+          && sig[0].anuladoPorUid == request.auth.uid && razon(sig[0].motivoAnulacion)
+          && sig[0].diff(ant[0]).affectedKeys().hasOnly(['anulado','motivoAnulacion',
+            'anuladoPorUid','anuladoPor','fechaAnulacion','horaAnulacion']);
+      }
+      function itemsValidos(a,b) {
+        return a == b || (b.size() == a.size()+1 && b == a.concat([b[a.size()]])
+          && propio(b[a.size()]) && importe(b[a.size()].monto))
+          || anulaItem(a,b);
+      }
+      function cambio(d) {
+        return (solo(['cliente','telefono','placa','vehiculo','motivo','bitacora','revision','actualizadoEn'])
+          && (gestion() || propio(resource.data)) && !(resource.data.estado in ['Entregado','Cancelada']))
+          || (solo(['estado','saldo','total','pagado','items','bitacora','revision',
+              'actualizadoEn','entrega','fechaTrabajo','cancelacion'])
+            && itemsValidos(resource.data.get('items',[]),d.items)
+            && (resource.data.estado != 'Entregado' ||
+              solo(['estado','saldo','pagado','bitacora','revision','actualizadoEn','cancelacion'])
+              && d.estado in ['Entregado','Cancelada']));
+      }
+      function pagoVinculado(d) {
+        let mov = d.bitacora[d.bitacora.size()-1];
+        let r = getAfter(/databases/$(database)/documents/registros/$(mov.registroId)).data;
+        return r.ordenId == id && r.tipo == 'Trabajo'
+          && ((r.estado == 'Pagado' && r.creadoEn == request.time && propio(r)
+            && igualImporte(d.pagado-resource.data.pagado,r.monto))
+          || (r.estado == 'Anulado' && r.anuladoEn == request.time && r.anuladoPorUid == request.auth.uid
+            && igualImporte(resource.data.pagado-d.pagado,r.monto)));
+      }
+      function valida(d) {
+        return d.estado in ['Recibido','Esp. repuesto','En proceso','Listo','Entregado','Cancelada']
+          && d.total is number && d.total >= 0 && d.pagado is number
+          && d.pagado >= 0 && d.pagado <= d.total && d.saldo is number && d.saldo >= 0
+          && (d.estado == 'Cancelada' ? d.saldo == 0 : igualImporte(d.saldo,d.total-d.pagado))
+          && d.actualizadoEn == request.time;
+      }
+      allow read: if autorizado();
+      allow create: if autorizado() && propio(request.resource.data)
+        && request.resource.data.estado == 'Recibido' && request.resource.data.revision == 1
+        && request.resource.data.items == [] && request.resource.data.total == 0
+        && agregaEvento([],request.resource.data.bitacora) && valida(request.resource.data);
+      allow update: if autorizado() && valida(request.resource.data)
+        && request.resource.data.revision == resource.data.get('revision',0) + 1
+        && cambio(request.resource.data)
+        && (request.resource.data.pagado == resource.data.pagado || pagoVinculado(request.resource.data))
+        && (request.resource.data.items != resource.data.items || request.resource.data.total == resource.data.total)
+        && agregaEvento(resource.data.get('bitacora',[]),request.resource.data.bitacora)
+        && (resource.data.estado != 'Cancelada'
+          || solo(['revision','actualizadoEn','bitacora']))
+        && (request.resource.data.estado != 'Cancelada' || resource.data.estado == 'Cancelada'
+          || (request.resource.data.pagado == 0 && (gestion()
+              || (propio(resource.data) && resource.data.estado != 'Entregado'))));
+      allow delete: if false;
+    }
+
+    match /cierres/{fecha} {
+      function valido(d) {
+        return d.fecha == fecha && d.contado is number && d.contado >= 0
+          && d.fondo is number && d.fondo >= 0 && d.historial is list
+          && d.actualizadoEn == request.time;
+      }
+      function anular(d) {
+        return resource.data.anulado == false && d.anulado == true
+          && d.anulacion.creadoPorUid == request.auth.uid && d.anulacion.motivo.size() > 0
+          && solo(['anulado','anulacion','revision','actualizadoEn']);
+      }
+      function corregir(d) {
+        return propio(d) && d.anulado == false
+          && (resource.data.anulado == true || d.motivo.size() > 0)
+          && d.historial.size() == resource.data.historial.size() + 1
+          && d.historial == resource.data.historial.concat([d.historial[resource.data.historial.size()]])
+          && d.historial[resource.data.historial.size()].diff(resource.data).affectedKeys().hasOnly(['historial']);
+      }
+      allow read: if autorizado();
+      allow create: if autorizado() && valido(request.resource.data)
+        && propio(request.resource.data) && request.resource.data.revision == 1
+        && request.resource.data.anulado == false && request.resource.data.historial.size() == 0;
+      allow update: if autorizado() && valido(request.resource.data)
+        && (gestion() || propio(resource.data) || resource.data.anulado == true)
+        && request.resource.data.revision == resource.data.revision + 1
+        && (anular(request.resource.data) || corregir(request.resource.data));
+      allow delete: if false;
+    }
+
+    // V2 · Un borrador privado por cuenta y trabajo. No forma parte del portal.
+    function origenFicha(d) {
+      return d.origen in ['ordenes','registros'] && d.fuente is string
+        && d.fuente.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function trabajoFicha(d) {
+      return get(/databases/$(database)/documents/$(d.origen)/$(d.fuente)).data;
+    }
+    function admiteFicha(tipo,t) {
+      return tipo == 'ordenes'
+        ? (t.estado in ['Listo','Entregado'] && t.items.size() > 0 && t.total > 0)
+        : (t.tipo == 'Trabajo' && t.estado in ['Pagado','Por cobrar']
+           && t.get('ordenId','') == '' && t.get('fijoId','') == ''
+           && !(t.get('clase','') in ['Abono','Anticipo','Saldo']));
+    }
+    function puedePreparar(d) {
+      let t = trabajoFicha(d);
+      return (gestion() || propio(t)) && admiteFicha(d.origen,t);
+    }
+    match /usuarios/{uid}/borradoresFicha/{id} {
+      function autor() {
+        return autorizado() && request.auth.uid == uid;
+      }
+      function borradorValido(d) {
+        return d.keys().hasOnly(['origen','fuente','base','datos','actualizado','version'])
+          && origenFicha(d) && id == d.origen + '_' + d.fuente
+          && d.base is string && d.base.size() <= 65536
+          && d.datos is string && d.datos.size() <= 65536
+          && d.actualizado == request.time && d.version is int && puedePreparar(d);
+      }
+      allow get, list, delete: if autor();
+      allow create: if autor() && borradorValido(request.resource.data) && request.resource.data.version == 1;
+      allow update: if autor() && borradorValido(request.resource.data)
+        && request.resource.data.version == resource.data.version + 1;
+    }
+
+    // Un control privado por enlace. Solo se admite su desactivación definitiva.
+    function rutaControl(id) {
+      return /databases/$(database)/documents/fichasControl/$(id);
+    }
+    function rutaPublica(id) {
+      return /databases/$(database)/documents/fichasPublicas/$(id);
+    }
+    function accesoControl(d) {
+      return autorizado() && (gestion() || propio(d));
+    }
+    function controlValido(id,d) {
+      return id.matches('^[A-Za-z0-9_-]{43}$')
+        && d.keys().hasOnly(['creadoPorUid','origen','fuente','clave','creado','baja','por'])
+        && origenFicha(d) && d.creadoPorUid is string && d.creado is timestamp
+        && d.clave is string && d.por is string
+        && (d.baja == null ? (d.clave.matches('^[A-Za-z0-9_-]{43}$') && d.por == '')
+           : (d.baja == request.time && d.por == request.auth.uid && d.clave == ''));
+    }
+    match /fichasControl/{id} {
+      allow get, list: if accesoControl(resource.data);
+      allow create: if autorizado() && controlValido(id,request.resource.data)
+        && propio(request.resource.data) && request.resource.data.creado == request.time
+        && request.resource.data.baja == null && puedePreparar(request.resource.data)
+        && getAfter(rutaPublica(id)).data.creado == request.time;
+      allow update: if accesoControl(resource.data) && controlValido(id,request.resource.data)
+        && resource.data.baja == null && request.resource.data.baja == request.time
+        && solo(['clave','baja','por']) && !existsAfter(rutaPublica(id));
+      allow delete: if false;
+    }
+    // Acceso por identificador exacto. No se puede enumerar ni editar el contenido.
+    match /fichasPublicas/{id} {
+      function sobreValido(d) {
+        return d.keys().hasOnly(['v','iv','texto','creado']) && d.v == 1
+          && d.creado == request.time && d.iv is string && d.iv.matches('^[A-Za-z0-9_-]{16}$')
+          && d.texto is string && d.texto.size() >= 24 && d.texto.size() <= 65000
+          && d.texto.matches('^[A-Za-z0-9_-]+$');
+      }
+      function vinculo(c) {
+        return c.baja == null && c.creado == request.time && propio(c);
+      }
+      function vigente(c) {
+        return c.baja == null && c.creado == resource.data.creado
+          && admiteFicha(c.origen,trabajoFicha(c));
+      }
+      allow get: if request.time < resource.data.creado + duration.value(90,'d')
+        && vigente(get(rutaControl(id)).data);
+      allow list, update: if false;
+      allow create: if autorizado() && sobreValido(request.resource.data)
+        && !exists(rutaControl(id)) && vinculo(getAfter(rutaControl(id)).data);
+      allow delete: if accesoControl(get(rutaControl(id)).data)
+        && getAfter(rutaControl(id)).data.baja == request.time;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

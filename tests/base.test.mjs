@@ -276,7 +276,7 @@ const {actividadMensual}=await import('../js/negocio.js');
 test('Todos los módulos comparten versión en GitHub Pages',async()=>{
   const {readdirSync}=await import('node:fs');
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  const version=html.match(/Versión ([\d.]+)/)[1];
+  const version=html.match(/Versión ([\d.]+(?:-[a-z0-9.-]+)?)/)[1];
   const {imports}=JSON.parse(html.split('type="importmap">')[1].split('</script>')[0]);
   for(const file of readdirSync(new URL('../js/',import.meta.url))) {
     const base='./js/'+file;
@@ -917,7 +917,7 @@ test('Se respeta el tema manual incluso al cambiar el sistema y se tolera almace
     const grupo={nextElementSibling:{hidden:true}};
     let guardado;
     const escuchar=(e,f)=>eventos[e]=f;
-    runInNewContext(codigo,{matchMedia:()=>medio,window:{addEventListener:escuchar},
+    runInNewContext(codigo,{location:{search:''},URLSearchParams,matchMedia:()=>medio,window:{addEventListener:escuchar},
       localStorage:{getItem(){if(valor===null)throw Error();return valor;},setItem(k,v){if(valor===null)throw Error();guardado=v;}},
       document:{documentElement:raiz,querySelector:()=>({}),querySelectorAll:s=>s==='.selector-tema'?[grupo]:[],addEventListener:escuchar}});
     assert.equal(raiz.dataset.tema,valor==='claro'?'claro':'oscuro');
@@ -1091,4 +1091,47 @@ test('Solo gestión completa un recuento automático anterior. El original queda
   assert.equal(confirmado.historial[0].contado,null);
   assert.equal(confirmado.fechaRecuento,hoyISO());
   await assert.rejects(guardarCierre(vista,datos),/cambió/);
+});
+
+test('Historial incremental conserva orden y solo decodifica documentos modificados', async()=>{
+  const {historialOrdenado}=await import('../js/state.js');
+  let lecturas=0;
+  const doc=(id,n)=>({id,data:()=>{lecturas++;return {codigo:'OT-'+n,fecha:'2026-12-20',hora:'10:15',correlativo:n}}});
+  const docs=Array.from({length:5000},(_,i)=>doc('r'+i,i));
+  const actualizar=historialOrdenado('registros');
+  const antes=actualizar({docs});
+  assert.equal(lecturas,5000);
+  const modificado=doc('r1',6500),alta=doc('r5000',5200);
+  const despues=actualizar({docChanges:()=>[{type:'modified',doc:modificado},{type:'added',doc:alta},{type:'removed',doc:docs[4]}]});
+  assert.equal(lecturas,5002);
+  assert.equal(despues.length,5000);
+  assert.deepEqual(despues.slice(0,3).map(x=>x.id),['r1','r5000','r4999']);
+  assert.equal(despues[2],antes[0]);
+  assert.equal(antes.at(-2).correlativo,1);
+  assert.ok(!despues.some(x=>x.id==='r4'));
+  assert.equal(actualizar({docChanges:()=>[]}),despues);
+  const cierre=historialOrdenado('cierres');
+  cierre({docs:[doc('b',1),doc('c',1)]});
+  assert.deepEqual(cierre({docChanges:()=>[{type:'added',doc:doc('a',1)}]}).map(d=>d.id),['a','b','c']);
+  const orden=historialOrdenado('ordenes');
+  orden({docs:[doc('a',2),doc('b',9)]});
+  assert.deepEqual(orden({docChanges:()=>[{type:'modified',doc:doc('a',10)}]}).map(d=>d.id),['a','b']);
+});
+
+test('Los resultados de búsqueda reflejan las ediciones de una orden vinculada',()=>{
+  const r={id:'r1',ordenId:'ot',tipo:'Trabajo',concepto:'Escape',monto:35};
+  const buscar=vehiculo=>filtrarRegistros([r],{buscar:'hilux'},new Map([['ot',{vehiculo}]]));
+  assert.equal(buscar('Hilux').length,1);
+  assert.equal(buscar('Corolla').length,0);
+});
+
+test('Los accesos anteriores solo permiten práctica y conservan el historial de ejemplo',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const html=readFileSync(new URL('../practica/index.html',import.meta.url),'utf8');
+  const codigo=html.split('<script>')[1].split('</script>')[0];
+  for(const search of ['', '?practica=0&next=https://example.org', '?historial=1&practica=0']){
+    let destino;
+    runInNewContext(codigo,{URLSearchParams,location:{search,replace:v=>{destino=v}}});
+    assert.equal(destino,search.includes('historial=1')?'../?practica=1&historial=1':'../?practica=1');
+  }
 });

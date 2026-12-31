@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "fichasControl",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "creadoPorUid", "order": "ASCENDING"},
+        {"fieldPath": "creado", "order": "DESCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

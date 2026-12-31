@@ -1,6 +1,7 @@
 // Antes de cargar los estilos, para que el primer fotograma respete la preferencia local.
 (()=>{
-  const clave='san-martin.apariencia';
+  const practica=new URLSearchParams(location.search).get('practica')==='1';
+  const clave=practica?'san-martin.practica.apariencia':'san-martin.apariencia';
   const sistema=matchMedia('(prefers-color-scheme: dark)');
   const modos=[
     ['claro','Claro','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0'],
