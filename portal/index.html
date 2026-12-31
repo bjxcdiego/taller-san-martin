@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es-GT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#073247">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://firestore.googleapis.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Ficha de servicio · Taller San Martín</title>
+  <link rel="stylesheet" href="portal.css?v=2.0.0">
+  <style>
+    main{max-width:760px;margin:auto}#estado{margin:30px auto;background:white;border-radius:20px;padding:26px;line-height:1.55}
+    #estado h1{font-size:1.5rem;margin:0;color:#073247}#estado p{margin:12px 0}
+    #estado [hidden],main [hidden]{display:none!important}.columnas{grid-template-columns:minmax(0,1fr)}
+    footer{line-height:1.6}
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="./logo.svg?v=2.0.0" alt="Taller San Martín Multiservicios">
+      <div><b>Ficha de servicio</b><span id="folio"></span></div></header>
+    <section id="estado" role="status">
+      <h1>Consultando tu ficha…</h1><p></p>
+      <button class="principal" hidden>Volver a intentar</button>
+      <noscript>Abre este enlace en un navegador con JavaScript habilitado.</noscript>
+    </section>
+    <article id="ficha"></article>
+    <footer hidden></footer>
+  </main>
+  <script type="module" src="cliente.mjs"></script>
+</body>
+</html>

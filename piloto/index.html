@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es-GT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Prueba de ficha · Taller San Martín</title>
+<link href="../portal/portal.css" rel="stylesheet">
+<style>
+main{max-width:560px;margin:4vh auto;padding:16px}section{padding:24px;background:white;border-radius:22px;box-shadow:0 10px 36px #0732470c}
+img{width:132px;display:block;margin:0 auto 24px}small{color:#ac4600;letter-spacing:.1em;font-weight:800}
+h1{font-size:27px;line-height:1.2;color:var(--ink);margin:8px 0 16px}
+p{margin-bottom:14px;color:var(--mut)}a,button{font:inherit;display:block;cursor:pointer;color:var(--ink);font-weight:700;text-decoration:none;text-align:center;border-radius:14px;padding:12px;width:100%;background:white;border:1px solid var(--borde);margin-top:10px}
+.destacado{background:var(--ink);color:white}#baja{color:#a43627}button:disabled{opacity:.55;cursor:wait}
+canvas{width:min(100%,204px);height:auto;display:block;margin:auto}#estado{font-weight:600;color:var(--ink)}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<img src="../portal/logo.svg" alt="Taller San Martín">
+<section><small>V2 · ADMINISTRACIÓN</small><h1>Prueba de ficha</h1>
+<p id="estado" role="status">Comprobando tu sesión…</p>
+<a id="login" href="../" rel="noopener" target="_blank" hidden>Abrir la aplicación</a>
+<div id="previo" hidden>
+<p>El enlace será real y mostrará un vehículo y un servicio de ejemplo. Se vinculará internamente a un trabajo existente sin copiar sus datos a la ficha ni cambiar el trabajo o la caja.</p>
+<p>Al desactivarlo quedará constancia en Mis fichas.</p>
+<button id="crear" class="destacado">Crear enlace de prueba</button></div>
+<div id="resultado" hidden>
+<div id="qr"></div>
+<a class="destacado" id="abrir" target="_blank" rel="noopener noreferrer">Ver como cliente</a>
+<button id="copiar">Copiar enlace</button>
+<button id="baja">Desactivar enlace de prueba</button></div>
+<button hidden id="retry" onclick="location.reload()">Volver a intentar</button>
+</section></main>
+<script type="module">
+import('./prueba.js').catch(()=>{
+  document.querySelector('#estado').textContent='Comprueba tu conexión y vuelve a intentarlo.';
+  document.querySelector('#retry').hidden=false;
+});
+</script></body></html>
