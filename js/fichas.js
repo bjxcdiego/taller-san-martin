@@ -1,3 +1,5 @@
+import { lienzoQR, pruebaQR, guardarArchivo } from '../portal/qr.mjs';
+import { descargar } from '../portal/descarga.mjs';
 import { publicar, enlaces, revocar, verEjemplo, enlace, fin, vencimiento } from './ficha-enlaces.js';
 import { DIAS } from '../portal/sobre.mjs';
 import { esc, toast, dmy } from './utils.js';
@@ -28,28 +30,46 @@ async function esperar(d,accion,mensaje){
 }
 function marco(dlg,datos){
   const vista=contenido(datos,{acciones:false});
-  dlg.querySelector('iframe').srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.0.0-b3">
+  dlg.querySelector('iframe').srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.0.0-b4">
     <style>body{color-scheme:light}main{padding:12px;max-width:760px}.columnas{grid-template-columns:minmax(0,1fr)}</style></head>
-    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.0.0-b3">
+    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.0.0-b4">
     <div><b>Ficha de servicio</b><span>${esc(vista.folio)}</span></div></header><article>${vista.html}</article></main></body></html>`;
 }
 const visor='<iframe title="Ficha para el cliente" sandbox="allow-same-origin"></iframe>';
+function mostrarQR(c){
+  if(c.baja||Date.now()>=vencimiento(c))return gestionarFichas();
+  const canvas=lienzoQR(practica?pruebaQR:enlace(c));
+  const d=ventana('Código QR',`<div class="fc-qr">
+    <strong>${practica?'Prueba de escaneo':'Escanea con la cámara del teléfono'}</strong>
+    <div data-imagen></div><small>${practica?'El QR de práctica muestra un texto de ejemplo.':'Quien escanee el código podrá abrir la ficha hasta el '+esc(fin(c))+'.'}</small>
+    ${botones('Volver','Guardar QR')}</div>`);
+  d.querySelector('[data-imagen]').append(canvas);
+  d.querySelector('[data-atras]').onclick=()=>compartir(c);
+  d.querySelector('[data-avanzar]').onclick=()=>canvas.toBlob(blob=>{
+    if(blob)guardarArchivo(blob,practica?'QR-Taller-Practica.png':'QR-Taller-San-Martin.png');
+    else fallo(d,'No pudimos guardar la imagen.');
+  },'image/png');
+}
 function compartir(c){
   const texto=practica?'Simulación local · El enlace de práctica no se puede enviar.':'Cualquier persona que reciba el enlace podrá abrir la ficha.';
   const d=ventana('Enlace listo',`<div class="fc-envio"><strong>Válido hasta el ${esc(fin(c))}</strong>
     <p>${texto}</p>
     ${practica?'':'<input aria-label="Enlace para el cliente" readonly><div class="fc-pie"><button class="btn-ghost" data-copiar>Copiar enlace</button>'+
       (navigator.share?'<button class="btn-primary" data-enviar>Compartir</button>':'')+'</div>'}
+    <button class="btn-ghost" data-qr>Mostrar código QR</button>
     <button class="btn-ghost" data-cliente>Ver como cliente</button>
     <button class="btn-ghost-sm" data-lista>Mis fichas</button>
     <button class="btn-ghost-sm fc-baja" data-baja>Desactivar enlace</button></div>`);
+  d.querySelector('[data-qr]').onclick=()=>mostrarQR(c);
   d.querySelector('[data-lista]').onclick=gestionarFichas;
   d.querySelector('[data-baja]').onclick=()=>desactivar(d,c);
   if(practica){
     d.querySelector('[data-cliente]').onclick=()=>esperar(d,async()=>{
       const datos=await verEjemplo(c);
-      const v=ventana('Vista del cliente',`<div class="fc-preview">${visor}<small>Práctica · Válido hasta el ${esc(fin(c))}</small><button class="btn-ghost" data-regresar>Volver</button></div>`);
+      const v=ventana('Vista del cliente',`<div class="fc-preview">${visor}<small>Práctica · Válido hasta el ${esc(fin(c))}</small><div class="fc-pie"><button class="btn-ghost" data-regresar>Volver</button><button class="btn-primary" data-pdf>Descargar PDF</button></div></div>`);
       marco(v,datos);
+      const pdf=v.querySelector('[data-pdf]');
+      pdf.onclick=()=>descargar(pdf,datos,{logo:document.querySelector('img.marca-color'),url:pruebaQR},m=>{if(m)fallo(v,m)});
       v.querySelector('[data-regresar]').onclick=()=>compartir(c);
     },'El enlace ya no está activo.');
     return;

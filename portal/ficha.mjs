@@ -6,7 +6,7 @@ const entidades={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const txt=v=>String(v??'').trim().replace(/[&<>"']/g,c=>entidades[c]);
 const lista=v=>Array.isArray(v)?v:[];
 const km=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('es-GT')+' km':'';
-function fecha(d,corta=false){
+export function fecha(d,corta=false){
   if(!/^\d{4}-\d\d-\d\d$/.test(d))return '';
   const f=new Date(d+'T12:00:00Z');
   if(!Number.isFinite(+f)||f.toISOString().slice(0,10)!==d)return '';
@@ -32,7 +32,7 @@ function detalle(datos){
     ${seguimiento(datos.proximo)}
     ${notas.length?`<section class="notas"><h2>${icono('nota')}Recomendaciones</h2>${notas.map(n=>'<p>'+txt(n)+'</p>').join('')}</section>`:''}`;
 }
-function paisaje(){
+export function paisaje(){
   return `<svg class="paisaje" aria-hidden="true" viewBox="0 0 660 300" preserveAspectRatio="none">
     <defs><linearGradient id="sol" x2="0" y2="1"><stop stop-color="#ff9f4c"/><stop offset="1" stop-color="#ff5d00"/></linearGradient></defs>
     <circle cx="473" cy="128" r="94" fill="url(#sol)"/>

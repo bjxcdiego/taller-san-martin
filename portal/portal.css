@@ -163,3 +163,5 @@ label span{display:flex;align-items:center;justify-content:center;min-height:40p
  .modelo+.km:before{display:none}
  .linea{padding:9px 0}
 }
+#mensaje-pdf:not(:empty){text-align:center;margin:12px 0;color:#972a22}
+#descargar:disabled{opacity:.75;cursor:wait}
