@@ -1,11 +1,11 @@
-// Datos públicos del taller. Dejar resena vacía hasta disponer del enlace oficial.
+// Datos públicos del taller. El enlace de reseñas es el mismo para todas las fichas.
 export const taller=Object.freeze({
   whatsapp:'50247618094',
   nombre:'Taller San Martín, Bulevar Minerva, Guatemala',
   lugar:'ChIJ1UExLhWfiYURdALdD-1Xw9o',
   // Centro del Plus Code MCHX+73X. Confirmar la entrada antes del lanzamiento.
   coordenadas:'14.6782375,-90.552265625',
-  resena:''
+  resena:'https://g.page/r/CXQC3Q_tV8PaEAE/review'
 });
 
 export function mensajeConsulta(numero){
