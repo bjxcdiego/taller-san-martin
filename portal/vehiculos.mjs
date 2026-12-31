@@ -1,108 +1,209 @@
 // Perfiles de referencia. La geometría y los colores proceden de listas cerradas.
 export const tipos = { sedan:'Sedán', hatch:'Hatchback', suv:'SUV', pickup:'Pickup', panel:'Panel', camion:'Camión', moto:'Moto' };
 export const colores = { plata:'#b3c2ce', blanco:'#e8eef0', gris:'#69747e', negro:'#28303c', azul:'#2372b3', rojo:'#c13b37', verde:'#387760', naranja:'#e76b1e' };
-
-const perfiles = {
+// Cada contorno recorre el vehículo desde la defensa delantera hasta el faro trasero.
+// El plano de apoyo común permite cambiar el perfil sin desplazar el suelo ni el paisaje.
+const perfiles={
   sedan:{
-    techo:'M28 137L31 125Q53 111 149 103Q225 38 325 52Q372 52 473 98L547 107L550 135',
-    marco:'M157 105Q227 49 319 56Q369 55 454 98Z',
-    cristales:'M176 101Q237 57 301 60L296 98Z M316 60Q350 60 390 78L401 96L319 98Z M399 80L438 96H409Z',
-    lado:'M200 104Q173 142 198 172H396L400 151L432 101M308 102Q302 138 313 172',
-    alto:104
+    frente:126,atras:460,radio:42,largo:565,base:194,cintura:118,
+    carro:'M23 155L29 145L34 133Q55 119 160 113C203 89 246 60 292 59C368 54 398 72 487 105L555 111Q567 114 563 127L560 139L565 156',
+    marco:'M168 114Q242 65 286 65Q345 60 384 75L462 106Q337 117 168 114Z',
+    cristal:'M188 110Q246 69 285 69L310 69L304 109Z M320 69Q352 69 380 79L404 105L318 109Z M391 83L447 104L414 105Z',
+    juntas:'M198 114Q182 132 188 169L199 185H395L407 157L431 131L426 109 M311 113L312 185 M470 106L510 134',
+    extras:'<path d="M485 105L558 108L554 113L513 111Z" fill="url(#pintura)"/>',
+    espejo:205,manijas:[272,380],faro:132,cola:117
   },
   hatch:{
-    techo:'M32 136L34 121Q65 109 144 100Q217 36 274 40L415 42L476 52L466 59L510 109L515 136',
-    marco:'M152 101Q225 43 273 45L407 49L452 96Z',
-    cristales:'M169 97Q230 48 275 50H294L289 95Z M308 51L397 54L411 93L311 95Z M405 55L444 92L419 93Z',
-    lado:'M186 103Q165 127 194 173H373L410 100M298 101L308 173',
-    alto:101,corto:true
+    frente:125,atras:417,radio:43,largo:528,base:194,cintura:115,
+    carro:'M31 154L41 130Q62 119 144 109C202 70 224 48 308 46L423 47L482 56L465 64L508 104L520 111L522 144L528 155',
+    marco:'M151 111Q218 54 283 53L401 53Q427 54 443 74L468 97Q423 107 151 111Z',
+    cristal:'M170 107Q229 58 281 58H294L288 104Z M306 58H376L387 99L303 104Z M388 58Q420 54 432 73L453 94L399 98Z',
+    juntas:'M187 111Q171 143 194 184H353L371 143L389 128L390 104 M297 108L297 185M468 68L507 109L503 144',
+    extras:'<path d="M434 63L466 63L509 105L479 98Z" fill="url(#vidrio)"/><path d="M450 56L482 56L465 64H436Z" fill="#0b2330"/>',
+    espejo:187,manijas:[255,359],faro:131,cola:106
   },
   suv:{
-    techo:'M24 131L30 110L144 94Q218 31 252 30L430 30L522 40L513 47L549 94L553 130',
-    marco:'M150 96Q220 36 254 36H444L502 88Z',
-    cristales:'M169 91Q229 40 258 41H290L287 89Z M305 41H402L404 86L309 89Z M414 41H441L492 83L419 86Z',
-    lado:'M186 96L184 147L197 171H384L423 91M298 94L303 171',
-    alto:94,extra:'<path d="M248 29L261 21H434L459 30M270 21V29M421 21V29" stroke="#172d3b" stroke-width="5" fill="none"/>'
+    frente:123,atras:459,radio:48,largo:563,base:187,cintura:103,todoterreno:true,
+    carro:'M21 152L24 124L33 111Q64 102 152 97Q214 42 254 37C306 29 450 36 524 43L540 46L525 55L545 98L554 106L555 143L563 154',
+    marco:'M158 99Q220 45 257 43Q354 37 461 44L500 51L526 87L456 95L290 101Z',
+    cristal:'M176 95Q227 49 257 48L294 47L290 95Z M308 47L395 47L397 90L307 95Z M409 47L457 49L492 55L510 83L411 89Z',
+    juntas:'M186 99L184 163L191 172H389L410 134L425 119L421 92M299 100L302 173 M513 56L536 107L532 136',
+    extras:'<path d="M248 38L267 29Q388 23 477 36L491 41M285 29V35M442 33V37" stroke="#122735" stroke-width="6" fill="none"/><path d="M264 28Q372 21 471 34" stroke="#cad8dc" stroke-width="2" fill="none"/><path d="M504 51L524 54L541 93L526 87Z" fill="#0c2230"/>',
+    espejo:190,manijas:[259,380],faro:114,cola:100
   },
   pickup:{
-    techo:'M20 128L26 105L151 96L221 33L252 27H365L385 35L398 98H405L408 90H570L567 133',
-    marco:'M158 96L225 36L251 32H359L377 40L384 94Z',
-    cristales:'M178 91L231 41L250 37H282L279 91Z M297 37H359L369 44L373 90H300Z',
-    lado:'M190 96L188 160H389L390 111L380 96M289 96V160M403 98V157',
-    alto:96,extra:'<path d="M406 91H571" stroke="#142a35" stroke-width="7"/><path d="M420 88L392 52H404L440 88Z" fill="#142a35"/>'
+    frente:119,atras:471,radio:49,largo:570,base:179,cintura:102,todoterreno:true,
+    carro:'M18 153L22 120L28 104Q64 94 144 91L206 42Q219 30 248 29L362 29Q384 30 388 46L400 98H404V91H569L566 147L570 153',
+    marco:'M150 95L214 43Q224 35 248 35H357Q377 35 380 48L387 94Z',
+    cristal:'M168 90L222 47Q232 40 250 40H278L275 90Z M292 40H355Q369 40 373 51L378 89L294 90Z',
+    juntas:'M186 95L179 127L183 165H387L388 94M285 94V166M402 96V166M556 111V144',
+    extras:'<path d="M412 90L396 49H409L452 90H440L406 58L423 90" fill="#243845"/><path d="M400 51H408L446 87" fill="none" stroke="#8c9da5" stroke-width="3"/><path d="M404 88H570V96H404Z" fill="#112634"/><path d="M405 88H566" stroke="#acbbc3" stroke-width="2"/><rect x="417" y="107" rx="4" width="22" height="13" fill="none" stroke="#0c1c32" opacity=".55"/><path d="M180 184H391" stroke="#16252e" stroke-width="8"/><path d="M188 183H387" stroke="#a5b6bb" stroke-width="3"/>',
+    espejo:188,manijas:[246,351],faro:108,cola:100
   },
   panel:{
-    techo:'M32 133L34 112L73 92L146 15L166 9H511L542 20L554 133',
-    marco:'M81 96L149 21H212V96Z',
-    cristales:'M96 91L154 26H205V91Z',
-    lado:'M111 96L103 120Q164 111 176 167H219V21M232 22H389V165H232ZM394 110H522',
-    alto:96,extra:'<rect x="242" y="27" width="137" height="64" rx="8" fill="#203c50" opacity=".14"/><rect x="401" y="27" width="123" height="64" rx="8" fill="#203c50" opacity=".14"/>'
+    frente:116,atras:458,radio:42,largo:557,base:190,cintura:106,
+    carro:'M30 152L35 116L67 97L133 29Q146 15 168 15H506Q537 15 543 34L551 104L552 148L557 154',
+    marco:'M73 101L140 34Q146 28 161 28H221V102Z',
+    cristal:'M87 95L145 37L156 34L127 96Z M164 34H215V95H137Z',
+    juntas:'M102 104L99 127M165 175H230V23H155M242 27Q244 24 249 24H391V174H242Z M398 118H531',
+    extras:'<path d="M254 99V42Q254 33 263 33H380V99Z M405 98V33H508Q527 33 527 53L531 98Z" fill="#122739" fill-opacity=".095" stroke="#122739" stroke-opacity=".22" stroke-width="2"/><path d="M255 100H381M406 99H529" stroke="white" opacity=".5" stroke-width="2"/><path d="M359 117H527M173 154H411" stroke="#22343c" stroke-width="6"/>',
+    espejo:121,manijas:[194,257],faro:123,cola:82
   }
 };
-function rueda(x,y,r=43){
-  let radios='';
-  for(let i=0;i<10;i++) radios+='<path transform="rotate('+i*36+')" d="M-4 -4L-9 -26L-2 -29L3 -9L6 -3" fill="#dae2e6" stroke="#687a86"/>';
-  return `<g transform="translate(${x} ${y}) scale(${r/43})">
-    <circle r="43" fill="url(#borde)"/><circle r="37" fill="none" stroke="#3e4f59"/>
-    <circle r="30" fill="#142533" stroke="#d7e0e6" stroke-width="3"/><circle r="23" fill="#475864"/><circle r="18" fill="#283644"/>
-    ${radios}<circle r="9" fill="#405160"/><circle r="5.7" fill="#d2dbe1"/></g>`;
+
+const repetir=(n,forma)=>Array.from({length:n},(_,i)=>`<g transform="rotate(${360*i/n})">${forma}</g>`).join('');
+function rueda(x,r,estilo='calle'){
+  const moto=estilo==='moto',carga=estilo==='carga',campo=estilo==='campo';
+  const llanta=moto?38:campo||carga?29:35;
+  const radios=carga?
+    '<circle r="30" fill="url(#metal)"/>'+repetir(8,'<ellipse cy="-22" rx="4.6" ry="6" fill="#192631"/>'):
+    repetir(moto?6:campo?6:5,moto?
+      '<path d="M-3 0L-10 -31H-6L3 0" fill="#93a9b5"/>':
+      '<path d="M-6 -4L-14 -28L-8 -30L-1 -12L6 -30L12 -28L5 -5Z" fill="url(#metal)" stroke="#172736" stroke-width=".9"/><path d="M-4 -7L-11 -28M3 -9L8 -28" stroke="#fff" stroke-opacity=".72" stroke-width=".9"/>');
+  return `<g transform="translate(${x} ${229-r}) scale(${r/50})">
+    <circle r="50" fill="url(#goma)" stroke="#09131c" stroke-width="1.5"/>
+    <circle r="46" fill="none" stroke="#86919a" stroke-opacity=".35" stroke-width="1.4" ${campo?'stroke-dasharray="5 2"':''}/>
+    <circle r="${llanta+3}" fill="none" stroke="#050f16" stroke-width="3"/>
+    <g transform="scale(${llanta/32})">
+      <circle r="32" fill="#0b1a26" stroke="url(#metal)" stroke-width="3.6"/>
+      <circle r="24" fill="${moto?'#1a3040':'#405461'}" stroke="#748895" stroke-width="1.3"/>
+      <circle r="17" fill="#162630" stroke="#718795" stroke-width="2"/>
+      ${carga?'':'<path d="M-22 -10Q-26 3 -21 11L-15 9V-9Z" fill="#d65832"/>'}
+      ${radios}
+      <circle r="${carga?15:9}" fill="#20323f" stroke="url(#metal)" stroke-width="2"/>
+      ${repetir(carga?8:5,`<circle cy="-${carga?11:6.4}" r="1.2" fill="#dae4eb"/>`)}
+      <circle r="${carga?7:4}" fill="url(#metal)"/>
+    </g></g>`;
 }
-function auto(t) {
-  const p=perfiles[t], x=p.corto?418:465, y=p.alto, h=t==='pickup'?11:0;
-  const l=t==='pickup'?569:p.corto?515:552;
-  const puertas=t==='panel'?[196,250]:t==='pickup'?[254,352]:[269,373];
-  return `<path d="M40 161L84 111H${l-23}L${l-15} 172L471 187H94Z" fill="#0c1a24"/>
-  <path fill="url(#carroceria)" stroke="#11273a" stroke-width="1.7" d="${p.techo}
-  L${l+5} 153L${l-2} 172L${x+49} 177 Q${x+47} 127 ${x} 127Q${x-45} 127 ${x-49} 181H174Q171 127 125 127Q79 127 76 179L30 176L19 161Z"/>
-  <path fill="#0b1d2c" stroke="#bbc8cd" stroke-width="2.8" d="${p.marco}"/>
-  <path fill="url(#vidrio)" d="${p.cristales}"/>
-  ${p.extra||''}
-  <path d="${p.lado}" stroke="#142d3f" stroke-opacity=".55" fill="none" stroke-width="1.3"/>
-  <path d="M60 132L${l-32} ${y+10}L221 132Z" fill="white" opacity=".55"/>
-  <path d="M193 151L${x-61} 138L${x-70} 164H198Z" fill="#0e2b42" opacity=".12"/>
-  <path d="M184 174L${x-57} 172L${x-62} 166L200 170Z" fill="white" opacity=".59"/>
-  <g transform="translate(${t==='panel'?-70:0} ${y-100})"><path d="M180 97L188 87H203L214 94L208 101H183Z" fill="url(#carroceria)" stroke="#1b3647" stroke-width="2"/><path d="M181 98H212L207 103H189Z" fill="#102533"/></g>
-  <path d="M${puertas[0]} ${y+11}h19M${puertas[1]} ${y+10}h19" stroke="#132e42" stroke-opacity=".74" stroke-width="4" stroke-linecap="round"/>
-  <path d="M28 127L89 120L68 136L24 138Z" fill="#ecfaff" stroke="#445e72" stroke-width="2"/>
-  <path d="M55 135L82 124L66 135Z" fill="#ff920d"/><path d="M25 146L65 143L52 168L23 167Z" fill="#142938"/><path d="M25 155L56 150L52 156L25 158Z" fill="white"/>
-  <g transform="translate(${l} ${y})"><path d="M${t==='sedan'?-54:-22} 9L0 6V33L-15 30Z" fill="#bc2c31"/><path d="M-17 13H0V17H-14Z" fill="#ffaaa0"/></g>
-  <path d="M${l-28} 159H${l+4}L${l} 171H${l-30}Z M172 177h${x-218}v7H172" fill="#172b38"/>
-  ${rueda(125,178+h,45+h*.28)}${rueda(x,178+h,45+h*.28)}`;
+function espejo(x,y){
+  return `<g transform="translate(${x} ${y})"><path d="M6 3L22 9L29 7L18 -1L7 -10Z" fill="#112334"/>
+    <path d="M-9 -5Q-5 -16 11 -13Q22 -12 20 -5L16 1H-6Z" fill="url(#pintura)" stroke="#142538" stroke-width="1.5"/>
+    <path d="M-7 -6L13 -5" stroke="white" stroke-width="2"/><path d="M-5 0Q5 4 18 -1" fill="none" stroke="#0a1b28" stroke-width="4"/></g>`;
+}
+function auto(t){
+  const p=perfiles[t],{frente:a,atras:b,radio:r,largo:l,base:y,cintura:h}=p;
+  const cy=229-r,R=r+6,arco=x=>`L${x+R} ${cy}a${R} ${R} 0 0 0 ${-R*2} 0`;
+  const inicio=t==='panel'?30:t==='hatch'?31:t==='pickup'?18:t==='sedan'?23:21;
+  const perfil=p.carro+`L${l-4} ${y-15}L${b+R+1} ${y-7}${arco(b)}V${y}H${a+R}${arco(a)}L${inicio+7} ${y-8}L${inicio-2} ${y-14}Z`;
+  const u=p.todoterreno;
+  const estilo=t==='panel'?'carga':u?'campo':'calle';
+  const cola=t==='pickup'||t==='panel'?'M-16 1L1 0L-1 39H-15Z':'M-55 0Q-21 -2 0 0L-3 25L-16 21L-25 10Z';
+  return `<path d="M44 153L110 121H${b+15}L${l-10} 170L${b+29} ${y}H72Z" fill="#071724"/>
+    <defs><clipPath id="chapa"><path d="${perfil}"/></clipPath><clipPath id="lunas"><path d="${p.cristal}"/></clipPath></defs>
+    <path d="${perfil}" fill="url(#pintura)" stroke="#0c2331" stroke-width="2" stroke-linejoin="round"/>
+    <g clip-path="url(#chapa)">
+      <path d="M0 ${h+17}Q122 ${h-9} 305 ${h}L590 ${h-10}V${h-6}L111 ${h+10}Z" fill="#fff" opacity=".58"/>
+      <path d="M31 ${h+20}L503 ${h+3}L589 ${h+12}L524 ${h+14}L225 ${h+17}Z" fill="#001928" opacity=".18"/>
+      <path d="M152 ${y-12}Q252 ${y-22} 412 ${y-41}L377 ${y-15}L180 ${y-4}Z" fill="#001724" opacity=".16"/>
+      <path d="M180 ${y-10}L398 ${y-26}L374 ${y-19}L205 ${y-9}Z" fill="white" opacity=".61"/>
+      <path d="M17 ${y-11}L95 ${y-8}H${b+42}L${l+4} ${y-24}V208H12Z" fill="#0d202e" opacity="${u?1:.83}"/>
+      <path d="${p.juntas}" stroke="#001a28" stroke-opacity=".62" fill="none" stroke-width="1.6"/>
+      <path d="${p.carro}" fill="none" stroke="white" stroke-opacity=".54" stroke-width="5" transform="translate(0 2)"/>
+      <path d="${p.marco}" fill="#0b1c2a" stroke="url(#metal)" stroke-width="2.5"/>
+      <path d="${p.cristal}" fill="url(#vidrio)"/>
+      <g clip-path="url(#lunas)"><path d="M49 105L545 40V0H0Z" fill="white" opacity=".13"/>
+      <path d="M175 135L295 0H328L208 135Z M221 135L341 0H353L233 135Z M294 136L421 0H475L348 136Z" opacity=".08" fill="#ecfaff"/>
+      <path d="M101 111L351 99L532 74V124H75Z" fill="#001a2d" opacity=".43"/></g>
+      ${[a,b].map(x=>`<g transform="translate(${x} ${cy})"><path d="M-63 0Q-61 -66 0 -66Q59 -66 64 0L48 0H-49Z" fill="url(#ala)"/>
+        <circle r="${R+1}" stroke="${u?'#162635':'#0b2537'}" stroke-width="${u?12:4}" fill="none"/><path d="M-58 -15Q-50 -63 0 -61Q41 -61 56 -23" stroke="white" opacity=".45" stroke-width="2" fill="none"/></g>`).join('')}
+      <g transform="translate(${inicio} ${p.faro})">
+        <path d="M0 5L67 -5L45 13L1 17Z" fill="#071d2d" stroke="#435864" stroke-width="2"/>
+        <path d="M5 7L58 -1L44 8L4 13Z" fill="#caefff"/>
+        <path d="M7 11L44 7L54 1" fill="none" stroke="white" stroke-width="3"/>
+        <path d="M45 11L58 2L52 10Z" fill="#ffae31"/>
+      </g>
+      <path d="M15 ${y-35}L62 ${y-39}L54 ${y-19}L14 ${y-18}Z" fill="#071a25"/>
+      <path d="M${inicio+3} ${y-25}l23 -2l7 -7" stroke="#c6ecff" fill="none" stroke-width="3"/>
+      <g transform="translate(${l-2} ${p.cola})"><path d="${cola}" fill="#ac0d20" stroke="#471c29" stroke-width="2"/>
+      <path d="M-13 7H-2V16" fill="none" stroke="#ff6b51" stroke-width="5"/><path d="M-12 17H-2" stroke="#fff" stroke-width="3"/></g>
+      <path d="M${l-31} ${y-25}h28" stroke="#dc392c" stroke-width="4"/>
+    </g>
+    ${p.extras||''}
+    ${p.manijas.map(x=>`<g transform="translate(${x} ${h+10})"><rect width="23" height="5" rx="2.5" fill="#0c2334" opacity=".8"/><path d="M2 1H21" stroke="url(#metal)" stroke-width="2.5"/></g>`).join('')}
+    ${espejo(p.espejo,h-7)}${rueda(a,r,estilo)}${rueda(b,r,estilo)}`;
 }
 function camion(){
-  return `<rect x="200" y="6" width="362" height="143" rx="5" fill="#dee7ec" stroke="#7b8e98" stroke-width="3"/>
-  ${Array.from({length:19},(_,i)=>'<path d="M'+(213+i*18)+' 15V139" stroke="#b9c8d0" stroke-width="4"/>').join('')}
-  <path d="M20 150H572V183H25Z" fill="#182b37"/><path d="M25 152V99L61 34H184V176H162Q121 76 63 174H30Z" fill="url(#carroceria)" stroke="#152e40" stroke-width="2"/>
-  <path d="M40 97L71 43H159V97Z" fill="url(#vidrio)"/><path d="M66 100H165V147H159L145 126H66Z" fill="none" stroke="#284053"/>
-  <path d="M25 124H53V141H25Z" fill="#eef7ff"/><path d="M28 113H17V75M132 108H151M212 164H395" stroke="#142532" stroke-width="5"/>
-  <rect x="224" y="160" width="111" height="31" rx="6" fill="#92a7b1"/>
-  <path d="M559 154H574V167H559Z" fill="#e43239"/>${rueda(112,184,41)}${rueda(456,184,41)}`;
+  return `<path d="M47 130H175V154H573V186H39Z" fill="#152330"/>
+    <rect x="193" y="10" width="372" height="148" rx="5" fill="url(#metal)" stroke="#223949" stroke-width="2"/>
+    <rect x="200" y="16" width="356" height="130" fill="url(#caja)"/>
+    ${Array.from({length:19},(_,i)=>`<path d="M${210+i*18} 20V142" stroke="#304654" stroke-opacity=".18" stroke-width="3"/><path d="M${212+i*18} 20V142" stroke="#fff" stroke-opacity=".73" stroke-width="2"/>`).join('')}
+    <path d="M199 13H557M202 147H555" stroke="#f3fbfc" stroke-width="3"/>
+    <path d="M207 152H557" stroke="#db4930" stroke-width="5" stroke-dasharray="26 26"/>
+    <path d="M225 165H386V199H225Z" fill="#1a2a34"/>
+    <rect x="229" y="164" width="93" height="35" rx="7" fill="url(#metal)"/>
+    <path d="M246 164V199M306 164V199" stroke="#263a45" stroke-width="5"/>
+    <path d="M330 171H398V180H330ZM330 190H398V199H330Z" fill="#7b93a1"/>
+    <path d="M401 188H499L483 155H416Z" fill="#091924"/><path d="M389 196L408 151H492L512 199V209H503L486 165H416L401 202Z" fill="#243746"/>
+    <path d="M531 177H563V197H523M553 171H574V185H553" fill="url(#metal)" stroke="#20313a" stroke-width="3"/>
+    <path d="M551 168H574V181H551Z" fill="#bf1e21"/><path d="M555 171H570" stroke="#ffab5d" stroke-width="4"/>
+    <path d="M19 153L26 102L57 44Q60 36 77 36H179L184 175H162Q154 133 111 135Q66 138 64 188H22Z" fill="url(#pintura)" stroke="#102434" stroke-width="2"/>
+    <path d="M68 35Q116 6 176 15L179 35Z" fill="url(#pintura)" stroke="#182f42" stroke-width="2"/>
+    <path d="M28 100L59 46H159V107H77L71 100Z" fill="#0a2032"/>
+    <path d="M36 95L62 51H77L52 95Z M61 95L85 51H153V101H81L74 95Z" fill="url(#vidrio)"/>
+    <path d="M55 93L85 51H150L123 68Z" fill="#daf7ff" opacity=".2"/>
+    <path d="M45 144L48 110L78 43H164L168 158Q135 111 61 138M28 108H45V127H21" fill="none" stroke="#0b2736" stroke-opacity=".7" stroke-width="2"/>
+    <path d="M131 115H152M26 114H43M25 123H41" stroke="#1b3140" stroke-width="5"/>
+    <path d="M51 53H24V88H42" stroke="#0d2030" fill="none" stroke-width="4"/>
+    <rect x="14" y="59" width="18" height="36" rx="5" fill="#1b2c36" stroke="#708594" stroke-width="2"/>
+    <path d="M18 141L54 136L48 158H14Z" fill="#eefbff" stroke="#152938" stroke-width="3"/>
+    <path d="M14 164H62L58 188H21Z" fill="url(#metal)"/><path d="M20 173H42" stroke="#172735" stroke-width="6"/>
+    <path d="M51 141H39V154H48Z" fill="#ff9427"/>
+    ${rueda(112,42,'carga')}${rueda(451,42,'carga')}`;
 }
 function moto(){
-  return `<g transform="translate(0 -5)">${rueda(156,177,57)}${rueda(442,177,57)}
-  <g stroke-linecap="round" stroke-linejoin="round">
-  <path d="M442 177L304 159L223 68L401 111L300 188Z" fill="#253a4a" stroke="#101f2b" stroke-width="15"/>
-  <path d="M158 178L221 45L254 49M206 75L188 27L171 23" fill="none" stroke="#c0cbd1" stroke-width="8"/>
-  <path d="M216 71L185 67L169 94L195 99Z" fill="#edf8ff" stroke="#182938" stroke-width="5"/>
-  <path d="M231 81Q293 36 348 89L468 72L419 111L328 128L285 112L242 118Z M109 141Q165 88 214 143Q166 116 109 149Z" fill="url(#carroceria)" stroke="#112734" stroke-width="3"/>
-  <path d="M326 80L378 83L405 68H466L463 78L381 98L350 95Z" fill="#162c38"/>
-  <path d="M247 136L293 134L317 164L283 195H247Z" fill="#475c68" stroke="#132331" stroke-width="4"/><circle cx="282" cy="167" r="17" fill="#142331"/>
-  <path d="M234 124Q195 197 288 198L450 156" fill="none" stroke="#8698a4" stroke-width="9"/><path d="M356 179L467 149" stroke="#d0dbe3" stroke-width="18"/>
-  <path d="M452 83L468 78" stroke="#f04e30" stroke-width="7"/></g></g>`;
+  return `<g stroke-linejoin="round" stroke-linecap="round">
+    ${rueda(147,63,'moto')}${rueda(442,63,'moto')}
+    <path d="M441 165L299 179L222 75L312 72L413 102L298 181" stroke="#0d1c29" stroke-width="19" fill="none"/>
+    <path d="M437 166L307 178L257 109L370 109L316 166Z" fill="#283947" stroke="#697983" stroke-width="4"/>
+    <path d="M340 150L381 89" stroke="#182630" stroke-width="16"/><path d="M340 150L381 89" stroke="#eda737" stroke-width="13" stroke-dasharray="3 5"/>
+    <path d="M146 166L211 41L250 41M231 46L214 12L188 10 M185 56L221 57L247 75M183 98L204 63L212 44" stroke="#0d1d29" stroke-width="8" fill="none"/>
+    <path d="M175 111L214 43" stroke="#da9d42" stroke-width="10"/><path d="M174 109L210 46" stroke="#fee09e" stroke-width="3"/>
+    <path d="M146 166L180 102" stroke="url(#metal)" stroke-width="14"/>
+    <path d="M147 166L169 129" stroke="#182535" stroke-width="9"/>
+    <path d="M75 154Q91 93 148 93Q194 92 220 138L181 120Q129 89 75 154Z" fill="url(#pintura)" stroke="#142b38" stroke-width="3"/>
+    <path d="M189 13L170 5Q158 4 164 19L186 23Z" fill="#14232d" stroke="#708797" stroke-width="2"/>
+    <path d="M155 59L175 37L204 47L190 92L165 91Z" fill="#162631"/>
+    <path d="M158 58L187 71L176 91L163 82Z" fill="#e6faff" stroke="#47667a" stroke-width="2"/>
+    <path d="M158 58L178 33L203 45L191 66Z" fill="url(#pintura)"/>
+    <path d="M232 75L222 61L245 42Q285 24 322 55L345 79L401 74L431 57L504 47L441 91L358 114L300 98L264 129L232 113Z" fill="url(#pintura)" stroke="#0b1e2a" stroke-width="3"/>
+    <path d="M231 59Q277 28 311 56L276 53Z M314 87L404 84L386 92L345 97Z" fill="#fff" opacity=".54"/>
+    <path d="M222 69L269 66L319 82L285 88L258 117L224 108Z" fill="url(#pintura)" stroke="#101e2a" stroke-width="2"/>
+    <path d="M248 79L285 82L264 98Z" fill="#0a2231"/>
+    <path d="M318 60L344 65L399 65L423 48L500 44L499 51L438 62L401 81H345Z" fill="#10212f" stroke="#415261" stroke-width="2"/>
+    <path d="M484 58L502 53" stroke="#ff4436" stroke-width="7"/>
+    <path d="M218 67L243 104L232 154" fill="none" stroke="#162635" stroke-width="9"/><path d="M234 106L276 114L308 98L353 119L318 189L261 188L241 162Z" fill="#1b2d3c" stroke="#111d27" stroke-width="5"/>
+    <path d="M251 119L276 123M254 128L276 132M257 137L277 141M315 111L332 119M312 120L328 128" stroke="#92a5aa" stroke-width="4"/>
+    <circle cx="295" cy="157" r="26" fill="url(#goma)" stroke="#9dadb5" stroke-width="3"/>
+    <circle cx="295" cy="157" r="17" fill="#425461" stroke="#091d2c" stroke-width="3"/>
+    <path d="M236 118Q183 208 277 200L353 194" stroke="#243743" stroke-width="15" fill="none"/>
+    <path d="M236 118Q183 208 277 200L353 194" stroke="url(#metal)" stroke-width="8" fill="none"/>
+    <path d="M331 189L367 166L478 135L496 158L366 199L332 198Z" fill="url(#metal)" stroke="#0b1d29" stroke-width="3"/>
+    <path d="M359 184L469 149L478 156L381 188Z" fill="#182e3f"/>
+    <path d="M342 164L376 129L394 129" fill="none" stroke="#aebcc7" stroke-width="4"/>
+    </g>`;
+}
+function degradado(id,paradas,x=0,y=1){
+  return `<linearGradient id="${id}" x2="${x}" y2="${y}">${paradas.map(([n,c])=>`<stop offset="${n}" stop-color="${c}"/>`).join('')}</linearGradient>`;
 }
 export function ilustracion(tipo,color){
-  const t=Object.hasOwn(tipos,tipo)?tipo:'sedan', c=Object.hasOwn(colores,color)?color:'plata';
-  const hex=colores[c];
-  const tono=n=>'rgb('+hex.slice(1).match(/../g).map(v=>Math.round(parseInt(v,16)*(1-Math.abs(n))+(n>0?255*n:0))).join(',')+')';
-  return `<svg class="vehiculo" viewBox="0 0 590 246" role="img" aria-label="Ilustración de referencia · ${tipos[t]} · ${c}">
-  <defs>
-    <linearGradient id="carroceria" x2="0.02" y2="1">
-    ${[[0,.5],[.23,-.07],[.48,.32],[.56,.12],[.62,-.26],[.84,0],[1,-.34]].map(([pos,n])=>'<stop offset="'+pos+'" stop-color="'+tono(n)+'"/>').join('')}
-    </linearGradient>
-    <linearGradient id="vidrio" x2=".65" y2="1"><stop stop-color="#19364b"/><stop offset=".42" stop-color="#678a9e"/><stop offset=".45" stop-color="#466280"/><stop offset="1" stop-color="#0a1c2b"/></linearGradient>
-    <linearGradient id="borde" x2="0" y2="1"><stop stop-color="#34434f"/><stop offset=".5" stop-color="#08121a"/><stop offset="1" stop-color="#18202a"/></linearGradient>
-    <radialGradient id="sombra"><stop stop-color="#001323"/><stop offset="1" stop-color="#001323" stop-opacity="0"/></radialGradient>
-  </defs>
-  <ellipse cx="296" cy="224" rx="294" ry="20" fill="url(#sombra)"/>
-  ${t==='moto'?moto():t==='camion'?camion():auto(t)}</svg>`;
+  const t=Object.hasOwn(tipos,tipo)?tipo:'sedan',c=Object.hasOwn(colores,color)?color:'plata';
+  const base=colores[c].slice(1).match(/../g).map(v=>parseInt(v,16));
+  const tono=n=>'rgb('+base.map(v=>Math.round(v*(1-Math.abs(n))+(n>0?255*n:0))).join(',')+')';
+  const metal=[[0,'#636f79'],[.22,'#fff'],[.44,'#adbbc0'],[.53,'#485964'],[.82,'#e8f2fa'],[1,'#8f9fa9']];
+  const brillo=[[0,.35],[.05,.13],[.29,-.05],[.46,.31],[.5,.03],[.57,-.09],[.75,-.32],[.91,-.02],[.95,.16],[1,-.19]];
+  const svg=`<svg class="vehiculo" viewBox="0 0 590 246" role="img" aria-label="Ilustración de referencia · ${tipos[t]} · ${c}">
+    <defs>
+      ${degradado('pintura',brillo.map(([n,v])=>[n,tono(v)]),.012)}
+      ${degradado('metal',metal,.22)}
+      ${degradado('caja',[[0,'#f5fafb'],[.5,'#d3e1e9'],[1,'#a0b5c1']])}
+      ${degradado('vidrio',[[0,'#48677d'],[.38,'#6c8da4'],[.42,'#34516b'],[.8,'#102d46'],[1,'#091e32']],.11)}
+      ${degradado('goma',[[0,'#35434e'],[.35,'#1b2530'],[.74,'#0c1620'],[1,'#020b14']],.32)}
+      <linearGradient id="ala" x2=".1" y2="1"><stop stop-color="#fff" stop-opacity=".43"/><stop offset=".65" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="suelo"><stop stop-color="#00111b" stop-opacity=".9"/><stop offset="1" stop-color="#00111b" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="296" cy="226" rx="${t==='moto'?227:291}" ry="17" fill="url(#suelo)"/>
+    ${t==='moto'?moto():t==='camion'?camion():auto(t)}
+  </svg>`;
+  // Los selectores y la ficha pueden mostrar colores distintos en el mismo documento.
+  return svg.replace(/(id="|url\(#)([a-z]+)/g,'$1v-'+t+'-'+c+'-$2');
 }

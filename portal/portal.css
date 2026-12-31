@@ -36,7 +36,7 @@ header span{font-size:14px;color:var(--mut)}
 .km .i{color:#ff913f}
 .escena{position:absolute;width:65%;height:100%;right:0;bottom:0;z-index:-1;background:linear-gradient(#0a3b54,#5396a8);mask-image:linear-gradient(90deg,transparent,#000 28%)}
 .paisaje{width:100%;height:100%;position:absolute;bottom:0}
-.vehiculo{width:100%;height:100%;display:block;filter:drop-shadow(0 5px 4px #001b2f44)}
+.vehiculo{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 3px #001b2f45)}
 .escena .vehiculo{position:absolute;width:86%;right:3%;height:82%;bottom:4%}
 .columnas{margin:18px 0;display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
 .grupo{min-width:0;display:flex;flex-direction:column;gap:16px}
@@ -126,7 +126,7 @@ label span{display:flex;align-items:center;justify-content:center;min-height:40p
  .datos{width:auto;padding:21px 19px 0}
  .portada:after{content:"";display:block;height:clamp(142px,42vw,192px)}
  .escena{width:100%;height:clamp(199px,56vw,282px);mask-image:linear-gradient(transparent,#000 25%)}
- .escena .vehiculo{height:63%;width:90%;right:5%;bottom:3%}
+ .escena .vehiculo{height:66%;width:92%;right:4%;bottom:2%}
  .paisaje{height:84%}
  h1{font-size:29px;letter-spacing:-1px;margin:6px 0 3px;max-width:93%}
  .datos .etiqueta{font-size:10px}

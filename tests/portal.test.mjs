@@ -35,3 +35,18 @@ test('Cada combinación tiene una ilustración distinta y las claves ajenas usan
   assert.equal(vistas.size,56);
   assert.equal(ilustracion('constructor','__proto__'),ilustracion('sedan','plata'));
 });
+test('Las ilustraciones del selector conservan sus propios degradados al combinar tipos y colores',()=>{
+  const usados=new Set();
+  for(const tipo of Object.keys(tipos))for(const color of Object.keys(colores)){
+    const svg=ilustracion(tipo,color);
+    const ids=new Set();
+    for(const [,id] of svg.matchAll(/\bid="([^"]+)"/g)){
+      assert.ok(!usados.has(id),id);
+      usados.add(id);
+      ids.add(id);
+    }
+    const referencias=[...svg.matchAll(/url\(#([^)]+)\)/g)];
+    assert.ok(referencias.length);
+    for(const [,id] of referencias)assert.ok(ids.has(id),id);
+  }
+});

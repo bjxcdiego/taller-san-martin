@@ -1,6 +1,6 @@
-# Portal de clientes · Bloque 5 en desarrollo
+# Portal de clientes · Versión 2.0.0
 
-La versión pública del taller sigue separada de esta rama. Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revisar las diferencias e integrar las adiciones de `firestore/firestore.rules` sin perder cambios externos. Probar con datos ficticios antes de habilitar el envío a clientes. La URL objetivo es `https://bjxcdiego.github.io/taller-san-martin/portal/`.
+Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revisar las diferencias e integrar las adiciones de `firestore/firestore.rules` sin perder cambios externos. Probar con datos ficticios antes de habilitar el envío a clientes. La URL objetivo es `https://bjxcdiego.github.io/taller-san-martin/portal/`.
 
 ## Uso
 
@@ -17,7 +17,7 @@ La versión pública del taller sigue separada de esta rama. Para el lanzamiento
 
 Los destinos públicos se configuran en `portal/contacto.mjs`. Para activar el botón de reseñas, completar `resena` con el vínculo HTTPS de Google para solicitar opiniones y publicar la actualización. Si falta el enlace o no es válido, el botón se oculta. No se solicita acceso a la cuenta de Google.
 
-El enlace de WhatsApp prepara una consulta con el folio, si tiene un formato reconocido. El cliente decide si la envía. Google Maps abre el establecimiento por su identificador y Waze usa las coordenadas del centro del código MCHX+73X de Bulevar Minerva. Confirmar la entrada vehicular antes del lanzamiento. La vista previa dentro del taller simula los botones sin abrir aplicaciones externas.
+El enlace de WhatsApp prepara una consulta con el folio, si tiene un formato reconocido. El cliente decide si la envía. Google Maps abre el establecimiento por su identificador y Waze usa las coordenadas del centro del código MCHX+73X de Bulevar Minerva. La vista previa dentro del taller simula los botones sin abrir aplicaciones externas.
 
 ## Datos y límites
 

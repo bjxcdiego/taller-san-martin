@@ -4,6 +4,14 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
+## Versión 2.0.0
+
+- **En taller → Ver orden → Ficha de servicio** en órdenes listas o entregadas. En **Registros**, la misma opción aparece en trabajos independientes.
+- Prepara una vista previa, elige qué incluir y guarda un borrador o genera un enlace. El cliente puede descargar el PDF y consultar la ficha desde el QR. La elección de ilustración y color es opcional.
+- En **Mis fichas** puedes volver a compartir un enlace o desactivarlo. Los enlaces vencen a los 90 días. Las copias ya guardadas por el cliente se conservan.
+- Para publicar, compara las reglas activas con la base 0.9.1 y aplica las [reglas de V2](firestore/firestore.rules) antes de liberar la app en GitHub Pages. Se mantienen el mismo proyecto, las cuentas y el origen. No requiere migrar los registros.
+- [Guía del portal, privacidad y pruebas](portal/README.md).
+
 ## Versión 1.1.0
 
 - En **Registrar**, toca **＋ Otro trabajo** junto a las tarifas fijas. Se conserva la opción en Mecánica general. En trabajos individuales pagados directamente verás la descripción en Caja y Registros.
@@ -86,7 +94,7 @@ Las coincidencias por número o por fecha, tipo e importe requieren revisión. T
 
 Para probar la sincronización, abre la versión 1.0.0 en ambos teléfonos con las cuentas habituales. Guarda dos trabajos ficticios distintos al mismo tiempo. Verifica que cada uno aparezca una vez en Registros, con números diferentes. Anula ambos con motivo «Prueba» y comprueba los totales de Caja.
 
-Esta versión conserva las reglas de Firestore de la versión 0.9.1.
+Las versiones 1.0 a 1.2 utilizan las reglas de Firestore 0.9.1.
 
 ## Desarrollo
 
