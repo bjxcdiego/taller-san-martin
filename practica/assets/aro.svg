@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -160 320 320" fill="none" stroke="#a6d6e7">
+  <defs>
+    <g id="brazo">
+      <path d="M-16-25-29-98Q-30-111-16-112H16Q30-111 29-98L16-25Z" stroke-width="2"/>
+      <path d="M-13-30-22-99Q-22-105-15-105H15Q22-105 22-99L13-30"/>
+      <circle cy="-24" r="4"/>
+      <path d="M-32-94-22-53-37-70Q-45-79-32-94ZM32-94 22-53 37-70Q45-79 32-94Z"/>
+    </g>
+  </defs>
+  <circle r="156" stroke-width="2"/><circle r="148" stroke-width="6" stroke-dasharray="1 5"/>
+  <circle r="139"/><circle r="125" stroke-width="4"/><circle r="118"/>
+  <circle r="89" stroke-dasharray="2 5"/><circle r="31" stroke-width="2"/><circle r="13"/>
+  <use href="#brazo"/><use href="#brazo" transform="rotate(72)"/><use href="#brazo" transform="rotate(144)"/>
+  <use href="#brazo" transform="rotate(216)"/><use href="#brazo" transform="rotate(288)"/>
+</svg>

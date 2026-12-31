@@ -1,0 +1,282 @@
+.costo { grid-template-columns:minmax(0,1fr) auto auto }
+.acciones-fijo { display:flex; gap:6px; flex-wrap:wrap; justify-content:end }
+.acciones-fijo button { min-height:40px }
+.acciones-fijo [data-pagar]:not(.anular) { color:#075e55; border-color:#a9dcd3; background:#edf9f6 }
+.bitacora-reg summary,.fin-grid details summary { cursor:pointer; font-weight:650; color:var(--brand-2); padding:10px 0 }
+.bitacora-reg>div { border-left:3px solid #82bdb8; background:var(--surface-2); padding:10px 12px; margin:6px 0; overflow-wrap:anywhere }
+.bitacora-reg button { margin-top:8px }
+.evento-fondo.baja .line { text-decoration:line-through; opacity:.75 }
+.evento-fondo.baja { border-color:#b91c1c }
+.finanzas .comparacion .menor { color:#963e25 }
+.finanzas .comparacion .mayor { color:#08675a }
+.finanzas .proyeccion { background:var(--brand); color:white; border-radius:14px; padding:18px; margin-top:16px }
+.proyeccion strong { font-size:17px }
+.finanzas .proyeccion .line { color:#d2e8ef; border-color:#ffffff25 }
+.finanzas .proyeccion .line b { font-size:18px; color:white }
+.finanzas .proyeccion .line:last-child b { color:#ffb67e }
+#mov-fondo { margin-top:16px }
+.fin-grid>.card,.costo>div,.reg-concepto { min-width:0; overflow-wrap:anywhere }
+.fin-grid .gestion-tabs { gap:5px }
+@media(max-width:740px) {
+  .costo { grid-template-columns:minmax(0,1fr) auto; gap:8px }
+  .costo strong { grid-row:1; grid-column:2 }
+  .costo .acciones-fijo { grid-column:1/-1 }
+  .acciones-fijo button { flex:1; min-height:44px }
+  .fin-cab .gestion-tabs { display:grid; grid-template-columns:repeat(3,1fr); width:100%; gap:5px }
+  .finanzas .gestion-tabs .pill { padding:8px 10px }
+}
+.buscador-ot { margin:0 0 14px; padding-top:0; border:0 }
+.buscador-ot input { min-height:46px; background:white }
+.visitas { margin:10px 0; overflow-wrap:anywhere }
+.visitas summary { padding:12px 0; cursor:pointer; font-weight:650; color:var(--brand-2) }
+.visitas button { width:100%; display:grid; padding:12px; gap:4px; margin:6px 0; text-align:left; background:#f2f8fa; color:var(--brand); border:1px solid var(--border); border-radius:10px; font-size:15px }
+.visitas button:hover { border-color:var(--brand-2) }
+.visitas small { color:var(--text-muted) }
+
+/* Consultas de caja y comparaciones */
+.atajos-reg { display:flex; gap:7px; margin-bottom:18px; flex-wrap:wrap }
+.tendencia { margin-bottom:18px }
+.tendencia h2 { margin:0 }
+.serie { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; margin:18px 0 10px }
+.serie button { font-weight:650; color:var(--brand-2); border:none; background:none; border-radius:8px; padding:5px 0; font-size:15px }
+.serie button[aria-pressed=true], .serie button:hover { background:#e7f4f3; color:#075e55 }
+.serie button span { position:relative; display:block; height:135px; margin-bottom:6px; background:repeating-linear-gradient(transparent 0 32px,var(--border) 32px 33px) }
+.serie span:after { content:''; position:absolute; left:0; right:0; bottom:var(--eje); border-bottom:1px solid #94acb8 }
+.serie i { position:absolute; width:58%; max-width:38px; left:50%; transform:translateX(-50%); background:var(--teal); border-radius:5px 5px 0 0 }
+.serie i.negativo { background:var(--coral); border-radius:0 0 5px 5px }
+#lectura-anual { display:flex; align-items:center; gap:8px 20px; padding:10px 14px; background:var(--surface-2); border-radius:12px; flex-wrap:wrap; font-size:15px }
+#lectura-anual b { white-space:nowrap }
+.dia-flujo { background:var(--surface-2); border:1px solid var(--border); border-radius:8px; color:var(--brand-2); font-weight:bold; min-height:42px; min-width:54px }
+.dia-flujo:hover { background:var(--accent-soft) }
+.resumen-flujo { margin-top:12px; padding:2px 14px; border-radius:12px; background:#e7f4f3 }
+#detalle-flujo .line span { flex:1 1 110px }
+#detalle-flujo .line small { font-weight:400; font-size:14px }
+#op-buscar { display:inline-flex; align-items:center; gap:8px; min-height:44px }
+.cat-btn { position:relative }
+.cat-btn .unidades { position:absolute; top:3px; right:3px; background:var(--brand-2); color:white; font-size:13px; font-weight:750; border-radius:12px; padding:3px 7px }
+.cat-btn.active:not(.fixed-rates .cat-btn) { padding-top:13px }
+.fixed-rates .cat-btn.active .cat-price { background:transparent; color:#a43c00 }
+.form-card .pay-btn { padding-inline:3px; min-height:46px; overflow-wrap:normal }
+@media(max-width:689px) {
+  .fixed-rates .cat-btn { grid-template-columns:40px minmax(0,1fr); grid-template-rows:34px auto; gap:2px 4px; padding:8px; align-content:center; text-align:center }
+  .fixed-rates .cat-ico { grid-row:1; grid-column:1 }
+  .fixed-rates .cat-ico svg { height:34px }
+  .fixed-rates .cat-price { grid-row:1; grid-column:2; white-space:nowrap; font-size:16px; text-align:left }
+  .fixed-rates .cat-btn .cat-name { grid-column:1/-1; grid-row:2; text-wrap:balance; min-height:2.5em; display:grid; align-items:center }
+  .fixed-rates .unidades { top:-7px; right:0; font-size:12px; padding:2px 5px }
+  .fixed-rates .cat-btn:has(.cat-price.largo) { grid-template-columns:1fr }
+  .fixed-rates .cat-price.largo { grid-column:1; text-align:center }
+  .fixed-rates .cat-btn:has(.cat-price.largo) .cat-ico { display:none }
+}
+@media(max-width:355px) {
+  .form-card .pay-grid { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr) }
+  .form-card .pay-btn { font-size:14px }
+  .fixed-rates .cat-btn { padding:7px 4px; grid-template-columns:34px minmax(0,1fr) }
+}
+.sel-info .sel-name { white-space:normal; overflow-wrap:anywhere }
+#op-total-txt { white-space:nowrap; font-variant-numeric:tabular-nums }
+.save-total { flex:1 1 auto; min-width:0; container-type:inline-size }
+.save-total #op-total-txt { font-size:clamp(15px,16cqi,24px); letter-spacing:-.035em }
+.form-card .form-row-2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.form-card .field,.form-card input { min-width:0 }
+@media(min-width:1450px) {
+  .registros .registro { grid-template-columns:130px minmax(0,1fr) 140px 140px 240px }
+  .finanzas .fin-grid:has(#ranking) { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:600px) {
+  .atajos-reg { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  .atajos-reg .pill { padding:7px; border-radius:11px; font-size:15px }
+  .serie { grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px }
+  .serie button span { height:90px }
+  #lectura-anual { display:grid; gap:8px }
+  #lectura-anual span { display:flex; flex-wrap:wrap; gap:5px; justify-content:space-between }
+  .reg-acciones button,.ot-filtros button { min-height:44px }
+  .reg-acciones button { flex:1 }
+  .servicios-ot button { min-height:48px; font-size:16px }
+  .ot-filtros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+  .ot-filtros .pill { padding:7px 1px; border-radius:10px; font-size:14px }
+  .save-bar { gap:6px }
+  .save-bar .btn-ghost-sm { font-size:14px; padding:8px }
+  .save-bar .btn-lg { padding-inline:12px }
+  .fixed-rates .cat-btn .cat-name { font-size:14px }
+  .form-card .sel-label { font-size:12px }
+  .form-card .sel-name { font-size:16px }
+  .finanzas .line small { font-size:14px }
+}
+@media(max-width:355px) {
+  .save-bar .btn-ghost-sm,.save-bar .btn-lg { padding-inline:6px }
+  .form-card .sel-icon { display:none }
+  .form-card .form-row-2 { grid-template-columns:minmax(0,1fr) }
+}
+
+#pendientes-locales { padding:12px; background:#fff5df; border:1px solid #efc381; color:#78420d; margin-bottom:14px; font-size:16px }
+#connection { font-size:15px; line-height:1.45; margin:0 0 12px }
+.en-cola { padding:10px 0; border-bottom:1px solid var(--border); margin-bottom:12px }
+.en-cola .line { flex-wrap:wrap; border:0; padding-top:0 }
+.en-cola .line span { flex:1 1 120px }
+.en-cola .line small { font-size:14px }
+
+/* Resumen mensual y consulta de importes */
+.finanzas { container-type:inline-size; position:relative }
+.fin-titulo .gestion-tabs { padding:4px; gap:3px; border-radius:15px; background:#e3ebf0 }
+.fin-titulo .pill { min-height:42px; border-radius:11px; border-color:transparent; font-size:16px }
+.fin-titulo .pill:not(.active) { background:transparent; color:var(--brand-2) }
+.fin-titulo .pill:not(.active):hover { background:white }
+.finanzas .periodo { border-color:var(--border); box-shadow:var(--shadow) }
+.periodo select { font-size:16px }
+.periodo button { width:44px; min-height:44px; font-size:27px }
+.finanzas .meses { margin:12px 0 16px }
+.totales-mes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px }
+.total-mes { container-type:inline-size; display:flex; flex-direction:column; justify-content:space-between; gap:9px;
+  padding:clamp(13px,1.5vw,22px); text-align:left; background:white; color:var(--brand);
+  border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); font-weight:650 }
+.total-mes>span { display:flex; width:100%; align-items:center; justify-content:space-between; gap:4px; line-height:1.25 }
+.total-mes i,.calculo-mes i { display:grid; place-items:center; background:#eff5f8; color:#305974;
+  font:600 21px/1 system-ui; width:25px; height:25px; border-radius:50%; flex-shrink:0 }
+.total-mes strong { white-space:nowrap; font-variant-numeric:tabular-nums; letter-spacing:-.035em;
+  font-size:clamp(16px,12cqi,34px); font-size:min(34px,clamp(22px,16cqi,34px),calc(155cqi / var(--digitos))); line-height:1.18 }
+.total-mes:first-child { background:var(--brand); border-color:var(--brand); color:white }
+.total-mes:first-child strong { color:#ffb580 }
+.total-mes:first-child i { background:#ffffff1c; color:white }
+.total-mes:nth-child(2) strong { color:#067368 }
+.total-mes:hover,.total-mes:focus-visible { border-color:#ff8a43; box-shadow:0 3px 10px #123b5614 }
+.calculo-mes { font-variant-numeric:tabular-nums }
+.calculo-mes button[data-partida] { display:grid; width:100%; padding:15px 0; gap:9px; background:white;
+  grid-template-columns:minmax(0,1fr) auto auto; text-align:left; align-items:center; border:none; border-bottom:1px solid var(--border) }
+.calculo-mes button[data-partida]:hover { color:var(--teal) }
+.calculo-mes b { white-space:nowrap }
+.importe-mes { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; font-weight:600;
+  background:var(--brand); color:white; border-radius:12px; padding:15px; gap:8px }
+.importe-mes b { color:#ffb580; font-size:22px }
+.volver-neto { background:transparent; border:0; padding:0 0 10px; color:#075b55; font-weight:650 }
+.finanzas .line,.calculo-mes .line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; font-size:16px }
+.calculo-mes .line small,.finanzas .line small { font-size:14px }
+.finanzas .line b { font-size:17px }
+.finanzas .disponible .line,.finanzas .disponible b { font-size:19px }
+.disponible.deficit { color:#982d20; background:#fff0ea }
+.finanzas .comparacion b { white-space:normal; font-variant-numeric:tabular-nums }
+.finanzas .anual { overflow-x:auto }
+.finanzas .fin-grid>.card { container-type:inline-size }
+.finanzas .proyeccion { margin-top:12px; padding:14px 16px }
+.finanzas .proyeccion .line:last-child { padding-bottom:1px }
+.finanzas .por-dia { overflow-x:auto }
+.finanzas .cobertura { margin-top:0 }
+.finanzas .cobertura .barra { margin-bottom:6px }
+.finanzas .barra>div { height:10px }
+.finanzas #lectura { padding:10px 12px; background:#eaf5f4; color:#075d57 }
+.finanzas .columnas span { height:126px }
+.finanzas .paneles-mes>.card { min-width:0 }
+@container (width >= 900px) {
+  .finanzas>.fin-titulo { justify-content:flex-start; gap:28px; margin-bottom:18px }
+  .finanzas>.meses { position:absolute; top:0; right:0; margin:0 }
+  .finanzas>.fin-titulo:has(+.meses) { min-height:50px }
+}
+@container (width < 720px) {
+  .totales-mes { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:12px }
+  .total-mes { font-size:15px; padding:12px; gap:6px; border-radius:13px }
+  .total-mes i { background:none; font-size:20px; width:12px; height:21px }
+  .total-mes:first-child i { background:none }
+  .finanzas .fin-grid { gap:12px }
+  .finanzas .meses { margin:10px 0 12px }
+  .finanzas .gestion-tabs .pill { font-size:15px }
+}
+@container (width < 375px) {
+  .totales-mes:has(.extenso) { grid-template-columns:minmax(0,1fr) }
+  .totales-mes:has(.extenso) .total-mes { flex-direction:row; align-items:center; gap:8px }
+  .totales-mes:has(.extenso) .total-mes span { width:auto }
+  .totales-mes:has(.extenso) .total-mes strong { font-size:17px }
+  .finanzas .line { font-size:15px }
+  .finanzas .line b { font-size:16px }
+  .finanzas .proyeccion { padding:12px }
+  .finanzas .line,.finanzas .barra { column-gap:8px }
+  .finanzas .columnas span { height:110px }
+  .finanzas .gestion-tabs:has([data-ranking]) { display:grid; grid-template-columns:auto 1fr }
+  .finanzas #lectura { display:grid; grid-template-columns:1fr; gap:5px }
+  .finanzas #lectura span { display:flex; justify-content:space-between }
+  .finanzas .comparacion { gap:5px }
+}
+@media(min-width:1450px) {
+  #main-view:has(.finanzas) { max-width:1650px }
+  .finanzas .card h2 { font-size:21px }
+  .finanzas .paneles-mes>.card { padding:20px }
+}
+@media(max-width:380px) {
+  .total-mes { padding:10px; font-size:14px }
+  .finanzas .gestion-tabs .pill { padding:8px 6px }
+  .finanzas .periodo select { padding-inline:0 }
+  .finanzas .periodo button { width:37px }
+  .calculo-mes button[data-partida] { gap:6px; font-size:15px }
+}
+
+/* Operación diaria */
+.op-layout .seg-btn,.op-layout .pill,#op-buscar,.ot-grid [data-ver] { min-height:44px }
+.op-layout .card-title { font-size:17px; letter-spacing:-.015em }
+.op-layout .seg-btn,.form-card .pay-btn { font-weight:700 }
+.op-layout .cat-btn.active { box-shadow:inset 0 0 0 1px var(--accent) }
+.op-layout .cat-btn .cat-name { line-height:1.28; text-wrap:balance }
+.op-layout .cat-grid:not(.fixed-rates) .cat-btn { background:white; padding:12px; gap:8px }
+.op-layout .cat-grid:not(.fixed-rates) .cat-btn.active { background:var(--accent-soft) }
+.form-card .field:focus-within label,.ot-modal label:focus-within { color:#075d57 }
+:is(.op-layout,.ot-modal,.buscador-ot) :is(input,select,textarea):focus-visible { outline:2px solid var(--teal); outline-offset:2px }
+.servicios-ot { border:1px solid var(--border); border-radius:12px }
+.servicios-ot h4 { padding:9px 13px; background:#e8eff4; color:var(--brand-2) }
+.servicios-ot button { display:grid; grid-template-columns:minmax(0,1fr) auto 10px; align-items:center; min-height:50px; gap:8px; padding:11px 13px }
+.servicios-ot b { font-variant-numeric:tabular-nums; white-space:nowrap }
+.servicios-ot i { color:var(--text-muted); font:600 21px/1 system-ui }
+.servicios-ot button:focus-visible { outline-offset:-3px }
+.servicios-ot .muted-sm { padding:12px; margin:0 }
+.ot-modal .opciones label { font-size:16px; min-height:50px; font-weight:600 }
+.ot-modal .opciones label:has(:checked) { background:#e7f6f3; border-color:var(--teal); color:#075d57 }
+.ot-modal .opciones input { accent-color:var(--teal); flex:none }
+#entrega { background:#fff3d8; padding:12px; border-radius:10px; margin:0; color:#794613 }
+.estado-ot { background:#e9eff5; color:#36516a; padding:6px 10px; line-height:1.25; text-align:center }
+.estado-ot[data-estado-ot="Esp. repuesto"] { background:#fff1d3; color:#854609 }
+.estado-ot[data-estado-ot="En proceso"] { background:#e1f0fd; color:#15567f }
+.estado-ot[data-estado-ot="Listo"] { background:#dcf6ed; color:#05604c }
+.estado-ot[data-estado-ot="Cancelada"] { background:#ffede8; color:#9a3422 }
+.ot-grid .ot-cab { margin-bottom:9px }
+.ot-grid .muted-sm { font-size:15px; line-height:1.5 }
+.ot-grid [data-ver] { color:var(--brand-2); background:#eff5f8; border-color:#d5e3eb; font-size:16px }
+.ot-grid [data-ver]:hover { background:#deedf4 }
+.ot-totales { container-type:inline-size; text-align:center; padding:13px 8px; gap:4px }
+.ot-totales b { font-size:clamp(14px,6cqi,19px); font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.035em }
+.ot-totales .saldado b { color:#076957 }
+.ot-totales.importes-largos { grid-template-columns:1fr; padding-inline:14px }
+.ot-totales.importes-largos div { display:flex; justify-content:space-between; align-items:center; gap:6px }
+.ot-totales.importes-largos b { margin:0; font-size:16px }
+@container (width < 238px) {
+  .ot-totales:not(.importes-largos) b { font-size:5.9cqi }
+}
+@media(min-width:760px) and (max-width:899px),(min-width:1040px) {
+  .barra-ordenes { display:flex; align-items:end; gap:20px; margin:0 0 20px }
+  .barra-ordenes .buscador-ot { flex:1; margin:0; padding:0 }
+  .barra-ordenes .ot-filtros { margin:0; padding:0; gap:6px }
+  .barra-ordenes .pill { min-height:46px; padding-inline:14px }
+  .ot-grid { grid-template-columns:repeat(auto-fill,minmax(315px,1fr)) }
+}
+@media(min-width:1200px) {
+  .op-layout .cat-btn .cat-name,.form-card .pay-btn,#op-buscar { font-size:16px }
+  .op-layout .cat-grid:not(.fixed-rates) .cat-btn { min-height:88px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ot-grid [data-ver],.servicios-ot button,.opciones label,.pay-btn { transition:background-color .15s,border-color .15s }
+}
+
+.visor-copia { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+.visor-copia small { color:var(--text-muted); font-size:14px }
+.visor-copia details { padding:5px 0; border-top:1px solid var(--border) }
+.visor-copia details div { padding:4px 0 }
+.visor-copia details b { display:inline-block; min-width:90px; color:var(--text-muted); font-size:14px }
+.visor-copia details b:first-letter { text-transform:uppercase }
+.visor-copia .acciones b { font-weight:600 }
+
+.copia-balance { padding:14px; background:#e9f6f3; color:#075d57; border-radius:12px; display:grid; gap:5px }
+.copia-balance small { color:#315e60 }
+.mov-copia { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px }
+.mov-copia strong { flex:1 1 150px; min-width:0; font-size:17px }
+.mov-copia b { margin-left:auto; font-size:18px; font-variant-numeric:tabular-nums }
+.mov-copia small { flex-basis:100%; line-height:1.45 }
+.dif-copia { display:grid; gap:8px; padding:14px 0; border-top:1px solid var(--border) }
+.dif-copia > small { font-weight:650; color:var(--brand-2) }
+.dif-copia > button { justify-self:start; min-height:44px }
+.dif-copia .mov-copia + small { margin-top:6px }

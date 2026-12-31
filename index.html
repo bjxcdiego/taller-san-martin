@@ -136,6 +136,10 @@
   <div id="toast" class="toast" role="status"><span id="tmsg"></span>
     <button class="toast-btn" id="undo" hidden>Deshacer</button></div>
   <script type="module">
+    // La versión experimental solo se carga al entrar en práctica con conexión.
+    if (navigator.onLine && new URLSearchParams(location.search).get('practica') === '1') {
+      location.replace('./practica/');
+    } else {
     import('./js/dispositivo.js').catch(()=>console.warn('Instalación no disponible.'));
     document.getElementById('retry').onclick = () => location.reload();
     import('./js/app.js').catch(() => {
@@ -144,6 +148,7 @@
       document.getElementById('load-error').textContent =
         'Comprueba tu conexión para cargar la aplicación e intenta de nuevo.';
     });
+    }
   </script>
 </body>
 </html>
