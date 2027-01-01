@@ -1,4 +1,5 @@
 // Página aislada de la sesión, caché y dependencias de la aplicación interna.
+import { enlaceCliente } from './ruta.mjs';
 import { identificador, abrir, duracion } from './sobre.mjs';
 import { descargar } from './descarga.mjs';
 import { icono } from './iconos.mjs';
@@ -50,7 +51,7 @@ async function cargar(){
     folio.textContent=vista.folio;
     articulo.innerHTML=vista.html;
     const fechaFin=new Date(vence).toLocaleDateString('es-GT',{timeZone:'America/Guatemala',dateStyle:'long'});
-    const url='https://bjxcdiego.github.io/taller-san-martin/portal/#'+clave;
+    const url=enlaceCliente(clave);
     articulo.insertAdjacentHTML('beforeend',`<button type="button" class="principal guardar" id="descargar">${icono('down')}Descargar PDF</button>
       <p role="status" id="mensaje-pdf" class="guardar"></p>${contacto(datos.numero)}`);
     const guardar=articulo.querySelector('#descargar'),mensaje=articulo.querySelector('#mensaje-pdf');
