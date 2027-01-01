@@ -22,7 +22,13 @@ case "${1:-}" in
   '') echo "Se habilitarán las API necesarias y se preparará la conexión con GitHub." ;;
   *) fail "La única opción admitida es --continuar." ;;
 esac
-echo "No se modificarán usuarios, Firestore ni la facturación."
+id=portal-gh-1497150246
+sa="$id@$project.iam.gserviceaccount.com"
+marca="Publicador de Hosting para bjxcdiego/taller-san-martin 1497150246"
+echo "Se habilitará IAM Credentials y se configurará $sa sin crear claves."
+echo "Solo el flujo verificado podrá solicitar credenciales de esta cuenta para Hosting."
+echo "Se retirará el permiso directo de Hosting del mismo flujo tras verificar el nuevo."
+echo "No se modificarán los usuarios del taller, Firestore ni la facturación."
 read -r -p 'Para autorizar escribe SI y pulsa Enter: ' respuesta
 [[ "$respuesta" == SI ]] || fail "Cancelado sin cambios."
 if [[ "${1:-}" != --continuar ]]; then
@@ -80,12 +86,60 @@ if fallos: sys.exit("No coincide " + ", ".join(fallos) + ". No se asignó el per
 done
 [[ "$verificado" == si ]] || fail "Google sigue mostrando 0 proveedores. No se asignó el permiso."
 echo "Proveedor portal-main verificado."
-for intento in 1 2 3 4; do
-  if gcloud projects add-iam-policy-binding "$project" --member="$member" \
-    --role=roles/firebasehosting.admin --condition=None --quiet --format=none; then
-    echo 'Hosting autorizado. Ya puedes continuar con la publicación desde GitHub.'
-    exit 0
-  fi
-  if [[ $intento -lt 4 ]]; then sleep 10; fi
-done
-fail "No se pudo asignar el permiso de Hosting."
+reintentar(){
+  local espera
+  for espera in 0 5 10 15 20 30; do
+    if (( espera )); then sleep "$espera"; fi
+    if "$@"; then return 0; fi
+  done
+  return 1
+}
+gcloud services enable iamcredentials.googleapis.com --project="$project"
+if ! gcloud iam service-accounts describe "$sa" --project="$project" --format=none 2>/dev/null; then
+  gcloud iam service-accounts create "$id" --project="$project" --description="$marca" \
+    --display-name="Portal del taller desde GitHub"
+fi
+cuenta=$(reintentar gcloud iam service-accounts describe "$sa" --project="$project" --format=json)
+python3 -c '
+import json,sys
+a=json.load(sys.stdin)
+if a.get("email")!=sys.argv[1] or a.get("description")!=sys.argv[2] or a.get("disabled"):
+    sys.exit("La cuenta preexistente no corresponde a este publicador. Se detuvo la operación.")
+' "$sa" "$marca" <<<"$cuenta"
+politica=$(reintentar gcloud iam service-accounts get-iam-policy "$sa" --project="$project" --format=json)
+python3 -c '
+import json,sys
+for b in json.load(sys.stdin).get("bindings",[]):
+    if b.get("role")!="roles/iam.workloadIdentityUser" or b.get("members")!=[sys.argv[1]] or b.get("condition"):
+        sys.exit("La cuenta tiene otra política de acceso. No se añadieron permisos.")
+' "$member" <<<"$politica"
+revisar_proyecto(){
+  gcloud projects get-iam-policy "$project" --format=json | python3 -c '
+import json,sys
+destino,origen=sys.argv[1:]
+directo=nuevo=False
+for b in json.load(sys.stdin)["bindings"]:
+    hosting=b.get("role")=="roles/firebasehosting.admin" and not b.get("condition")
+    if destino in b.get("members",[]):
+        if not hosting: sys.exit("La cuenta ya tiene otro permiso. Revisa el proyecto.")
+        nuevo=True
+    if origen in b.get("members",[]) and hosting: directo=True
+print(int(directo),int(nuevo))
+' "serviceAccount:$sa" "$member"
+}
+estado=$(revisar_proyecto)
+reintentar gcloud iam service-accounts add-iam-policy-binding "$sa" --project="$project" \
+  --member="$member" --role=roles/iam.workloadIdentityUser --condition=None --quiet --format=none
+reintentar gcloud projects add-iam-policy-binding "$project" --member="serviceAccount:$sa" \
+  --role=roles/firebasehosting.admin --condition=None --quiet --format=none
+comprobar_nuevo(){
+  local resultado
+  resultado=$(revisar_proyecto) || return 1
+  [[ "$resultado" == *" 1" ]]
+}
+reintentar comprobar_nuevo || fail "No se confirmó el nuevo permiso de Hosting."
+if [[ "$estado" == "1 "* ]]; then
+  gcloud projects remove-iam-policy-binding "$project" --member="$member" \
+    --role=roles/firebasehosting.admin --condition=None --quiet --format=none
+fi
+echo "Publicador listo. Ya puedes volver al chat."

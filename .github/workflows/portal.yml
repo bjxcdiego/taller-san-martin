@@ -8,6 +8,7 @@ on:
       - 'assets/dm-sans.woff2'
       - 'assets/DM-Sans-LICENSE.txt'
       - 'scripts/portal.mjs'
+      - 'scripts/publicar-portal.mjs'
       - 'firebase.json'
       - '.github/workflows/portal.yml'
   workflow_dispatch:
@@ -43,14 +44,17 @@ jobs:
         run: |
           node --test tests/*.test.mjs
           node scripts/portal.mjs "$REVISION"
-          npm install --global firebase-tools@16.0.1 --no-audit --no-fund
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           project_id: taller-san-martin
           workload_identity_provider: projects/869291152689/locations/global/workloadIdentityPools/portal-github/providers/portal-main
-      - name: Publicar solo en Hosting
-        if: env.REVISION == ''
-        run: firebase deploy --only hosting --project taller-san-martin --non-interactive
-      - name: Crear vista previa temporal
-        if: env.REVISION != ''
-        run: firebase hosting:channel:deploy "revision-${REVISION:0:10}" --project taller-san-martin --expires 3d --no-authorized-domains --non-interactive
+          service_account: portal-gh-1497150246@taller-san-martin.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Publicar únicamente el portal en Firebase Hosting
+        env:
+          HOSTING_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: node scripts/publicar-portal.mjs
