@@ -25,7 +25,9 @@ async function enviar(method,ruta,datos){
       continue;
     }
     const info=await resp.json().catch(()=>({}));
-    throw Error(method+' '+(binario?'carga':ruta)+' HTTP '+resp.status+' '+(info.error?.message||'').slice(0,500));
+    const error=new Error(method+' '+(binario?'carga':ruta)+' HTTP '+resp.status+' '+(info.error?.message||'').slice(0,500));
+    error.status=resp.status;
+    throw error;
   }
 }
 const files={},contenido=new Map();
@@ -40,9 +42,11 @@ for(const path of readdirSync(hosting.public,{recursive:true})){
 }
 if(!files['/index.html']||!files['/cliente.mjs']||!files['/assets/logo.svg'])throw Error('Falta contenido del portal.');
 const headers=hosting.headers.map(x=>({glob:x.source,headers:Object.fromEntries(x.headers.map(h=>[h.key,h.value]))}));
-const sitios=await enviar('GET','projects/'+site+'/sites');
-if(!sitios.sites?.some(s=>s.name.endsWith('/'+base))){
-  if(sitios.sites?.length||sitios.nextPageToken||revision)throw Error('No se encontró el sitio esperado.');
+try{
+  const existente=await enviar('GET','projects/'+site+'/'+base);
+  if(!existente.name?.endsWith('/'+base))throw Error('Sitio no reconocido.');
+}catch(error){
+  if(error.status!==404||revision)throw error;
   await enviar('POST','projects/'+site+'/sites?siteId='+site,{});
 }
 let canal=base,url='https://'+site+'.web.app/';
