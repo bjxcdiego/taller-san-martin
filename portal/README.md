@@ -1,6 +1,14 @@
-# Portal de clientes · Versión 2.0.0
+# Portal de clientes · Versión 2.0.1
 
-Para el lanzamiento, primero cotejar las reglas activas con la copia 0.9.1, revisar las diferencias e integrar las adiciones de `firestore/firestore.rules` sin perder cambios externos. Probar con datos ficticios antes de habilitar el envío a clientes. La URL objetivo es `https://bjxcdiego.github.io/taller-san-martin/portal/`.
+El portal principal es `https://taller-san-martin.web.app/`. GitHub Pages conserva la ruta anterior para fichas y PDF existentes. Ambos usan la misma copia cifrada y la misma caducidad. La dirección compartida se define en `portal/ruta.mjs`.
+
+## Publicación
+
+Los cambios de interfaz se hacen en `portal/`. Conserva la compatibilidad con las fichas vigentes. Para añadir otro archivo público, inclúyelo en `scripts/portal.mjs`. Ejecuta `node --test tests/*.test.mjs` con Node 24 y `node scripts/portal.mjs`. Comprueba la carpeta generada `public-portal/`. Solo se publica su contenido en Firebase Hosting.
+
+En GitHub → Actions → Portal de clientes, ejecuta el flujo desde `main` con el SHA completo de una revisión de confianza para generar una vista previa de tres días. Usa exclusivamente fichas ficticias en las pruebas. La vista previa usa el mismo proyecto que producción. Al integrar los cambios a `main`, el flujo publica el portal automáticamente. La ejecución manual sin SHA publica la última versión de `main`.
+
+Si el despliegue falla, revisa el resultado del flujo antes de cambiar el dominio de los enlaces. Para recuperar el portal anterior usa el historial de versiones de Firebase Hosting y revierte el cambio correspondiente en GitHub. No publiques la raíz del repositorio en Firebase ni incluyas credenciales, datos o fichas de clientes en los archivos del sitio.
 
 ## Uso
 
@@ -45,7 +53,7 @@ echo "export {PDFDocument, StandardFonts, rgb} from 'pdf-lib'" > pdf-entry.mjs
 node_modules/.bin/esbuild pdf-entry.mjs --bundle --minify --format=esm --outfile=pdf-lib.mjs
 ```
 
-Si cambia el dominio de despliegue, actualizar en conjunto la ruta en `js/ficha-enlaces.js`, `portal/cliente.mjs` y la validación de `portal/qr.mjs`. Verificar el escaneo con una ficha de prueba y confirmar que el fragmento del enlace permanece intacto.
+Si cambia el dominio de despliegue, actualizar `portal/ruta.mjs` y mantener válidas las direcciones anteriores. Verificar el escaneo con una ficha de prueba y confirmar que el fragmento del enlace permanece intacto.
 
 ## Historial de la V2
 

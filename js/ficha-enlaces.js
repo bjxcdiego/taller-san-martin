@@ -1,3 +1,4 @@
+import { enlaceCliente } from '../portal/ruta.mjs';
 import * as fb from './firebase.js';
 import { S } from './state.js';
 import { practica } from './modo.js';
@@ -7,10 +8,9 @@ import { sellar, abrir, duracion } from '../portal/sobre.mjs';
 const {db,doc,collection,runTransaction,serverTimestamp}=fb;
 const coleccion='fichasControl',publicas='fichasPublicas';
 const demo=new Map();
-const urlPortal='https://bjxcdiego.github.io/taller-san-martin/portal/';
 const comoFecha=v=>v?.toMillis?.()??v;
 export const vencimiento=c=>comoFecha(c.creado)+duracion;
-export const enlace=c=>urlPortal+'#'+c.clave;
+export const enlace=c=>enlaceCliente(c.clave);
 export const fin=c=>new Date(vencimiento(c)).toLocaleDateString('es-GT',{timeZone:'America/Guatemala',dateStyle:'medium'});
 const referencia=(tipo,id)=>doc(db,tipo,id);
 

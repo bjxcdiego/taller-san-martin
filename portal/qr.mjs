@@ -1,9 +1,10 @@
+import { esEnlaceFicha } from './ruta.mjs';
 import { qrcode } from './vendor/qrcode.mjs';
 
 // Nunca enviar el fragmento privado a un generador externo.
 export const pruebaQR='Taller San Martin | QR de practica | Sin enlace a datos reales';
 export function matrizQR(valor){
-  if(valor!==pruebaQR&&!/^https:\/\/bjxcdiego\.github\.io\/taller-san-martin\/portal\/#[A-Za-z0-9_-]{43}$/.test(valor))
+  if(valor!==pruebaQR&&!esEnlaceFicha(valor))
     throw Error('Enlace de ficha inválido');
   const codigo=qrcode(0,'M');
   codigo.addData(valor,'Byte');

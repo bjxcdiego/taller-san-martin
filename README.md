@@ -4,6 +4,10 @@ Control interno del taller. La rama de desarrollo parte de la revisión 9fe2375 
 
 [Abrir Taller San Martín en GitHub Pages](https://bjxcdiego.github.io/taller-san-martin/)
 
+## Versión 2.0.1
+
+El portal de clientes usa Firebase Hosting. Las fichas y los PDF anteriores conservan sus enlaces de GitHub Pages. Consulta la [guía de publicación](portal/README.md). La aplicación interna sigue en GitHub Pages.
+
 ## Versión 2.0.0
 
 - **En taller → Ver orden → Ficha de servicio** en órdenes listas o entregadas. En **Registros**, la misma opción aparece en trabajos independientes.
