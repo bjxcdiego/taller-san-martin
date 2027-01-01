@@ -44,7 +44,7 @@ if(!files['/index.html']||!files['/cliente.mjs']||!files['/assets/logo.svg'])thr
 const headers=hosting.headers.map(x=>({glob:x.source,headers:Object.fromEntries(x.headers.map(h=>[h.key,h.value]))}));
 try{
   const existente=await enviar('GET','projects/'+site+'/'+base);
-  if(!existente.name?.endsWith('/'+base))throw Error('Sitio no reconocido.');
+  if(existente.name!==base&&!existente.name?.endsWith('/'+base))throw Error('Sitio no reconocido.');
 }catch(error){
   if(error.status!==404||revision)throw error;
   await enviar('POST','projects/'+site+'/sites?siteId='+site,{});
@@ -56,6 +56,7 @@ if(revision){
   url=previo.url;
 }
 const version=await enviar('POST',base+'/versions',{config:{headers}});
+version.name=version.name.replace(/^projects\/(?:taller-san-martin|869291152689)\//,'');
 if(!version.name.startsWith(base+'/versions/'))throw Error('Versión de otro sitio.');
 const carga=await enviar('POST',version.name+':populateFiles',{files});
 const pendientes=carga.uploadRequiredHashes||[];
@@ -70,3 +71,23 @@ const fin=await enviar('PATCH',version.name+'?update_mask=status',{status:'FINAL
 if(fin.status!=='FINALIZED')throw Error('No se cerró la versión.');
 const release=await enviar('POST',canal+'/releases?versionName='+version.name,{message:'Portal '+(revision||commit)});
 console.log('Hosting URL: '+url+' · '+release.name);
+
+// Confirmar el HTML y los módulos publicados sin abrir fichas ni enviar credenciales.
+const servidor=new URL(url);
+if(servidor.protocol!=='https:'||!servidor.hostname.endsWith('.web.app'))throw Error('Dominio de comprobación inesperado.');
+for(const nombre of ['index.html','cliente.mjs','qr.mjs','ruta.mjs']){
+  if(!files['/'+nombre])continue;
+  const esperado=readFileSync(hosting.public+'/'+nombre);
+  const ruta=new URL(nombre==='index.html'?'/':'/'+nombre,servidor);
+  ruta.searchParams.set('revision',revision||commit);
+  for(let intento=0;intento<6;intento++){
+    try{
+      const r=await fetch(ruta,{redirect:'error',signal:AbortSignal.timeout(10000)});
+      if(r.ok&&(!nombre.endsWith('.mjs')||/javascript/i.test(r.headers.get('content-type')))&&
+        esperado.equals(Buffer.from(await r.arrayBuffer())))break;
+    }catch{}
+    if(intento===5)throw Error('No se pudo confirmar el contenido de '+nombre);
+    await esperar(5000);
+  }
+}
+console.log('Portal verificado en '+url);

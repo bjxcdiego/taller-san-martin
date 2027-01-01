@@ -49,9 +49,12 @@ jobs:
         with:
           project_id: taller-san-martin
           workload_identity_provider: projects/869291152689/locations/global/workloadIdentityPools/portal-github/providers/portal-main
+          service_account: portal-gh-1497150246@taller-san-martin.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
           create_credentials_file: false
           export_environment_variables: false
       - name: Publicar únicamente el portal en Firebase Hosting
         env:
-          HOSTING_TOKEN: ${{ steps.google.outputs.auth_token }}
+          HOSTING_TOKEN: ${{ steps.google.outputs.access_token }}
         run: node scripts/publicar-portal.mjs
