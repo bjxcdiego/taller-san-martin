@@ -17,35 +17,69 @@ real=$(gcloud projects describe "$project" --format='value(projectNumber)')
 [[ "$real" == "$number" ]] || fail "El proyecto no coincide. Se detuvo la configuración."
 echo "Proyecto confirmado: $project ($real)"
 echo "El flujo portal.yml de main en bjxcdiego/taller-san-martin podrá administrar Firebase Hosting."
-echo "Se habilitarán las API necesarias y una identidad temporal para las publicaciones."
+case "${1:-}" in
+  --continuar) echo "Se comprobarán el grupo y el proveedor que ya se crearon." ;;
+  '') echo "Se habilitarán las API necesarias y se preparará la conexión con GitHub." ;;
+  *) fail "La única opción admitida es --continuar." ;;
+esac
 echo "No se modificarán usuarios, Firestore ni la facturación."
 read -r -p 'Para autorizar escribe SI y pulsa Enter: ' respuesta
 [[ "$respuesta" == SI ]] || fail "Cancelado sin cambios."
-gcloud services enable iam.googleapis.com cloudresourcemanager.googleapis.com sts.googleapis.com firebasehosting.googleapis.com --project="$project"
-if ! gcloud iam workload-identity-pools describe "$pool" "${scope[@]}" >/dev/null 2>&1; then
-  gcloud iam workload-identity-pools create "$pool" "${scope[@]}" --display-name="Portal del taller en GitHub"
+if [[ "${1:-}" != --continuar ]]; then
+  gcloud services enable iam.googleapis.com cloudresourcemanager.googleapis.com sts.googleapis.com firebasehosting.googleapis.com --project="$project"
+  if ! gcloud iam workload-identity-pools describe "$pool" "${scope[@]}" >/dev/null 2>&1; then
+    gcloud iam workload-identity-pools create "$pool" "${scope[@]}" --display-name="Portal del taller en GitHub"
+  fi
+  if ! gcloud iam workload-identity-pools providers describe "$provider" "${providers[@]}" >/dev/null 2>&1; then
+    gcloud iam workload-identity-pools providers create-oidc "$provider" "${providers[@]}" \
+      --issuer-uri="$issuer" --attribute-mapping='google.subject=assertion.repository_id' \
+      --attribute-condition="$condition" --display-name='Portal desde main'
+  fi
 fi
-if ! gcloud iam workload-identity-pools providers describe "$provider" "${providers[@]}" >/dev/null 2>&1; then
-  gcloud iam workload-identity-pools providers create-oidc "$provider" "${providers[@]}" \
-    --issuer-uri="$issuer" --attribute-mapping='google.subject=assertion.repository_id' \
-    --attribute-condition="$condition" --display-name='Portal desde main'
-fi
-# No conceder el rol si ya existe una configuración con confianza más amplia.
-gcloud iam workload-identity-pools providers list "${providers[@]}" --format=json |
-python3 -c '
+# Una lista vacía justo después de la creación no es evidencia de otro proveedor.
+# Comprobar tanto la lista del grupo como la configuración del recurso individual.
+verificado=no
+for espera in 0 4 8 12 16 20; do
+  if (( espera )); then
+    echo "Google aún no muestra el proveedor. Reintentando en $espera segundos…"
+    sleep "$espera"
+  fi
+  lista=$(gcloud iam workload-identity-pools providers list "${providers[@]}" --format=json) ||
+    fail "No se pudo consultar el grupo. No se asignó el permiso."
+  cantidad=$(python3 -c '
 import json,sys
 rows=json.load(sys.stdin)
-if len(rows)!=1: sys.exit("Hay otros proveedores en el grupo. Revisa la configuración.")
-p=rows[0]
+if not isinstance(rows,list): sys.exit("Respuesta de Google no reconocida.")
+print(len(rows))
+' <<<"$lista") || fail "No se pudo verificar la lista."
+  if [[ "$cantidad" == 0 ]]; then continue; fi
+  [[ "$cantidad" == 1 ]] || fail "Google informa de $cantidad proveedores en portal-github. No se asignó el permiso."
+  nombre=$(python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["name"])' <<<"$lista")
+  [[ "$nombre" == "projects/$number/locations/global/workloadIdentityPools/$pool/providers/$provider" ]] ||
+    fail "El proveedor del grupo no es el esperado. No se asignó el permiso."
+  detalle=$(gcloud iam workload-identity-pools providers describe "$provider" "${providers[@]}" --format=json) ||
+    fail "No se pudo consultar portal-main. No se asignó el permiso."
+  python3 -c '
+import json,sys
+p=json.load(sys.stdin)
 oidc=p.get("oidc",{})
-if not (p["name"].endswith("/providers/portal-main") and
-        p.get("state")=="ACTIVE" and not p.get("disabled") and
-        oidc.get("issuerUri")==sys.argv[1] and not oidc.get("allowedAudiences") and
-        not oidc.get("jwksJson") and
-        p.get("attributeCondition")==sys.argv[2] and
-        p.get("attributeMapping")=={"google.subject":"assertion.repository_id"}):
-    sys.exit("El proveedor no coincide. No se asignó el permiso.")
-' "$issuer" "$condition"
+checks={
+    "nombre": p.get("name")==sys.argv[3],
+    "estado": p.get("state")=="ACTIVE" and not p.get("disabled"),
+    "emisor": oidc.get("issuerUri")==sys.argv[1],
+    "audiencia": not oidc.get("allowedAudiences"),
+    "claves": not oidc.get("jwksJson"),
+    "condición del repositorio": p.get("attributeCondition")==sys.argv[2],
+    "identidad": p.get("attributeMapping")=={"google.subject":"assertion.repository_id"}
+}
+fallos=[k for k,v in checks.items() if not v]
+if fallos: sys.exit("No coincide " + ", ".join(fallos) + ". No se asignó el permiso.")
+' "$issuer" "$condition" "$nombre" <<<"$detalle"
+  verificado=si
+  break
+done
+[[ "$verificado" == si ]] || fail "Google sigue mostrando 0 proveedores. No se asignó el permiso."
+echo "Proveedor portal-main verificado."
 for intento in 1 2 3 4; do
   if gcloud projects add-iam-policy-binding "$project" --member="$member" \
     --role=roles/firebasehosting.admin --condition=None --quiet --format=none; then
