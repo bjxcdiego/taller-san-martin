@@ -18,13 +18,19 @@ const pintar=['#b85a1a','#c13a4c','#956023','#1a6b9f','#7a5da1','#627e8b'];
 if(practica&&typeof document!=='undefined'){
   const estilos=document.createElement('link');
   estilos.rel='stylesheet';
-  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b2',import.meta.url).href;
+  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b3',import.meta.url).href;
   document.head.append(estilos);
 }
 
 export function opcionIngreso(){
   return '<label class="in-opcion"><input type="checkbox" data-revisar-ingreso>Inspeccionar al crear la orden</label>';
 }
+export function confirmada(o){
+  if(!tieneAcceso(o))return;
+  const f=archivo.get(o.id);
+  return f?.ingreso?f:undefined;
+}
+export const fotoDePractica=id=>foto(id)?.url;
 export function apariencia(id){
   const dato=archivo.get(id)?.ingreso;
   if(dato)return {tipo:dato.tipo,color:dato.color};
@@ -76,7 +82,10 @@ export function abrir(orden,volver){
   f??={tipo:sugerirTipo(orden.vehiculo)||'sedan',color:id==='recepcion'?'azul':'plata',marcas:[],resultado:''};
   const actual=()=>S.ordenes.find(o=>o.id===id)||orden;
   const editable=()=>tieneAcceso(actual())&&(f.ingreso?abierto(actual()):permiteInicio(actual()));
-  const guardar=()=>archivo.set(id,f);
+  const guardar=()=>{
+    archivo.set(id,f);
+    if(f.ingreso)document.dispatchEvent(new CustomEvent('inspeccion-confirmada',{detail:id}));
+  };
   const perfil=()=>f.ingreso||f;
   let v=0;
   const fig=(m,i,activa=true)=>{

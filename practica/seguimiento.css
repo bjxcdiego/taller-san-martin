@@ -1,0 +1,52 @@
+.prueba{padding:6px;text-align:center;background:#dceaf1;color:#29516a;font-size:13px;font-weight:650}
+#resultado{padding:26px 18px;text-align:center;background:white;border-radius:18px}
+.portada{border-radius:20px 20px 0 0;min-height:180px}
+.portada:after{height:clamp(121px,36vw,179px)}
+.escena{max-height:230px}
+.progreso{background:#072f45;color:white;border-radius:0 0 20px 20px;padding:16px 26px;border:0}
+.progreso>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.progreso span{font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:#cee1ec}
+.progreso h2{font-size:24px;line-height:1.13;margin-top:3px}
+.progreso .tramo{gap:5px;margin:12px 0 6px}
+.tramo i{flex:1;background:#386075;border-radius:3px;height:4px}
+.tramo .lleno{background:#ff852e}
+.progreso small{color:#c6dae6;font-size:13px}
+.progreso button{background:#ff822c;color:#102b3a;border:0;min-height:43px;padding:9px 15px}
+.historial h2,.recepcion h2{margin-bottom:6px}
+.evento{position:relative;padding:10px 0 0 20px}
+.evento:before{content:"";position:absolute;width:8px;height:8px;left:1px;top:17px;background:#9db6c3;border-radius:50%}
+.evento:first-of-type:before{background:#087663;box-shadow:0 0 0 4px #e5f8ee}
+.historial button{margin-top:14px;width:100%;min-height:42px;padding:8px}
+.grupo small{display:block;color:var(--mut);font-size:13px}
+.grupo p{margin-top:6px;white-space:pre-line}
+.recepcion details{border-top:1px solid #e4ebee;margin-top:8px}
+.recepcion summary{cursor:pointer;display:flex;align-items:center;gap:10px;font-size:15px;min-height:48px;padding-top:9px}
+.recepcion summary::-webkit-details-marker{display:none}
+.recepcion summary span:nth-child(2){flex:1}
+.recepcion summary:after{content:"›";font-size:22px;transform:rotate(90deg)}
+.recepcion [open] summary:after{transform:rotate(-90deg)}
+.num{display:grid;place-items:center;color:#204960;background:#eff5f8;border:1px solid #d8e3ea;width:23px;height:23px;border-radius:50%;font-size:12px;font-weight:750;flex:none}
+summary img{width:43px;height:43px;object-fit:cover;border-radius:9px}
+.silueta{position:relative;margin:10px 0;aspect-ratio:590/246;background:linear-gradient(#f9fbfd,#e5eff6);border-radius:12px}
+.silueta svg{width:100%;height:auto}
+.silueta .flip{transform:scaleX(-1)}
+.silueta .num{position:absolute;transform:translate(-50%,-50%);background:white;box-shadow:0 1px 4px #06243850;border-color:#567589;width:21px;height:21px}
+.ubicacion img{width:100%;max-height:65vh;object-fit:contain;border-radius:10px}
+.vigencia{background:#e2edf3;border:0}
+.vigencia p{font-size:14px}
+@media(max-width:650px){
+  .progreso{padding:13px 17px}
+  .progreso h2{font-size:21px}
+  .progreso button{padding:9px 12px;gap:5px}
+  .portada{min-height:0}
+  .escena{height:clamp(156px,50vw,235px)}
+}
+@media print{
+  .externos,.guardar{display:none!important}
+  .evento[hidden]{display:block}
+  .grupo .recepcion,.grupo .historial{break-inside:auto}
+  .evento,.recepcion details{break-inside:avoid}
+  .silueta{max-width:310px}
+  .ubicacion img{max-height:230px}
+  .portada:after{display:none}
+}

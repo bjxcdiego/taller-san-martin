@@ -43,9 +43,9 @@ function marco(dlg,datos){
       estado.scrollIntoView({block:'nearest'});
     };
   };
-  frame.srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.1.0-b2">
+  frame.srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.1.0-b3">
     <style>body{color-scheme:light}main{padding:12px;max-width:760px}.columnas{grid-template-columns:minmax(0,1fr)}</style></head>
-    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.1.0-b2">
+    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.1.0-b3">
     <div><b>Ficha de servicio</b><span>${esc(vista.folio)}</span></div></header><article>${vista.html}${contacto(datos.numero,true)}</article></main></body></html>`;
 }
 const visor='<iframe title="Ficha para el cliente" sandbox="allow-same-origin"></iframe>';
@@ -149,7 +149,8 @@ async function mostrarEnlaces(div,cursores=[null],pagina=0){
 }
 
 export function gestionarFichas(){
-  const d=ventana('Mis fichas','<h3>Enlaces para clientes</h3><div data-enlaces></div><h3>Borradores</h3><div data-borradores></div>');
+  const d=ventana('Mis fichas','<div data-seguimientos></div><h3>Enlaces para clientes</h3><div data-enlaces></div><h3>Borradores</h3><div data-borradores></div>');
+  if(practica)import('./seguimiento.js').then(m=>m.listar(d.querySelector('[data-seguimientos]'),gestionarFichas));
   mostrarEnlaces(d.querySelector('[data-enlaces]'));
   const div=d.querySelector('[data-borradores]');
   div.innerHTML='<small role="status">Consultando borradores…</small>';
