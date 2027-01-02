@@ -1,3 +1,4 @@
+import {comprobante} from './comprobante.js';
 // La duración de un seguimiento es independiente de las fichas estáticas anteriores.
 export const plazo=45*86400000;
 export const etapas={
@@ -28,6 +29,8 @@ export function paraCliente(c,o,inspeccion,ahora,tipo,foto){
   const datos={situacion,numero:o.codigo,fecha:o.ingreso,vehiculo:o.vehiculo||'Vehículo',
     tipo:i?.tipo||tipo,color:i?.color||'plata',estado:o.estado,vence:c.creado+plazo,
     eventos:c.eventos.map(({estado,fecha,texto})=>({estado,fecha,texto}))};
+  const factura=comprobante(c,o);
+  if(factura)datos.comprobante=factura;
   if(i){
     const marca=(m,anexo)=>({v:m.v,x:m.x,y:m.y,t:m.t,detalle:m.detalle||'',
       fecha:anexo?m.fecha:i.fecha,anexo,foto:m.foto?foto(m.foto):undefined});

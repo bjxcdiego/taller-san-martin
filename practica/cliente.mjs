@@ -1,3 +1,5 @@
+import {dinero,etiqueta,resumenImportes,leerHuella,resultadoPDF} from '../js/comprobante.js';
+import {guardarArchivo} from '../portal/qr.mjs';
 import {etapas} from '../js/seguimiento-modelo.js';
 import {lados,clases} from '../js/inspeccion-modelo.js';
 import {dibujar} from '../js/inspeccion-vistas.js';
@@ -9,6 +11,44 @@ const q=s=>document.querySelector(s);
 const ficha=q('article'),estado=q('#resultado');
 const momento=(t,largo=false)=>new Date(t).toLocaleString('es-GT',{timeZone:'America/Guatemala',dateStyle:largo?'long':'medium',timeStyle:'short'});
 let canal,limite,espera,anterior;
+const pendientes=new Map();
+function pedirAlTaller(tipo,huella){
+  const solicitud=crypto.randomUUID();
+  return new Promise((resolve,reject)=>{
+    if(!canal)return reject();
+    const reloj=setTimeout(()=>{pendientes.delete(solicitud);reject()},30000);
+    pendientes.set(solicitud,d=>{
+      clearTimeout(reloj);pendientes.delete(solicitud);
+      if(d.error)reject();else resolve(d);
+    });
+    canal.postMessage({solicitud,tipo,huella});
+  });
+}
+function verificar(div){
+  div.innerHTML='<label class="verifica">Verificar PDF<input type="file" accept="application/pdf,.pdf"></label><p role="status"></p>';
+  const salida=div.querySelector('p');
+  div.querySelector('input').onchange=async e=>{
+    const input=e.target,file=input.files[0];if(!file)return;
+    input.disabled=true;salida.textContent='Verificando…';
+    try{
+      const huella=await leerHuella(file);
+      const {registro}=await pedirAlTaller('verificar',huella);
+      salida.textContent=resultadoPDF(registro);
+    }catch(err){salida.textContent=err?.message||'Comprueba que la práctica del taller siga abierta.'}
+    finally{input.value='';input.disabled=false}
+  };
+}
+function recibo(r){
+  if(!r)return '';
+  const linea=(n,v,clase='')=>'<div class="importe '+clase+'"><span>'+esc(n)+'</span><b>'+dinero(v)+'</b></div>';
+  return `<section class="recibo"><h2>Comprobante de servicio</h2>
+    <small>Publicado · ${momento(r.fecha)}</small>
+    ${r.servicios.map(s=>`<div class="servicio"><h3>${esc(etiqueta(s))}</h3>
+      ${linea('Mano de obra',s.trabajo)}
+      ${s.piezas.map(p=>linea(p.nombre,p.monto)).join('')}</div>`).join('')}
+    <div class="sumas">${resumenImportes(r).map(([n,v],i)=>linea(n,v,['','','total','','saldo'][i])).join('')}</div>
+  </section>`;
+}
 function ocultar(mensaje){
   clearTimeout(limite);clearTimeout(espera);anterior=null;
   ficha.replaceChildren();ficha.hidden=true;q('#folio').textContent='';
@@ -18,7 +58,7 @@ function caducar(vence){
   clearTimeout(limite);
   const falta=vence-Date.now();
   if(falta<=0){ocultar('El enlace de esta ficha venció.');return true}
-  limite=setTimeout(()=>caducar(vence),Math.min(falta,2000000000));
+  limite=setTimeout(()=>{if(caducar(vence)&&canal)pedir()},Math.min(falta,2000000000));
   return false;
 }
 function recepcion(i){
@@ -35,7 +75,12 @@ function recepcion(i){
 function mostrar(d){
   clearTimeout(espera);
   if(d.situacion!=='Activo'){
-    canal.close();return ocultar(d.situacion==='Vencido'?'El enlace de esta ficha venció.':'Este enlace ya no está activo.');
+    const vencio=d.situacion==='Vencido';
+    ocultar(vencio?'El enlace de esta ficha venció.':'Este enlace ya no está activo.');
+    if(vencio){
+      const div=document.createElement('div');estado.append(div);verificar(div);
+    }else{canal.close();canal=null}
+    return;
   }
   if(caducar(d.vence))return;
   if(anterior===JSON.stringify(d))return;
@@ -50,11 +95,12 @@ function mostrar(d){
     <div class="datos"><div class="etiqueta">Tu vehículo</div><h1>${esc(d.vehiculo)}</h1></div>
     </div>
     <section class="progreso"><div><div aria-live="polite"><span>Seguimiento · ${paso}/4</span><h2>${nombre}</h2></div>
-      <button class="guardar" aria-label="Imprimir o guardar en PDF">${icono('down')} PDF</button></div>
+      <button class="guardar" aria-label="Descargar PDF">${icono('down')} PDF</button></div>
       <div class="tramo" aria-hidden="true">${[1,2,3,4].map(n=>'<i class="'+(n<=paso?'lleno':'')+'"></i>').join('')}</div>
-      <small>Actualizado · ${momento(ultimo.fecha)}</small></section>
+      <div class="piepdf"><small>Actualizado · ${momento(ultimo.fecha)}</small><div data-validar></div></div>
+      <p role="status" id="estado-pdf"></p></section>
     <div class="columnas"><div class="grupo">
-      <section class="historial"><h2>Avances</h2>
+      ${recibo(d.comprobante)}<section class="historial"><h2>Avances</h2>
       ${eventos.map((e,i)=>`<div class="evento" ${i>1?'hidden':''}><b>${etapas[e.estado][1]}</b><small>${momento(e.fecha)}</small>
       ${e.texto?'<p>'+esc(e.texto)+'</p>':''}</div>`).join('')}
       ${eventos.length>2?'<button class="externos" data-mas>Ver historial completo</button>':''}
@@ -62,7 +108,7 @@ function mostrar(d){
       ${recepcion(d.inspeccion)}</div>
       <div class="grupo">${contacto(d.numero,true)}
       <section class="vigencia"><h3>Disponible durante 45 días</h3>
-        <p>El enlace vence el ${momento(d.vence,true)}. Guarda el PDF para conservar una copia.</p></section></div></div>`;
+        <p>El enlace vence el ${momento(d.vence,true).replace(/\.$/,'')}. Guarda el PDF para conservar una copia.</p></section></div></div>`;
   for(const det of ficha.querySelectorAll('details')){
     const n=Number(det.dataset.marca),m=d.inspeccion.marcas[n];
     const llenar=()=>{
@@ -82,7 +128,18 @@ function mostrar(d){
     ficha.querySelectorAll('.evento').forEach((e,n)=>e.hidden=n>1&&!expandir);
     mas.textContent=expandir?'Mostrar menos':'Ver historial completo';
   };
-  q('.guardar').onclick=()=>window.print();
+  verificar(q('[data-validar]'));
+  q('.guardar').onclick=async e=>{
+    const b=e.currentTarget,etiqueta=b.innerHTML,aviso=q('#estado-pdf');
+    aviso.textContent='Preparando PDF…';b.disabled=true;
+    try{
+      const {bytes,nombre}=await pedirAlTaller('pdf');
+      if(!b.isConnected||Date.now()>=d.vence)return;
+      guardarArchivo(new Blob([bytes],{type:'application/pdf'}),nombre);
+      aviso.textContent='PDF generado · '+nombre;
+    }catch{aviso.textContent='No se pudo generar la copia. Mantén abierta la práctica e inténtalo de nuevo.'}
+    finally{b.disabled=false;b.innerHTML=etiqueta}
+  };
   const contactoDemo=q('.contacto');
   const aviso=document.createElement('p');aviso.setAttribute('role','status');contactoDemo.append(aviso);
   contactoDemo.onclick=e=>{
@@ -106,7 +163,10 @@ function conectar(){
   const clave=location.hash.slice(1);
   if(!/^[\da-f-]{36}$/.test(clave)||!window.BroadcastChannel)return ocultar('Abre la ficha desde la orden de práctica.');
   canal=new BroadcastChannel('tsm-practica-'+clave);
-  canal.onmessage=({data})=>{if(data?.situacion)mostrar(data)};
+  canal.onmessage=({data})=>{
+    if(data?.situacion)mostrar(data);
+    else if(data?.solicitud)pendientes.get(data.solicitud)?.(data);
+  };
   pedir();
 }
 window.onhashchange=conectar;

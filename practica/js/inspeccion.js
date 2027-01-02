@@ -18,7 +18,7 @@ const pintar=['#b85a1a','#c13a4c','#956023','#1a6b9f','#7a5da1','#627e8b'];
 if(practica&&typeof document!=='undefined'){
   const estilos=document.createElement('link');
   estilos.rel='stylesheet';
-  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b3',import.meta.url).href;
+  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b4',import.meta.url).href;
   document.head.append(estilos);
 }
 
