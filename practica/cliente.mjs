@@ -10,9 +10,12 @@ import {esc} from '../js/utils.js';
 const q=s=>document.querySelector(s);
 const ficha=q('article'),estado=q('#resultado');
 const momento=(t,largo=false)=>new Date(t).toLocaleString('es-GT',{timeZone:'America/Guatemala',dateStyle:largo?'long':'medium',timeStyle:'short'});
+const real=document.documentElement.hasAttribute('data-remoto');
+let remoto,conexion=0;
 let canal,limite,espera,anterior;
 const pendientes=new Map();
 function pedirAlTaller(tipo,huella){
+  if(real)return remoto.pedir(tipo,huella);
   const solicitud=crypto.randomUUID();
   return new Promise((resolve,reject)=>{
     if(!canal)return reject();
@@ -79,7 +82,7 @@ function mostrar(d){
     ocultar(vencio?'El enlace de esta ficha venció.':'Este enlace ya no está activo.');
     if(vencio){
       const div=document.createElement('div');estado.append(div);verificar(div);
-    }else{canal.close();canal=null}
+    }else{canal?.close();canal=null}
     return;
   }
   if(caducar(d.vence))return;
@@ -106,7 +109,7 @@ function mostrar(d){
       ${eventos.length>2?'<button class="externos" data-mas>Ver historial completo</button>':''}
       </section>
       ${recepcion(d.inspeccion)}</div>
-      <div class="grupo">${contacto(d.numero,true)}
+      <div class="grupo">${contacto(d.numero,!real)}
       <section class="vigencia"><h3>Disponible durante 45 días</h3>
         <p>El enlace vence el ${momento(d.vence,true).replace(/\.$/,'')}. Guarda el PDF para conservar una copia.</p></section></div></div>`;
   for(const det of ficha.querySelectorAll('details')){
@@ -137,9 +140,10 @@ function mostrar(d){
       if(!b.isConnected||Date.now()>=d.vence)return;
       guardarArchivo(new Blob([bytes],{type:'application/pdf'}),nombre);
       aviso.textContent='PDF generado · '+nombre;
-    }catch{aviso.textContent='No se pudo generar la copia. Mantén abierta la práctica e inténtalo de nuevo.'}
+    }catch{aviso.textContent=real?'No se pudo descargar. Actualiza la ficha e inténtalo de nuevo.':'No se pudo generar la copia. Mantén abierta la práctica e inténtalo de nuevo.'}
     finally{b.disabled=false;b.innerHTML=etiqueta}
   };
+  if(real)return;
   const contactoDemo=q('.contacto');
   const aviso=document.createElement('p');aviso.setAttribute('role','status');contactoDemo.append(aviso);
   contactoDemo.onclick=e=>{
@@ -158,7 +162,15 @@ function pedir(){
   canal.postMessage('consultar');
   espera=setTimeout(()=>ocultar('Ficha de práctica sin conexión. Ábrela desde la orden en el mismo navegador.'),6000);
 }
-function conectar(){
+async function conectar(){
+  if(real){
+    const turno=++conexion;remoto?.cerrar();ocultar('Consultando tu ficha…');
+    try{
+      const {conectarPortal}=await import('./remoto.mjs');
+      if(turno===conexion)remoto=conectarPortal(mostrar,ocultar);
+    }catch{ocultar('Revisa tu conexión y vuelve a abrir el enlace.')}
+    return;
+  }
   canal?.close();ocultar('Consultando tu ficha…');
   const clave=location.hash.slice(1);
   if(!/^[\da-f-]{36}$/.test(clave)||!window.BroadcastChannel)return ocultar('Abre la ficha desde la orden de práctica.');
@@ -170,7 +182,7 @@ function conectar(){
   pedir();
 }
 window.onhashchange=conectar;
-window.onpagehide=()=>{canal?.close();canal=null;ocultar('Ficha de práctica')};
+window.onpagehide=()=>{conexion++;remoto?.cerrar();canal?.close();canal=null;ocultar(real?'Consultando tu ficha…':'Ficha de práctica')};
 window.onpageshow=e=>{if(e.persisted)conectar()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&canal&&anterior)pedir()});
+document.addEventListener('visibilitychange',()=>{if(!real&&!document.hidden&&canal&&anterior)pedir()});
 conectar();

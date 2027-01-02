@@ -435,6 +435,143 @@ service cloud.firestore {
         && getAfter(rutaControl(id)).data.baja == request.time;
     }
 
+    // 2.1 · El historial privado se añade por orden, sin sobreescribir.
+    function ot21(id) {
+      return get(/databases/$(database)/documents/ordenes/$(id)).data;
+    }
+    function acceso21(id) {
+      return autorizado() && (gestion() || propio(ot21(id)));
+    }
+    match /ordenes/{id}/archivo21/{evento} {
+      function valido(d) {
+        return d.keys().hasOnly(['tipo','autor','fecha','datos'])
+          && d.autor == request.auth.uid && d.fecha == request.time
+          && d.datos is string && d.datos.size() > 0 && d.datos.size() <= 48000
+          && (d.tipo == 'ingreso' && evento == 'ingreso' && ot21(id).estado == 'Recibido'
+            || d.tipo == 'anexo' && evento.matches('anexo_[a-zA-Z0-9_-]+')
+              && exists(/databases/$(database)/documents/ordenes/$(id)/archivo21/ingreso)
+              && ot21(id).estado in ['Recibido','En proceso','Esp. repuesto']
+            || d.tipo == 'pdf' && evento.matches('pdf_[a-f0-9]{64}')
+            || d.tipo == 'comprobante' && evento.matches('comprobante_[a-zA-Z0-9_-]+')
+              && ot21(id).estado in ['Listo','Entregado']
+            || d.tipo == 'avance' && evento.matches('avance_[a-zA-Z0-9_-]+')
+            || d.tipo == 'enlace' && evento == 'enlace' && d.datos.matches('[a-zA-Z0-9_-]{43}')
+              && getAfter(/databases/$(database)/documents/llaves21/$(d.datos)).data.orden == id);
+      }
+      allow read: if acceso21(id);
+      allow create: if acceso21(id) && ot21(id).estado != 'Cancelada' && valido(request.resource.data);
+      allow update, delete: if false;
+    }
+    function llave21(id) {
+      return get(/databases/$(database)/documents/llaves21/$(id)).data;
+    }
+    function vigente21(l) {
+      return l.baja == null && request.time < l.creado + duration.value(45,'d')
+        && ot21(l.orden).estado != 'Cancelada';
+    }
+    match /llaves21/{id} {
+      function alta(d) {
+        return d.keys().hasOnly(['orden','clave','creado','autor','baja'])
+          && d.orden.matches('[a-zA-Z0-9_-]{1,120}') && acceso21(d.orden)
+          && id.matches('[a-zA-Z0-9_-]{43}') && d.clave.matches('[a-zA-Z0-9_-]{43}')
+          && d.creado == request.time && d.baja == null && d.autor == request.auth.uid
+          && getAfter(/databases/$(database)/documents/ordenes/$(d.orden)/archivo21/enlace).data.datos == id
+          && getAfter(/databases/$(database)/documents/vistas21/$(id)).data.creado == request.time;
+      }
+      allow get: if acceso21(resource.data.orden);
+      allow create: if autorizado() && alta(request.resource.data);
+      allow update: if acceso21(resource.data.orden) && resource.data.baja == null
+        && solo(['baja']) && request.resource.data.baja == request.time
+        && !existsAfter(/databases/$(database)/documents/vistas21/$(id));
+    }
+    match /vistas21/{id} {
+      function forma(d) {
+        return d.keys().hasOnly(['creado','version','iv','bytes'])
+          && d.bytes is bytes && d.bytes.size() > 16 && d.bytes.size() <= 96000
+          && d.iv is bytes && d.iv.size() == 12 && d.version is int;
+      }
+      function inicio(l,d) {
+        return l.creado == request.time && d.creado == l.creado && d.version == 1
+          && acceso21(l.orden) && vigente21(l);
+      }
+      allow get: if request.time < resource.data.creado + duration.value(45,'d')
+        && vigente21(llave21(id));
+      allow create: if autorizado() && forma(request.resource.data)
+        && inicio(getAfter(/databases/$(database)/documents/llaves21/$(id)).data,request.resource.data);
+      allow update: if acceso21(llave21(id).orden) && vigente21(llave21(id))
+        && forma(request.resource.data) && request.resource.data.creado == resource.data.creado
+        && request.resource.data.version == resource.data.version + 1;
+      allow delete: if acceso21(llave21(id).orden)
+        && getAfter(/databases/$(database)/documents/llaves21/$(id)).data.baja == request.time;
+    }
+    function privada21(orden) {
+      return /databases/$(database)/documents/taller21/$(orden);
+    }
+    match /taller21/{orden} {
+      function forma(d) {
+        let o = ot21(orden);
+        return d.keys().hasOnly(['propietario','version','revision','enlace','clave','compartida','actualizado','datos','ingreso','anexos'])
+          && d.propietario == o.creadoPorUid && d.revision == o.revision
+          && d.actualizado == request.time && d.compartida is bool && d.version is int
+          && d.clave.matches('[a-zA-Z0-9_-]{43}') && d.enlace.matches('[a-zA-Z0-9_-]{43}')
+          && d.datos is string && d.datos.size() <= 250000
+          && d.ingreso is string && d.ingreso.size() <= 48000 && d.anexos is list
+          && (d.ingreso == '' || getAfter(/databases/$(database)/documents/ordenes/$(orden)/archivo21/ingreso).data.datos == d.ingreso)
+          && (!d.compartida || getAfter(/databases/$(database)/documents/llaves21/$(d.enlace)).data.orden == orden);
+      }
+      allow get: if acceso21(orden);
+      allow list: if autorizado() && (gestion() || resource.data.propietario == request.auth.uid);
+      allow create: if acceso21(orden) && forma(request.resource.data)
+        && request.resource.data.version == 1 && request.resource.data.anexos.size() == 0;
+      allow update: if acceso21(orden) && forma(request.resource.data)
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.enlace == resource.data.enlace && request.resource.data.clave == resource.data.clave
+        && (!resource.data.compartida || request.resource.data.compartida)
+        && (resource.data.ingreso == '' || resource.data.ingreso == request.resource.data.ingreso)
+        && (resource.data.anexos == request.resource.data.anexos ||
+          (resource.data.ingreso != '' && request.resource.data.anexos.size() == resource.data.anexos.size()+1
+          && request.resource.data.anexos == resource.data.anexos.concat([request.resource.data.anexos[resource.data.anexos.size()]])
+          && getAfter(/databases/$(database)/documents/ordenes/$(orden)/archivo21/$("anexo_" + string(request.resource.data.anexos.size()))).data.datos == request.resource.data.anexos[resource.data.anexos.size()]));
+    }
+    match /reservas21/{id} {
+      allow create: if autorizado() && request.resource.data.keys().hasOnly(['orden'])
+        && acceso21(request.resource.data.orden) && getAfter(privada21(request.resource.data.orden)).data.enlace == id;
+    }
+    function reserva21(id) {
+      return /databases/$(database)/documents/reservas21/$(id);
+    }
+    function tieneLlave21(id) {
+      return exists(/databases/$(database)/documents/llaves21/$(id));
+    }
+    match /comprobantes21/{id} {
+      function forma(d,l) {
+        return d.keys().hasOnly(['creado','version','iv','bytes']) && d.creado == l.creado
+          && d.bytes is bytes && d.bytes.size() <= 900016 && d.iv is bytes && d.iv.size() == 12
+          && d.version == getAfter(privada21(l.orden)).data.version && acceso21(l.orden) && vigente21(l);
+      }
+      allow get: if vigente21(llave21(id));
+      allow create,update: if autorizado() && forma(request.resource.data,getAfter(/databases/$(database)/documents/llaves21/$(id)).data);
+      allow delete: if acceso21(llave21(id).orden)
+        && getAfter(/databases/$(database)/documents/llaves21/$(id)).data.baja == request.time;
+    }
+    match /evidencias21/{id} {
+      function valida(d) {
+        return d.keys().hasOnly(['enlace','creado','hasta','iv','bytes'])
+          && id.matches('[a-zA-Z0-9_-]{20,64}') && d.enlace.matches('[a-zA-Z0-9_-]{43}')
+          && d.creado == request.time && d.hasta is timestamp && d.hasta > request.time
+          && d.hasta <= request.time + duration.value(92,'d')
+          && d.iv is bytes && d.iv.size() == 12 && d.bytes is bytes
+          && d.bytes.size() > 16 && d.bytes.size() <= 262160
+          && ((tieneLlave21(d.enlace) && acceso21(llave21(d.enlace).orden) && vigente21(llave21(d.enlace)))
+            || acceso21(getAfter(reserva21(d.enlace)).data.orden));
+      }
+      allow create: if autorizado() && valida(request.resource.data);
+      allow get: if request.time < resource.data.hasta
+        && ((tieneLlave21(resource.data.enlace) && (vigente21(llave21(resource.data.enlace)) || acceso21(llave21(resource.data.enlace).orden)))
+          || (autorizado() && acceso21(get(reserva21(resource.data.enlace)).data.orden)));
+      allow list, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
