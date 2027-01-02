@@ -41,6 +41,10 @@ export function runTransaction(_,accion) {
       rutas.add(k.split('/')[0]);
     }
     for(const k of rutas) suscripciones.get(k)?.(leer(k));
+    if(typeof document!=='undefined'&&document.dispatchEvent){
+      for(const k of cambios.keys())if(k.startsWith('ordenes/'))
+        document.dispatchEvent(new CustomEvent('orden-guardada',{detail:k.slice(8)}));
+    }
     return resultado;
   });
   anterior=tarea.catch(()=>{});

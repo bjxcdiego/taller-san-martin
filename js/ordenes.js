@@ -15,6 +15,7 @@ import { saldo, cerrada, propias, sugerencias, buscarOrdenes } from './orden-mod
 
 // Los enlaces públicos y la operación real siguen en la versión estable.
 const inspeccion=practica ? await import('./inspeccion.js') : null;
+const seguimiento=practica ? await import('./seguimiento.js') : null;
 let filtro = 0;
 const nombreEstado = estado => estado==='Esp. repuesto'?'Esperando repuesto':esc(estado);
 const insignia = estado => `<span class="chip estado-ot" data-estado-ot="${esc(estado)}">${nombreEstado(estado)}</span>`;
@@ -198,8 +199,9 @@ export function abrirOrden(o) {
     ${historialPlaca(o)}
     ${inspeccion?.acceso(o)||''}
     <div class="ot-cab">${insignia(o.estado)}${editable?boton('estado','Cambiar estado'):''}</div>
+    ${seguimiento?.acceso(o)||''}
     ${totales(o)}
-    ${compatible(o,true,S.usuario)?`<button type="button" class="btn-ghost fc-acceso" data-ficha>${iconoUI('detalle')}<span>Preparar ficha de servicio</span></button>`:''}
+    ${compatible(o,true,S.usuario)&&!seguimiento?.existe(o.id)?`<button type="button" class="btn-ghost fc-acceso" data-ficha>${iconoUI('detalle')}<span>Preparar ficha de servicio</span></button>`:''}
     ${cobrable?boton('cobro','Registrar cobro','btn-primary full'):''}
     <div class="ot-cab"><h3>Servicios</h3>${editable?boton('servicio','+ Agregar'):''}</div>
     ${items.map(x=>`<div class="line ${x.anulado?'texto-anulado':''}"><span>${esc(x.concepto)} × ${esc(x.cantidad)}
@@ -216,6 +218,8 @@ export function abrirOrden(o) {
       boton('cancelar','Cancelar orden','btn-ghost anular')):''}
     <div class="ot-cab"><h3>Bitácora</h3>${editable?boton('nota','+ Avance'):''}</div>
     ${[...(o.bitacora || [])].reverse().map(x=>fila(x.texto,x.hora,dmy(x.fecha)+' · '+x.perfil)).join('')}`);
+  const seguir=d.querySelector('[data-seguir]');
+  if(seguir)seguir.onclick=()=>seguimiento.abrir(o.id,()=>abrirOrden(S.ordenes.find(x=>x.id===o.id)||o));
   const entrada=d.querySelector('[data-inspeccion]');
   if(entrada)entrada.onclick=()=>revisar(o);
   const ficha=d.querySelector('[data-ficha]');
