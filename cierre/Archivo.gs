@@ -1,7 +1,7 @@
 // 2.1 · Complemento de Cierre.gs. Instalar solo junto a la versión de producción.
 // Solo descarta vistas cifradas vencidas y fotos. Nunca borra la orden ni sus eventos.
 function loteArchivo_(ahora,coleccion,consultar) {
-  const vista=coleccion==='vistas21';
+  const vista=['vistas21','comprobantes21'].includes(coleccion);
   if(!vista&&coleccion!=='evidencias21')throw Error('Colección no permitida');
   const campo=vista?'creado':'hasta';
   const corte=ahora-(vista?45*86400000:0);
@@ -26,7 +26,7 @@ function loteArchivo_(ahora,coleccion,consultar) {
 }
 function limpiarArchivoTaller(){
   const ahora=Date.now();
-  for(const nombre of ['evidencias21','vistas21']){
+  for(const nombre of ['evidencias21','vistas21','comprobantes21']){
     for(let n=0;n<5;n++)if(loteArchivo_(ahora,nombre,solicitar_)<100)break;
   }
 }

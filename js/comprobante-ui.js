@@ -2,14 +2,19 @@ import {esc,toast} from './utils.js';
 import {ventana} from './dialogo.js';
 import {activos,base,preparar,calcular,dinero,finalizable,publicarImportes,resumenImportes,etiqueta,leerHuella,resultadoPDF} from './comprobante.js';
 
-export function verificador(div,c){
+import {practica} from './modo.js';
+
+export function verificador(div,c,id){
   div.innerHTML='<details><summary>Verificar un PDF</summary><label style="display:grid">PDF de esta ficha<input type="file" accept="application/pdf,.pdf"></label><p role="status"></p></details>';
   const salida=div.querySelector('p');
   div.querySelector('input').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
     salida.textContent='Verificando…';
-    try{salida.textContent=resultadoPDF(c.huellas.get(await leerHuella(file)))}
-    catch(err){salida.textContent=err.message}
+    try{
+      const firma=await leerHuella(file);
+      const registro=practica?c.huellas.get(firma):await (await import('../firestore/taller.mjs')).verificarPDF(id,firma);
+      salida.textContent=resultadoPDF(registro);
+    }catch(err){salida.textContent=err.code?'No se pudo consultar el archivo. Comprueba tu conexión.':err.message}
   };
 }
 export function editar(c,o,actual,volver,publicar){
@@ -68,7 +73,14 @@ export function editar(c,o,actual,volver,publicar){
   }
   pintar();
   q('[data-regresar]').onclick=volver;
-  guardar.onclick=()=>{if(validar()){c.borrador=structuredClone(filas);volver();toast('Borrador privado guardado')}};
+  guardar.onclick=async()=>{
+    if(!validar())return;
+    guardar.disabled=true;
+    c.borrador=structuredClone(filas);
+    const ok=await publicar({borrador:true});
+    if(guardar.isConnected&&guardar.closest('dialog')?.open)volver();
+    if(ok)toast('Borrador privado guardado');
+  };
   if(revisar)revisar.onclick=()=>{
     const r=validar();if(!r)return;
     c.borrador=structuredClone(filas);
@@ -78,12 +90,14 @@ export function editar(c,o,actual,volver,publicar){
        <button class="btn-primary" data-confirmar-total>Publicar comprobante</button>
        <button class="btn-ghost" data-ajustar>Editar</button></div>`);
     dlg.querySelector('[data-ajustar]').onclick=()=>editar(c,o,actual,volver,publicar);
-    dlg.querySelector('[data-confirmar-total]').onclick=()=>{
+    dlg.querySelector('[data-confirmar-total]').onclick=async e=>{
       const vigente=actual();
       if(!vigente||!finalizable(vigente)||base(vigente)!==origen||vigente.pagado!==o.pagado){
         volver();toast('La orden cambió. Revisa los importes.');return;
       }
-      publicarImportes(c,vigente,filas,Date.now());publicar();volver();toast('Comprobante publicado');
+      const boton=e.currentTarget;boton.disabled=true;boton.textContent='Publicando…';
+      publicarImportes(c,vigente,filas,Date.now());
+      const ok=await publicar();if(boton.isConnected&&dlg.open)volver();if(ok)toast('Comprobante publicado');
     };
   };
 }

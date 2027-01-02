@@ -1,7 +1,7 @@
-// Piloto local. Las fotos no entran en la orden, la contabilidad, el portal ni las copias.
+// Las fotos se guardan separadas de caja y órdenes.
 import {practica} from './modo.js';
 import {S} from './state.js';
-import {esc,uid} from './utils.js';
+import {esc,uid,toast} from './utils.js';
 import {propias} from './orden-modelo.js';
 import {ventana} from './dialogo.js';
 import {sugerirTipo} from './ficha-modelo.js';
@@ -12,13 +12,13 @@ import {dibujar,paisaje,iconoDano} from './inspeccion-vistas.js';
 const archivo=new Map(),fotos=new Map();
 const fecha=ms=>new Date(ms).toLocaleString('es-GT',{timeZone:'America/Guatemala',dateStyle:'medium',timeStyle:'short'});
 const boton=(id,texto,clase='btn-ghost')=>`<button type="button" class="${clase}" data-in="${id}">${texto}</button>`;
-const tieneAcceso=o=>practica&&S.usuario?.activo&&S.user?.uid===S.usuario.uid&&propias(S.usuario,o);
+const tieneAcceso=o=>S.usuario?.activo&&S.user?.uid===S.usuario.uid&&propias(S.usuario,o);
 const titulo=n=>n===1?'1 observación':n+' observaciones';
 const pintar=['#b85a1a','#c13a4c','#956023','#1a6b9f','#7a5da1','#627e8b'];
-if(practica&&typeof document!=='undefined'){
+if(typeof document!=='undefined'&&document.head?.append){
   const estilos=document.createElement('link');
   estilos.rel='stylesheet';
-  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b5',import.meta.url).href;
+  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b6',import.meta.url).href;
   document.head.append(estilos);
 }
 
@@ -64,7 +64,14 @@ async function comprimir(file){
     const ctx=canvas.getContext('2d',{alpha:false});
     ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.82));
+    let blob;
+    for(let paso=0;paso<6;paso++){
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.82-paso*.05));
+      if(blob?.size<=262144)break;
+      canvas.width=Math.round(canvas.width*.82);canvas.height=Math.round(canvas.height*.82);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    }
+    if(blob?.size>262144)throw Error('Foto demasiado grande');
     if(!blob)throw Error('No se pudo procesar la imagen');
     return blob;
   }finally{img.close()}
@@ -79,9 +86,24 @@ export function limpiarFotos(f,ahora=Date.now()){
     if(fotos.get(m.foto)?.hasta<=ahora)soltar(m.foto);
   }
 }
+const remotas=new Map();
+export function limpiarSesion(){
+  for(const id of fotos.keys())soltar(id);
+  archivo.clear();remotas.clear();clearTimeout(alarma);
+}
+export function restaurar(id,inspeccion,datos){
+  archivo.set(id,inspeccion);
+  for(const [k,r] of Object.entries(datos))remotas.set(k,r);
+}
+export function restaurarFoto(id,bytes,hasta){
+  if(fotos.has(id)||hasta<=Date.now())return;
+  const blob=new Blob([bytes],{type:'image/webp'});
+  fotos.set(id,{url:URL.createObjectURL(blob),hasta,blob});programarLimpieza();
+}
 export function datosFoto(id){
   const dato=foto(id);
-  if(dato)return {hasta:dato.hasta};
+  if(dato)return dato;
+  const r=remotas.get(id);if(r?.hasta>Date.now())return r;
 }
 function programarLimpieza(){
   let proxima=Infinity;
@@ -93,8 +115,14 @@ function programarLimpieza(){
   if(Number.isFinite(proxima))alarma=setTimeout(programarLimpieza,Math.min(2000000000,proxima-Date.now()));
 }
 let alarma;
-if(practica&&typeof document!=='undefined')document.addEventListener?.('visibilitychange',programarLimpieza);
-export function abrir(orden,volver,lectura=false){
+if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',programarLimpieza);
+export async function abrir(orden,volver,lectura=false){
+  const usuario=S.user;
+  if(!practica&&tieneAcceso(orden)){
+    try{await (await import('../firestore/taller.mjs')).fotosDe(orden.id)}
+    catch{toast('No se pudieron cargar todas las fotos.')}
+    if(S.user!==usuario)return;
+  }
   if(!tieneAcceso(orden))return;
   const id=orden.id;
   let f=archivo.get(id);
@@ -106,6 +134,22 @@ export function abrir(orden,volver,lectura=false){
     archivo.set(id,f);
     if(f.ingreso)document.dispatchEvent(new CustomEvent('inspeccion-confirmada',{detail:id}));
   };
+  async function enviar(candidato,b){
+    if(practica)return true;
+    const d=b.closest('dialog');
+    if(d.getAttribute('aria-busy')==='true')return false;
+    d.setAttribute('aria-busy','true');
+    const botones=[...d.querySelectorAll('button:enabled')];botones.forEach(x=>x.disabled=true);
+    try{
+      const {guardarInspeccion}=await import('./seguimiento.js');
+      await guardarInspeccion(id,candidato);
+      return S.user===usuario&&b.isConnected;
+    }catch(e){
+      const a=d.querySelector('[role=alert]');
+      if(a){a.hidden=false;a.textContent=e.code?'No se confirmó el guardado. Revisa la conexión y vuelve a abrir la orden.':e.message}
+      return false;
+    }finally{d.removeAttribute('aria-busy');botones.forEach(x=>x.disabled=false)}
+  }
   const perfil=()=>f.ingreso||f;
   let v=0;
   const fig=(m,i,activa=true)=>{
@@ -186,9 +230,10 @@ export function abrir(orden,volver,lectura=false){
         <p>La inspección quedará cerrada. Los daños que registres después se guardarán como anexos.</p>
         ${boton('sellar','Confirmar inspección','btn-primary')}${boton('regresar','Seguir revisando')}`);
       pasos.al('regresar',lista);
-      pasos.al('sellar',()=>{
+      pasos.al('sellar',async e=>{
         if(!editable())return volver();
-        f=confirmar(f,actual(),S.perfil,Date.now());guardar();lista();
+        const candidato=confirmar(f,actual(),S.perfil,Date.now());
+        if(await enviar(candidato,e.currentTarget)){f=candidato;guardar();lista()}
       });
     });
   }
@@ -248,7 +293,7 @@ export function abrir(orden,volver,lectura=false){
         const blob=await comprimir(file);
         if(!bloque.isConnected||!dlg.open)return;
         limpiar();
-        nueva={url:URL.createObjectURL(blob),hasta:fechaLimite(Date.now())};
+        const captura=Date.now();nueva={url:URL.createObjectURL(blob),hasta:fechaLimite(captura),captura,blob};
         error.textContent='';
         pintarFoto();
       }catch{error.textContent='No se pudo abrir la foto. Prueba un archivo JPG o PNG.'}
@@ -257,12 +302,16 @@ export function abrir(orden,volver,lectura=false){
     al('quitar',()=>{
       soltar(m.foto);f.marcas.splice(i,1);guardar();cerrar();
     });
-    al('guardar',()=>{
+    al('guardar',async e=>{
       if(!editable())return cerrar();
       m.detalle=bloque.querySelector('textarea').value.trim();
       if(quitada||nueva){soltar(m.foto);delete m.foto}
-      if(nueva){m.foto=uid('foto');fotos.set(m.foto,nueva);programarLimpieza();nueva=null}
-      if(anexo)f=anexar(f,actual(),m,S.perfil,Date.now());
+      if(nueva){m.foto=practica?uid('foto'):crypto.randomUUID();fotos.set(m.foto,nueva);programarLimpieza();nueva=null}
+      if(anexo){
+        const candidato=anexar(f,actual(),m,S.perfil,Date.now());
+        if(!await enviar(candidato,e.currentTarget))return;
+        f=candidato;
+      }
       else{
         f.resultado='';
         if(previo)f.marcas[i]=m;else f.marcas.push(m);

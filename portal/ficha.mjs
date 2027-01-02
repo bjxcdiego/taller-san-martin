@@ -81,3 +81,5 @@ export function contenido(datos,{acciones=true}={}){
       </div>${acciones?`<div class="grupo externos">${contacto(datos.numero,true)}</div>`:''}</div>`
   };
 }
+
+export {txt as esc};

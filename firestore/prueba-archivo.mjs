@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
 import * as sdk from 'firebase/firestore';
-import {archivoRemoto} from './archivo.mjs';
+import {archivoRemoto,claveNueva} from './archivo.mjs';
 import {iniciar,registrar,plazo} from '../js/seguimiento-modelo.js';
 import {identificador} from '../portal/sobre.mjs';
 import {huella} from '../js/comprobante.js';
@@ -94,4 +94,40 @@ try{
  assert.ok((await taller.recuperar(o.id)).baja);
  assert.equal((await tablet.verificar(o.id,firma)).folio,'PDF-1');
  console.log('Caducidad pública, consulta privada, retirada de la foto y conservación de la huella correctas.');
+ // Transacción de la interfaz conectada. Una inspección no abre el portal por sí sola.
+ const orden={...o,id:'integral21',estado:'Recibido',revision:1};
+ await preparar(db=>setDoc(doc(db,'ordenes',orden.id),orden));
+ const secreto=claveNueva(),hash=await identificador(secreto),fotoId=crypto.randomUUID();
+ const documento=db=>doc(db,'taller21',orden.id),binario=db=>doc(db,'comprobantes21',hash);
+ const ingreso={fecha:Date.now(),marcas:[{foto:fotoId,t:0}]};
+ const entrada={orden,clave:secreto,privada:{publicaciones:0},ingreso,anexos:[]};
+ assert.equal(await taller.persistir({...entrada,nuevas:[{foto:fotoId,captura:Date.now(),bytes:contenido}]}),1);
+ await assertFails(get(documento(anon)));
+ await assertFails(get(documento(otro)));
+ await assertFails(getDocsFromServer(collection(otro,'taller21')));
+ await assertFails(get(doc(anon,'evidencias21',fotoId)));
+ assert.deepEqual(await tablet.leerFoto(secreto,fotoId),contenido);
+ await assertFails(updateDoc(documento(jefe),{actualizado:sdk.serverTimestamp(),version:2,ingreso:''}));
+ await assertFails(updateDoc(documento(op),{actualizado:sdk.serverTimestamp(),version:2,anexos:['{}']}));
+ const emision={...entrada,previa:1,privada:{publicaciones:1},
+   publicacion:{firma:await huella(contenido),datos:{estado:orden.estado},folio:'T1',fecha:Date.now(),bytes:contenido}};
+ assert.equal(await taller.persistir(emision),2);
+ assert.deepEqual(await cliente.descargarPDF(secreto,2),contenido);
+ await assertFails(getDocsFromServer(collection(anon,'comprobantes21')));
+ await assertFails(deleteDoc(binario(op)));
+ await assert.rejects(tablet.persistir(emision),/cambió/);
+ const alta=(await get(binario(anon))).data().creado;
+ await tablet.persistir({...entrada,previa:2,privada:{publicaciones:1,borrador:'privado'}});
+ assert.ok((await get(binario(anon))).data().creado.isEqual(alta));
+ assert.deepEqual(await cliente.descargarPDF(secreto,2),contenido);
+ await preparar(async db=>{
+   const creado=Timestamp.fromMillis(Date.now()-plazo-10);
+   const b=sdk.writeBatch(db);
+   for(const grupo of ['vistas21','llaves21','comprobantes21'])b.update(doc(db,grupo,hash),{creado});
+   await b.commit();
+ });
+ await assertFails(cliente.descargarPDF(secreto,2));
+ assert.equal((await tablet.verificar(orden.id,emision.publicacion.firma)).folio,'T1');
+ assert.ok((await get(documento(jefe))).exists());
+ console.log('Transacción integral, borrador privado y caducidad del PDF correctos.');
 }finally{parar?.();privado?.();await env.cleanup()}

@@ -1,3 +1,4 @@
+import {practica} from './modo.js';
 import {esc} from './utils.js';
 import {ventana} from './dialogo.js';
 import {buscarFichas,resumenFotos} from './archivo-modelo.js';
@@ -11,7 +12,7 @@ const linea=(n,v)=>'<div class="line"><span>'+esc(n)+'</span><b>'+dinero(v)+'</b
 const cantidades=r=>r.servicios.map(s=>'<b>'+esc(etiqueta(s))+'</b>'+linea('Mano de obra',s.trabajo)+
   s.piezas.map(p=>linea(p.nombre,p.monto)).join('')).join('')+resumenImportes(r).map(([n,v])=>linea(n,v)).join('');
 const num=(n,s,p)=>n+' '+(n===1?s:p);
-const observaciones=i=>i.ingreso.resultado||num(i.ingreso.marcas.length,'daño','daños');
+const observaciones=i=>esc(i.ingreso.resultado)||num(i.ingreso.marcas.length,'daño','daños');
 export function archivo(div,{obtener,abrir,volver,simular},filtro={q:'',tipo:'todas',limite:8}){
   if(!div)return;
   const lista=obtener();
@@ -72,17 +73,17 @@ export function detalle(id,acciones){
     ${pdf.length?`<details><summary>PDF emitidos · ${pdf.length}</summary>${pdf.map(x=>'<div class="fc-item"><b>'+esc(x.folio)+'</b><small>'+f(x.fecha)+' · '+(x.version?'Comprobante '+x.version:'Seguimiento')+'</small></div>').join('')}</details>`:''}
     <div data-verificar></div>`:''}
     <button class="btn-ghost" data-volver-archivo>Volver</button>
-    ${vigente||fotos.vivas?`<details><summary>Simular el paso del tiempo</summary>
+    ${practica&&(vigente||fotos.vivas)?`<details><summary>Simular el paso del tiempo</summary>
       ${vigente?'<button class="btn-ghost full" data-dia45>Día 45 · Vencer enlace</button>':''}
       ${fotos.vivas?'<button class="btn-ghost full" data-meses>3 meses · Eliminar fotos</button>':''}
     </details>`:''}
-    <small>Práctica · El archivo se descarta al recargar o salir.</small></div>`);
+    ${practica?'<small>Práctica · El archivo se descarta al recargar o salir.</small>':''}</div>`);
   const regresar=()=>detalle(id,acciones);
   const boton=(k,fn)=>{const b=d.querySelector('[data-'+k+']');if(b)b.onclick=fn};
   boton('volver-archivo',volver);
   boton('ver-ingreso',()=>inspeccion(o,regresar,true));
   boton('seguir-archivo',()=>abrir(id,regresar));
-  if(c)verificador(d.querySelector('[data-verificar]'),c);
+  if(c)verificador(d.querySelector('[data-verificar]'),c,id);
   boton('dia45',()=>{if(confirm('¿Simular el vencimiento del enlace de práctica?')){simular(id,c.creado+plazo);regresar()}});
   boton('meses',()=>{
     if(!confirm('¿Avanzar hasta el vencimiento de la última foto? Las fotos de esta práctica se descartarán.'))return;

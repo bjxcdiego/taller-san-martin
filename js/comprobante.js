@@ -54,7 +54,7 @@ export async function huella(bytes){
 export const etiqueta=s=>s.nombre+(s.cantidad>1?' × '+s.cantidad:'');
 export const formatoFecha=t=>new Date(t).toLocaleString('es-GT',{timeZone:'America/Guatemala',dateStyle:'medium',timeStyle:'short'});
 export const resumenImportes=d=>[['Mano de obra',d.mano],['Repuestos',d.repuestos],['Total',d.total],['Abonado',d.pagado],['Saldo pendiente',d.saldo]];
-export const resultadoPDF=registro=>registro?'El archivo coincide con el PDF de práctica emitido el '+formatoFecha(registro.fecha)+' · '+registro.folio+'.':'El archivo no coincide con ningún PDF de esta ficha en esta práctica.';
+export const resultadoPDF=registro=>registro?'El archivo coincide con el PDF emitido el '+formatoFecha(registro.fecha)+' · '+registro.folio+'.':'El archivo no coincide con ningún PDF de esta ficha.';
 export async function leerHuella(file){
   if(!file||file.size>40*1024*1024)throw Error('Selecciona un PDF de hasta 40 MB.');
   return huella(await file.arrayBuffer());

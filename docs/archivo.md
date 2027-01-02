@@ -6,17 +6,31 @@ La página de práctica trabaja en memoria. En taller → Mis fichas muestra las
 
 Desde Ver archivo se puede simular el vencimiento del enlace y después la retirada de la última foto. Cada foto tiene su propia fecha límite, tres meses calendario desde que se adjunta, en hora de Guatemala. Se mantienen las descripciones, posiciones de los daños, anexos y huellas. Recargar la página del taller descarta el ensayo.
 
-## Desarrollo con emulador
+## Seguimiento conectado en desarrollo · B6
 
-La integración entre dispositivos está aislada en firestore/archivo.mjs. La interfaz publicada aún usa BroadcastChannel. El módulo recibe la instancia de Firestore y el SDK como argumentos. Las pruebas crean únicamente clientes del proyecto demo-sanmartin y requieren el emulador en 127.0.0.1, puerto 8199. Desde firestore, con las dependencias de package.json instaladas, ejecutar primero node prueba.mjs y después node prueba-archivo.mjs. Ambas pruebas cargan firestore.rules en el emulador.
+La práctica sigue aislada. En la rama de desarrollo, fuera de práctica, la app del taller utiliza su sesión habitual, escucha las fichas que puede consultar y envía cambios mediante `firestore/taller.mjs` y `firestore/archivo.mjs`. Las operaciones de la ficha requieren conexión y confirmación del servidor. Los movimientos de caja conservan su mecanismo de sincronización independiente.
 
-- ordenes/{id}/archivo21 conserva los eventos de la orden. El ingreso es único. Las huellas de PDF usan el resumen SHA-256 del archivo como parte del identificador. Ningún cliente puede editar o borrar eventos. La consulta en vivo trae los últimos 50.
-- llaves21 conserva el vínculo con la orden y la clave privada de acceso para el taller. Al revocar se anota la baja y se retira la vista en una misma escritura.
-- vistas21 contiene la proyección cifrada de seguimiento. La vigencia de 45 días comienza con la fecha del servidor. Cada publicación comprueba la versión previa y la revisión de la orden.
-- evidencias21 almacena cada imagen cifrada por separado. Cada imagen admite hasta 256 KiB antes de cifrar. Su ubicación se resuelve bajo demanda. El acceso de cliente cesa al vencer el enlace. El taller conserva el acceso hasta la fecha límite de la foto. Las reglas rechazan búsquedas públicas y cambios en las evidencias.
+La orden permite comenzar una inspección en Recibido. Confirmar la inspección mantiene la evidencia en privado hasta crear el seguimiento. Una vez confirmado el ingreso, cualquier observación posterior se registra como anexo. Se comparte una sola dirección bajo `/seguimiento/`, con una clave en el fragmento. Quien tenga ese enlace puede ver la ficha vigente. Evitar copiarlo en registros, informes o capturas.
+
+Cada publicación comprueba la revisión de la orden y la versión anterior del archivo. El taller genera el PDF en ese momento. La transacción almacena la vista, el PDF cifrado y el evento con la huella del archivo. Si se cierra la app del taller, el cliente aún puede consultar y descargar la última publicación. Los cambios de estado dependen de que la aplicación del taller los sincronice. Un borrador de repuestos queda en privado. Los precios requieren una orden lista o entregada y la confirmación de publicación. Las fichas estáticas anteriores siguen usando su ruta y vigencia originales.
+
+## Datos y conservación
+
+- `taller21/{orden}` mantiene la copia privada, la revisión, las referencias a las imágenes, los borradores, los importes publicados y el historial. El operador solo consulta sus órdenes. El dueño y el administrador consultan todas.
+- `ordenes/{id}/archivo21` conserva el ingreso, los anexos, la creación del enlace y las huellas de cada PDF emitido. Las reglas impiden editar o eliminar los eventos. La verificación privada busca el SHA-256 del documento en el evento correspondiente, incluso después de vencer el enlace. Una coincidencia confirma que los bytes coinciden con un archivo registrado. No certifica la hora en que se tomó una foto, la veracidad de la inspección ni la aceptación del cliente.
+- `reservas21` vincula las imágenes previas al enlace con la orden. `llaves21` registra la fecha de alta del servidor y la baja. Las reglas de acceso al portal aplican 45 días desde el alta, sin renovarlos con cada publicación.
+- `vistas21` y `comprobantes21` contienen la última vista y el último PDF cifrados. Se retiran juntos al desactivar el enlace. El PDF admite hasta 900 000 bytes antes del cifrado. El taller conserva las huellas de las versiones anteriores, no cada PDF.
+- `evidencias21` guarda cada foto cifrada por separado, hasta 256 KiB por imagen. La referencia de la foto queda en el ingreso o anexo original. La app calcula hasta tres meses calendario en Guatemala desde que se adjunta cada foto. El PDF omite fotos que vencerían antes que el enlace. Las copias descargadas por los clientes permanecen en sus dispositivos.
+
+## Pruebas locales
+
+Usar un emulador desechable y vacío de Firestore con proyecto `demo-sanmartin` en `127.0.0.1:8199`. Instalar las dependencias de `firestore/package.json` en esa carpeta. Desde la raíz ejecutar `node --test tests/*.test.mjs`, `node firestore/prueba.mjs` y `node firestore/prueba-archivo.mjs`. Los dos últimos cargan las reglas en el emulador.
+
+Para la prueba de navegador, tener Playwright y Chromium disponibles, construir con `node scripts/portal.mjs` y ejecutar `node firestore/prueba-integral.cjs` con el emulador limpio. La variable opcional `CHROMIUM` indica el ejecutable. La prueba sirve el sitio en la interfaz local, usa el SDK instalado, simula un operador y un dueño y abre el portal sin sesión. Comprueba la inspección con foto, los avances, el anexo, el borrador privado, el desglose publicado, la descarga con el taller cerrado, la consulta privada y la desactivación.
 
 ## Antes de activar en producción
 
-Falta conectar el flujo del taller y el portal con el adaptador remoto, incluida la compresión al límite por foto, el tratamiento de dispositivos sin conexión, el registro de cada PDF emitido y las pruebas con teléfonos. Confirmar que la conservación se calcula desde la captura y validar las fechas con el servidor. Revisar permisos, índices y volumen con una copia de pruebas. No mezclar los documentos nuevos con las fichas estáticas de la versión 2.0.1.
-
-El complemento cierre/Archivo.gs usa el cliente REST de Cierre.gs. Está sin instalar. Su disparador independiente revisaría cada hora las fotos y vistas vencidas con comprobación de la versión antes de eliminarlas. La ejecución física puede demorarse tras el vencimiento. No elimina órdenes, registros, claves privadas, eventos ni PDF ya descargados. El taller debe validar el funcionamiento del disparador antes de habilitar el uso con datos reales.
+1. Comparar las reglas desplegadas con la versión estable y revisar los cambios de 2.1 antes de publicar. Probar con cuentas autorizadas y una orden ficticia en un entorno separado.
+2. Validar el portal desde otro teléfono, las descargas, la reconexión y los enlaces estáticos ya emitidos. La construcción del portal incluye los recursos compartidos del seguimiento y excluye los módulos privados del taller.
+3. Instalar `cierre/Archivo.gs` junto a `Cierre.gs`, verificar su acceso y activar únicamente el disparador de limpieza con `activarLimpiezaArchivo`. Comprobar la primera ejecución en el entorno de prueba. Eliminar físicamente los archivos puede tomar más tiempo que bloquear el acceso. La tarea horaria solo procesa imágenes, vistas y PDF vencidos, con control de la versión antes de eliminar.
+4. Habilitar la app conectada después de validar las reglas y el portal. Mantener un registro de la revisión estable anterior.

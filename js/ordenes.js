@@ -13,9 +13,9 @@ import { fila } from './vistas.js';
 import { modificarOrden } from './orden-datos.js';
 import { saldo, cerrada, propias, sugerencias, buscarOrdenes } from './orden-modelo.js';
 
-// Los enlaces públicos y la operación real siguen en la versión estable.
-const inspeccion=practica ? await import('./inspeccion.js') : null;
-const seguimiento=practica ? await import('./seguimiento.js') : null;
+// El modo de práctica se selecciona al arrancar la aplicación.
+const inspeccion=typeof window!=='undefined' ? await import('./inspeccion.js') : null;
+const seguimiento=typeof window!=='undefined' ? await import('./seguimiento.js') : null;
 let filtro = 0;
 const nombreEstado = estado => estado==='Esp. repuesto'?'Esperando repuesto':esc(estado);
 const insignia = estado => `<span class="chip estado-ot" data-estado-ot="${esc(estado)}">${nombreEstado(estado)}</span>`;

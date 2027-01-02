@@ -51,10 +51,10 @@ function lineas(texto,medir,max){
 
 // Las líneas de texto se mantienen seleccionables. Los caracteres que no están
 // en las fuentes estándar se dibujan con la tipografía del dispositivo.
-export async function crearPDF(d,{logo,folioPDF,emision}){
+export async function crearPDF(d,{logo,folioPDF,emision,real=false}){
   const {PDFDocument,StandardFonts,rgb}=await import('../portal/vendor/pdf-lib.mjs');
   const doc=await PDFDocument.create();
-  doc.setTitle((d.comprobante?'Comprobante de servicio':'Ficha de seguimiento')+' · '+folioPDF+' · Práctica');doc.setAuthor('Taller San Martín');
+  doc.setTitle((d.comprobante?'Comprobante de servicio':'Ficha de seguimiento')+' · '+folioPDF+(real?'':' · Práctica'));doc.setAuthor('Taller San Martín');
   const [normal,negrita]=await Promise.all([StandardFonts.Helvetica,StandardFonts.HelveticaBold].map(f=>doc.embedFont(f)));
   const permitidos=new Set(normal.getCharacterSet());
   const estandar=s=>Array.from(s).every(ch=>permitidos.has(ch.codePointAt(0)));
@@ -173,7 +173,12 @@ export async function crearPDF(d,{logo,folioPDF,emision}){
       const x=w*m.x/100,py=a*m.y/100;
       ctx.fillStyle='white';ctx.strokeStyle='#163b50';ctx.beginPath();ctx.arc(x,py,6,0,2*Math.PI);ctx.fill();ctx.stroke();
       ctx.fillStyle='#163b50';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText(String(n+1),x,py+3);
-      img(await doc.embedPng(ctx.canvas.toDataURL()),margen,y,w,a);
+      if(real){
+        const plano=document.createElement('canvas');plano.width=ctx.canvas.width;plano.height=ctx.canvas.height;
+        const fondo=plano.getContext('2d');fondo.fillStyle='#f1f6fa';fondo.fillRect(0,0,plano.width,plano.height);
+        fondo.drawImage(ctx.canvas,0,0);
+        img(await doc.embedJpg(plano.toDataURL('image/jpeg',.82)),margen,y,w,a);
+      }else img(await doc.embedPng(ctx.canvas.toDataURL()),margen,y,w,a);
       if(m.foto){
         const foto=new Image();foto.src=m.foto;await foto.decode();
         const escala=Math.min(1,780/foto.naturalWidth,380/foto.naturalHeight);
@@ -192,12 +197,12 @@ export async function crearPDF(d,{logo,folioPDF,emision}){
     pag=hoja;
     if(i===0){
       barra(margen,703,util,1,claro);
-      texto('Práctica   /   '+folioPDF,margen,717,12,negrita);
-      texto('Puedes verificar este archivo desde la ficha durante la sesión de práctica.',margen,738,10,normal,gris);
+      texto((real?'Folio   /   ':'Práctica   /   ')+folioPDF,margen,717,12,negrita);
+      texto(real?'Conserva el archivo original para verificarlo con el taller.':'Puedes verificar este archivo desde la ficha durante la sesión de práctica.',margen,738,10,normal,gris);
       texto('Enlace disponible hasta el '+formatoFecha(d.vence),margen,756,10,normal,gris);
     }
     barra(margen,792,util,1,claro);
-    texto('TALLER SAN MARTÍN    /    PRÁCTICA',margen,801,8.5,negrita);
+    texto(real?'TALLER SAN MARTÍN':'TALLER SAN MARTÍN    /    PRÁCTICA',margen,801,8.5,negrita);
     texto(folioPDF,237,801,8.5,normal,gris);
     texto('Página '+(i+1)+' de '+paginas.length,ancho-margen,800,9,normal,gris,true);
   });
