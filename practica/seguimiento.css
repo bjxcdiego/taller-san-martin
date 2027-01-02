@@ -50,3 +50,21 @@ summary img{width:43px;height:43px;object-fit:cover;border-radius:9px}
   .ubicacion img{max-height:230px}
   .portada:after{display:none}
 }
+.importe{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:15px;font-variant-numeric:tabular-nums}
+.importe span{overflow-wrap:anywhere}
+.importe b{white-space:nowrap}
+.servicio{padding:13px 0;border-bottom:1px solid var(--borde)}
+.servicio h3{margin-bottom:4px}
+.servicio .importe{color:var(--mut)}
+.sumas{margin-top:9px}
+.importe.total{font-size:18px;font-weight:750;background:#073247;color:white;padding:10px 12px;border-radius:10px;margin:7px 0}
+.importe.saldo{font-weight:750;color:#006b5a}
+.verifica{position:relative;display:inline-flex;align-items:center;min-height:36px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.verifica input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.verifica:focus-within{outline:2px solid #ff822c}
+.progreso .piepdf{flex-wrap:wrap;gap:0 8px}
+.progreso .piepdf small{font-size:12px}
+.progreso .verifica{font-size:13px;color:#d7efff}
+.progreso p{color:#fcfdfe;font-size:14px;overflow-wrap:anywhere}
+.progreso [data-validar]:has(p:not(:empty)){width:100%}
+@media print{.verifica,#estado-pdf,[data-validar]{display:none}}
