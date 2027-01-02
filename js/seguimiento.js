@@ -4,7 +4,9 @@ import {practica} from './modo.js';
 import {esc,toast} from './utils.js';
 import {propias} from './orden-modelo.js';
 import {ventana} from './dialogo.js';
-import {confirmada,fotoDePractica} from './inspeccion.js';
+import {archivo,detalle} from './archivo.js';
+import {guardarVersion} from './archivo-modelo.js';
+import {confirmada,fotoDePractica,limpiarFotos} from './inspeccion.js';
 import {sugerirTipo} from './ficha-modelo.js';
 import {etapas,iniciar,estadoEnlace,registrar,paraCliente,plazo} from './seguimiento-modelo.js';
 
@@ -13,7 +15,7 @@ import {editar,verificador} from './comprobante-ui.js';
 const fichas=new Map();
 const orden=id=>S.ordenes.find(o=>o.id===id);
 const permitido=o=>practica&&o&&S.usuario?.activo&&S.user?.uid===S.usuario.uid&&propias(S.usuario,o);
-const ahora=c=>c?.simulado?c.creado+plazo:Date.now();
+const ahora=c=>Math.max(c?.simulado||0,Date.now());
 const estado=(c,o)=>estadoEnlace(c,o,ahora(c));
 const fecha=t=>new Date(t).toLocaleString('es-GT',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Guatemala'});
 const ruta=c=>new URL('./practica/seguimiento.html#'+c.clave,document.baseURI).href;
@@ -32,12 +34,12 @@ async function emitirPDF(c,id){
   try{
     const datos=proyeccion(c,o),fecha=Date.now();
     const folio=datos.numero+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
-    const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.0-b4');
+    const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.0-b5');
     const bytes=await crearPDF(datos,{logo:document.querySelector('img.marca-color'),folioPDF:folio,emision:fecha});
     const firma=await huella(bytes);
     const vigente=orden(id);
     if(!permitido(vigente)||estado(c,vigente)!=='Activo'||JSON.stringify(datos)!==JSON.stringify(proyeccion(c,vigente)))throw Error('Ficha actualizada');
-    c.huellas.set(firma,{folio,fecha});
+    c.huellas.set(firma,{folio,fecha,version:datos.comprobante?c.versiones?.length:0});
     return {bytes,nombre:'San-Martin-'+folio+'.pdf'};
   }finally{c.generando=false}
 }
@@ -51,10 +53,12 @@ function emitir(id){
     clearTimeout(c.timer);
     return;
   }
-  c.canal.postMessage(proyeccion(c,o));
+  const datos=proyeccion(c,o);
+  guardarVersion(c,datos.comprobante,Date.now());
+  c.canal.postMessage(datos);
 }
 function programar(id,c){
-  const falta=c.creado+plazo-Date.now();
+  const falta=c.creado+plazo-ahora(c);
   if(falta<=0)return emitir(id);
   c.timer=setTimeout(()=>programar(id,c),Math.min(2000000000,falta));
 }
@@ -95,17 +99,26 @@ if(practica&&typeof document!=='undefined'&&document.addEventListener){
     for(const [id,c] of fichas){c.baja=true;emitir(id)}
   });
 }
-export function listar(div,volver){
-  if(!div)return;
-  const lista=[...fichas].reverse().filter(([id])=>permitido(orden(id)));
-  if(!lista.length)return;
-  div.innerHTML='<h3>Seguimiento</h3>'+lista.map(([id,c],i)=>{
-    const o=orden(id);
-    return `<div class="fc-item"><b>${esc(o.codigo)} · ${esc(o.vehiculo)}</b>
-      <small>${estado(c,o)} · ${fecha(c.creado+plazo)}</small>
-      <button class="btn-ghost-sm" data-ver-seguimiento="${i}">Consultar ficha</button></div>`;
-  }).join('');
-  div.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>abrir(lista[i][0],volver));
+function obtener(){
+  const lista=[];
+  for(const o of S.ordenes){
+    if(!permitido(o))continue;
+    const c=fichas.get(o.id),i=confirmada(o);
+    if(!c&&!i)continue;
+    lista.push({o,c,i,estado:c?estado(c,o):'Sin enlace',cuando:c?.creado||i.ingreso.fecha});
+  }
+  return lista.sort((a,b)=>b.cuando-a.cuando);
+}
+function simular(id,ms){
+  const o=orden(id),c=fichas.get(id);
+  if(!permitido(o))return;
+  limpiarFotos(confirmada(o),ms);
+  if(!c)return;
+  c.simulado=Math.max(ahora(c),ms);
+  emitir(id);
+}
+export function listar(div,volver,filtro){
+  archivo(div,{obtener,abrir,volver,simular},filtro);
 }
 export function abrir(id,volver){
   const o=orden(id);
@@ -126,6 +139,7 @@ export function abrir(id,volver){
         <form data-publicar><label>Mensaje para el cliente<textarea maxlength="160" required rows="2" placeholder="Escribe un avance"></textarea></label>
         <button class="btn-ghost full">Publicar avance</button></form>`:
         `<p>Enlace ${estado(c,o).toLowerCase()} · La orden sigue disponible en el taller.</p>`}
+    ${c?'<button class="btn-ghost" data-archivo-orden>Ver archivo privado</button>':''}
     <div data-verificar></div><button class="btn-ghost" data-retorno>Volver</button>
     ${c?`<details><summary>Historial del cliente</summary>${[...c.eventos].reverse().map(e=>`<div class="fc-item"><b>${etapas[e.estado][1]}</b>${esc(e.texto)}<small>${fecha(e.fecha)}</small></div>`).join('')}</details>`:''}
     ${activa?`<details><summary>Administrar enlace</summary>
@@ -143,6 +157,7 @@ export function abrir(id,volver){
     };
     return;
   }
+  q('[data-archivo-orden]').onclick=()=>detalle(id,{obtener,abrir,volver:refrescar,simular});
   verificador(q('[data-verificar]'),c);
   if(!activa)return;
   const actual=()=>{const v=orden(id);return permitido(v)&&estado(c,v)==='Activo'?v:null};
@@ -170,7 +185,7 @@ export function abrir(id,volver){
   };
   for(const k of ['expirar','revocar'])q('[data-'+k+']').onclick=()=>{
     if(!confirm(k==='expirar'?'¿Simular el vencimiento? Para reiniciar la práctica, recarga la página.':'¿Desactivar el enlace de práctica?'))return;
-    if(k==='expirar')c.simulado=true;else c.baja=true;
-    emitir(id);refrescar();
+    if(k==='expirar')simular(id,c.creado+plazo);else{c.baja=true;emitir(id)}
+    refrescar();
   };
 }

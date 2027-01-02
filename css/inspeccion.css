@@ -73,3 +73,17 @@
 .es-practica .ot-modal:has(.in-box) #ot-titulo:after{content:"Práctica";display:block;letter-spacing:0;font-size:12px;margin-top:3px}
 [data-tema=oscuro] .in-tipos svg{filter:brightness(1.6)}
 .in-box button:disabled{opacity:.5;cursor:default}
+.ar{display:grid;gap:12px;margin-bottom:16px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.ar .ot-cab,.ar h3{margin:0}
+.ar .ar-op{display:flex;gap:6px;flex-wrap:wrap}
+.ar .ar-op button{font-size:14px;min-height:38px;padding:7px 11px}
+.ar .ar-op button[aria-pressed=true]{background:var(--brand-2);color:var(--surface)}
+.ar .ar-card{display:grid;gap:7px;padding:14px;border-radius:15px;border:1px solid var(--border);background:var(--surface-2);grid-template-columns:minmax(0,1fr)}
+.ar .ar-card+.ar-card{margin-top:10px}
+.ar .ar-card .fc-pie{margin-top:4px;flex-wrap:wrap}
+.ar .ar-card .fc-pie button{font-size:14px;padding:9px 5px;min-width:110px}
+.ar .ar-card strong{font-size:18px;line-height:1.2}
+.ar .ar-estado{color:var(--text-muted);font-size:13px;font-weight:700}
+.ar .ar-estado[data-vivo=true]{color:var(--brand-2);background:var(--cielo);padding:4px 9px;border-radius:12px}
+.ar small{color:var(--text-muted);font-size:14px}
+.ar details summary{cursor:pointer}

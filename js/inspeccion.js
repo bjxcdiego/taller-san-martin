@@ -18,7 +18,7 @@ const pintar=['#b85a1a','#c13a4c','#956023','#1a6b9f','#7a5da1','#627e8b'];
 if(practica&&typeof document!=='undefined'){
   const estilos=document.createElement('link');
   estilos.rel='stylesheet';
-  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b4',import.meta.url).href;
+  estilos.href=new URL('../css/inspeccion.css?v=2.1.0-b5',import.meta.url).href;
   document.head.append(estilos);
 }
 
@@ -74,14 +74,34 @@ function soltar(id){
   if(f){URL.revokeObjectURL(f.url);fotos.delete(id)}
 }
 
-export function abrir(orden,volver){
+export function limpiarFotos(f,ahora=Date.now()){
+  if(f)for(const m of visibles(f)){
+    if(fotos.get(m.foto)?.hasta<=ahora)soltar(m.foto);
+  }
+}
+export function datosFoto(id){
+  const dato=foto(id);
+  if(dato)return {hasta:dato.hasta};
+}
+function programarLimpieza(){
+  let proxima=Infinity;
+  for(const [id,f] of fotos){
+    if(f.hasta<=Date.now())soltar(id);
+    else proxima=Math.min(proxima,f.hasta);
+  }
+  clearTimeout(alarma);
+  if(Number.isFinite(proxima))alarma=setTimeout(programarLimpieza,Math.min(2000000000,proxima-Date.now()));
+}
+let alarma;
+if(practica&&typeof document!=='undefined')document.addEventListener?.('visibilitychange',programarLimpieza);
+export function abrir(orden,volver,lectura=false){
   if(!tieneAcceso(orden))return;
   const id=orden.id;
   let f=archivo.get(id);
   if(!f&&!permiteInicio(orden))return volver();
   f??={tipo:sugerirTipo(orden.vehiculo)||'sedan',color:id==='recepcion'?'azul':'plata',marcas:[],resultado:''};
   const actual=()=>S.ordenes.find(o=>o.id===id)||orden;
-  const editable=()=>tieneAcceso(actual())&&(f.ingreso?abierto(actual()):permiteInicio(actual()));
+  const editable=()=>!lectura&&tieneAcceso(actual())&&(f.ingreso?abierto(actual()):permiteInicio(actual()));
   const guardar=()=>{
     archivo.set(id,f);
     if(f.ingreso)document.dispatchEvent(new CustomEvent('inspeccion-confirmada',{detail:id}));
@@ -146,7 +166,7 @@ export function abrir(orden,volver){
         ${m.fecha?'<small>Anexo · '+fecha(m.fecha)+'</small>':''}
         ${m.detalle?'<small>'+esc(m.detalle)+'</small>':''}</div>
         ${foto(m.foto)?'<img alt="Detalle" src="'+foto(m.foto).url+'">':''} ›</button>`).join('')}</div>
-      <div class="in-pie">${boton('volver','Volver a la orden')}${configurar?boton('cerrar','Confirmar ingreso','btn-primary'):''}</div>`);
+      <div class="in-pie">${boton('volver',lectura?'Volver al archivo':'Volver a la orden')}${configurar?boton('cerrar','Confirmar ingreso','btn-primary'):''}</div>`);
     function girar(n){v=(n+5)%5;lista()}
     vistas.forEach((_,i)=>al('vista-'+i,()=>girar(i)));
     activarAuto(bloque,cambia?(x,y)=>detalle(-1,x,y):null,n=>girar(v+n));
@@ -241,7 +261,7 @@ export function abrir(orden,volver){
       if(!editable())return cerrar();
       m.detalle=bloque.querySelector('textarea').value.trim();
       if(quitada||nueva){soltar(m.foto);delete m.foto}
-      if(nueva){m.foto=uid('foto');fotos.set(m.foto,nueva);nueva=null}
+      if(nueva){m.foto=uid('foto');fotos.set(m.foto,nueva);programarLimpieza();nueva=null}
       if(anexo)f=anexar(f,actual(),m,S.perfil,Date.now());
       else{
         f.resultado='';

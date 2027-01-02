@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing';
+import * as sdk from 'firebase/firestore';
+import {archivoRemoto} from './archivo.mjs';
+import {iniciar,registrar,plazo} from '../js/seguimiento-modelo.js';
+import {identificador} from '../portal/sobre.mjs';
+import {huella} from '../js/comprobante.js';
+const {doc,collection,getDocsFromServer,getDocFromServer:get,setDoc,updateDoc,deleteDoc,Timestamp}=sdk;
+sdk.setLogLevel('error');
+const env=await initializeTestEnvironment({projectId:'demo-sanmartin',firestore:{host:'127.0.0.1',port:8199,
+  rules:readFileSync(new URL('firestore.rules',import.meta.url),'utf8')}});
+const base=uid=>uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore();
+const op=base('a'),jefe=base('b'),otro=base('c'),anon=base();
+const taller=archivoRemoto(sdk,op,'a'),tablet=archivoRemoto(sdk,jefe,'b'),cliente=archivoRemoto(sdk,anon);
+const preparar=fn=>env.withSecurityRulesDisabled(ctx=>fn(ctx.firestore()));
+const o={id:'caso21',estado:'Recibido',codigo:'OT-002',revision:1,ingreso:'2027-01-01',
+  vehiculo:'Hilux',cliente:'PRIVADO',telefono:'PRIVADO',creadoPorUid:'a',total:200,items:[]};
+const espera=async fn=>{for(let n=0;n<180;n++){if(fn())return;await new Promise(r=>setTimeout(r,40))}throw Error('Sin actualización')};
+let parar,privado;
+try{
+ await preparar(async db=>{
+   for(const [uid,rol] of [['a','operador'],['b','dueno'],['c','operador']])
+     await setDoc(doc(db,'usuarios',uid),{rol,activo:true});
+   await setDoc(doc(db,'ordenes',o.id),o);
+ });
+ const evento=(db,id)=>doc(db,'ordenes',o.id,'archivo21',id);
+ let eventos=[],error;
+ privado=tablet.historial(o.id,l=>eventos=l,e=>error=e);
+ await taller.agregar(o.id,'ingreso',{marcas:[{t:1,x:33,y:45}]});
+ await assertFails(taller.agregar(o.id,'ingreso',{marcas:[]}));
+ await assertFails(deleteDoc(evento(jefe,'ingreso')));
+ await assertFails(get(evento(otro,'ingreso')));
+ await assertFails(get(evento(anon,'ingreso')));
+ await taller.agregar(o.id,'anexo',{t:2});
+ const firma=await huella(new Uint8Array([4,3,2,1]));
+ await taller.agregar(o.id,'pdf',{folio:'PDF-1'},firma);
+ await espera(()=>eventos.length===3);
+ assert.equal((await tablet.verificar(o.id,firma)).folio,'PDF-1');
+ await assertFails(taller.agregar(o.id,'pdf',{folio:'Otro'},firma));
+ console.log('Archivo sincronizado. Se bloqueó la sustitución del ingreso y la huella.');
+ const c=iniciar(o,'prueba',Date.now()),fuente={o,c,tipo:'pickup'};
+ const clave=await taller.crear(fuente),id=await identificador(clave);
+ const vista=db=>doc(db,'vistas21',id),control=db=>doc(db,'llaves21',id);
+ assert.equal((await tablet.recuperar(o.id)).clave,clave);
+ await assertFails(taller.crear(fuente));
+ await assertFails(get(control(anon)));await assertFails(get(control(otro)));
+ await assertFails(getDocsFromServer(collection(anon,'vistas21')));
+ const sobre=(await get(vista(anon))).data();
+ assert.deepEqual(Object.keys(sobre).sort(),['bytes','creado','iv','version']);
+ let actual;
+ parar=await cliente.escuchar(clave,d=>actual=d,e=>error=e);
+ await espera(()=>actual?.version===1);
+ assert.doesNotMatch(JSON.stringify(actual),/PRIVADO|total|creadoPorUid/);
+ const vence=actual.vence;
+ assert.equal(vence,sobre.creado.toMillis()+plazo);
+ const contenido=new Uint8Array([1,2,3,4,5]);
+ const foto=await taller.foto(clave,contenido,Date.now());
+ const fotoRef=db=>doc(db,'evidencias21',foto);
+ assert.deepEqual(await cliente.leerFoto(clave,foto),contenido);
+ await assertFails(getDocsFromServer(collection(anon,'evidencias21')));
+ await assertFails(updateDoc(fotoRef(op),{hasta:Timestamp.now()}));
+ await assert.rejects(taller.foto(clave,new Uint8Array(262145),Date.now()));
+ await preparar(db=>updateDoc(doc(db,'ordenes',o.id),{estado:'En proceso',revision:2}));
+ await assert.rejects(taller.actualizar(clave,fuente,1),/cambió/);
+ o.estado='En proceso';o.revision=2;registrar(c,o,Date.now(),'Revisando frenos');
+ const nueva={...fuente,fotos:{f:foto},inspeccion:{ingreso:{marcas:[{foto:'f',v:0,t:1,x:33,y:45}]},anexos:[]}};
+ await tablet.actualizar(clave,nueva,1);
+ await espera(()=>actual?.version===2);
+ assert.equal(actual.estado,'En proceso');assert.equal(actual.vence,vence);
+ assert.equal(actual.inspeccion.marcas[0].foto,foto);
+ await assert.rejects(taller.actualizar(clave,fuente,1),/cambió/);
+ await assertFails(updateDoc(vista(op),{creado:Timestamp.now(),version:3}));
+ assert.equal(error,undefined);
+ console.log('Seguimiento cifrado y foto entre tres sesiones. Una versión atrasada no sobrescribe la nueva.');
+ parar();
+ // Avanzar la misma fecha de alta en ambos documentos. En producción es inmutable.
+ await preparar(async db=>{
+   const creado=Timestamp.fromMillis(Date.now()-plazo-1000);
+   const b=sdk.writeBatch(db);b.update(control(db),{creado});b.update(vista(db),{creado});await b.commit();
+ });
+ await assertFails(cliente.escuchar(clave,()=>{},()=>{}));
+ await assertFails(cliente.leerFoto(clave,foto));
+ console.log('Corte de día 45 confirmado con la sesión original.');
+ const externo=base();
+ assert.ok((await get(control(jefe))).data().creado.toMillis()+plazo<Date.now());
+ await assertFails(get(vista(externo)));
+ await assertFails(get(fotoRef(externo)));
+ assert.deepEqual(await tablet.leerFoto(clave,foto),contenido);
+ await preparar(db=>updateDoc(fotoRef(db),{hasta:Timestamp.fromMillis(Date.now()-100)}));
+ await assertFails(get(fotoRef(base('b'))));
+ await assertFails(tablet.leerFoto(clave,foto));
+ await tablet.desactivar(clave);
+ assert.ok((await taller.recuperar(o.id)).baja);
+ assert.equal((await tablet.verificar(o.id,firma)).folio,'PDF-1');
+ console.log('Caducidad pública, consulta privada, retirada de la foto y conservación de la huella correctas.');
+}finally{parar?.();privado?.();await env.cleanup()}
