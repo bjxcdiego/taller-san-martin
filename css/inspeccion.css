@@ -87,3 +87,50 @@
 .ar .ar-estado[data-vivo=true]{color:var(--brand-2);background:var(--cielo);padding:4px 9px;border-radius:12px}
 .ar small{color:var(--text-muted);font-size:14px}
 .ar details summary{cursor:pointer}
+
+/* Detalle de la orden. Los importes conservan su columna incluso con nombres largos. */
+.ot-modal:has(.ot-detalle){width:min(94vw,560px);padding:clamp(14px,4.3vw,24px)}
+.ot-modal:has(.ot-detalle)>.ot-cab{margin:0 0 10px}
+.ot-detalle{font-size:15px;line-height:1.38;font-variant-numeric:tabular-nums}
+.ot-modal .ot-detalle h3{font-size:17px;margin:0 0 9px;line-height:1.28}
+.ot-modal .ot-datos h3{margin:0 0 3px;font-size:18px}
+.ot-datos>div,.ot-detalle small,.ot-extra small{color:var(--text-muted)}
+.ot-datos p{margin:7px 0 0}
+.ot-situacion,.ot-renglon>div,.ot-caja>div,.ot-previo>div,.ot-diario h3{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ot-situacion{border-top:1px solid var(--border);margin:12px 0 6px;padding-top:5px}
+.ot-detalle .ot-link{border:0;background:transparent;color:var(--brand-2);padding:5px 2px;font-size:14px;font-weight:700;min-height:38px;flex:none}
+.ot-detalle .ot-link:is(:hover,:focus-visible){text-decoration:underline}
+.ot-pareja,.ot-agregar{display:flex;gap:8px}
+.ot-modal .ot-detalle .ot-pareja>button,.ot-modal .ot-detalle .ot-agregar>button{flex:1 1 0;display:flex;justify-content:center;align-items:center;margin:0;min-width:0;min-height:44px;font-size:14px;line-height:1.22;padding:8px 3px;white-space:normal;border-radius:12px}
+.ot-detalle .in-acceso>span{display:none}
+.ot-detalle .ot-totales{margin:12px 0 10px;text-align:center;padding:12px 6px;font-size:13px}
+.ot-detalle .ot-totales b{font-size:clamp(16px,4.8vw,20px);margin-top:1px}
+.ot-detalle .ot-totales.importes-largos b{font-size:15px}
+.ot-detalle [data-ot=cobro]{min-height:46px}
+.ot-trabajos,.ot-diario{margin-top:21px}
+.ot-trabajos .ot-agregar{gap:6px}
+.ot-trabajos .ot-agregar button{background:var(--surface-2);border:1px solid var(--border-strong)}
+.ot-modal .ot-detalle .ot-agregar [data-ot=repuesto]{flex-grow:1.22}
+.ot-renglon{padding:12px 0 7px;border-bottom:1px solid var(--border)}
+.ot-renglon>div:first-child{align-items:baseline}
+.ot-renglon b{font-weight:650}
+.ot-renglon strong,.ot-caja b,.ot-previo b{white-space:nowrap}
+.ot-renglon>div+div{margin-top:2px}
+.ot-renglon .ot-link{color:var(--text-muted);font-size:13px;font-weight:600;min-height:34px;padding:6px 0 6px 12px}
+.ot-renglon .ot-link:hover{color:var(--naranja)}
+.ot-renglon:last-child{border:0}
+.ot-caja,.ot-previo{display:grid;gap:7px;margin-top:12px;font-size:14px;background:var(--surface-2);border-radius:13px;padding:12px 14px}
+.ot-caja details{border-top:1px solid var(--border);padding-top:4px}
+.ot-detalle summary{font-size:14px}
+.ot-caja summary{padding-bottom:3px}
+.ot-diario small,.ot-renglon small{font-size:13px}
+.ot-diario h3 small{font-weight:500}
+.ot-evento{font-size:14px;margin:12px 0 0;padding-left:12px;border-left:2px solid var(--border-strong)}
+.ot-evento small{display:block;margin-top:3px}
+.ot-diario details{margin-top:6px}
+.ot-otras{margin-top:14px;padding-top:6px;border-top:1px solid var(--border)}
+.ot-otras button{margin-top:8px}
+.ot-extra .ot-previo{margin:0}
+.ot-extra .ot-opcional:not([hidden]){display:grid;gap:12px}
+.ot-extra .casilla{min-height:40px}
+@media(max-width:360px){.ot-modal .ot-detalle .ot-agregar button{font-size:13px}.ot-agregar{gap:4px}}

@@ -42,9 +42,9 @@ export async function crearOrden(datos, id=uid('ot'), acciones=[]) {
 export async function modificarOrden(vista, comando) {
   const autor = autorActual();
   const ref = doc(db,'ordenes',vista.id);
-  const ingreso = comando.tipo === 'cobro' ? doc(collection(db,'registros')) : null;
+  const ingreso = ['cobro','repuesto','gasto'].includes(comando.tipo) ? doc(collection(db,'registros')) : null;
   const accion = {...comando};
-  if (accion.tipo === 'servicio') accion.id ??= uid('detalle');
+  if (['servicio','repuesto','gasto'].includes(accion.tipo)) accion.id ??= uid('detalle');
   return conSecuencia('seqReg',async (tx,siguiente)=>{
     const snap = await tx.get(ref);
     const actual = snap.data();
@@ -57,7 +57,12 @@ export async function modificarOrden(vista, comando) {
     if (accion.tipo === 'servicio') {
       accion.servicio=await verificarServicio(tx,accion);
     }
-    const {orden,cobro} = aplicarCambio(actual,accion,autor);
+    const {orden,cobro,gasto} = aplicarCambio(actual,accion,autor);
+    if(gasto){
+      const correlativo=await siguiente();
+      orden.bitacora.at(-1).gastoId=ingreso.id;
+      tx.set(ingreso,{...gasto,correlativo,ordenId:vista.id,creadoEn:serverTimestamp()});
+    }
     if (cobro) {
       const tasa=cobro.pago==='Tarjeta' ? (await tx.get(doc(db,'config','general'))).data()?.comisionPct??0 : 0;
       const correlativo=await siguiente();

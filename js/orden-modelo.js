@@ -60,7 +60,7 @@ function importe(n) {
 
 export function aplicarCambio(original, accion, autor) {
   const o = {...original, items: [...(original.items || [])]};
-  let mensaje, cobro;
+  let mensaje, cobro, gasto;
   const cancelarEntrega = o.estado === 'Entregado' && accion.tipo === 'estado' &&
     accion.estado === 'Cancelada' && gestionaNegocio(autor.rol);
   exigir(!cerrada(o) || cancelarEntrega || (o.estado === 'Entregado' && accion.tipo === 'cobro'),
@@ -119,6 +119,34 @@ export function aplicarCambio(original, accion, autor) {
       mensaje = 'Agregó ' + item.concepto + ' × ' + cantidad + ' · ' + q(monto);
       break;
     }
+    case 'repuesto':
+    case 'gasto': {
+      const pieza=accion.tipo==='repuesto';
+      const nombre=texto(accion.nombre,75);
+      const conCosto=!pieza||accion.compra==='si';
+      const conCargo=pieza||accion.cargar==='si';
+      exigir(nombre,'Escribe una descripción.');
+      const concepto=pieza?'Repuesto':'Gasto adicional';
+      const partes=[concepto+' · '+nombre];
+      if(conCargo){
+        const monto=importe(accion.precio);
+        exigir(accion.id&&!o.items.some(i=>i.id===accion.id),'El cargo ya está en la orden.');
+        o.items.push({id:accion.id,concepto:nombre,claseCargo:pieza?'Repuesto':'Adicional',
+          cantidad:1,monto,nota:'',perfil:autor.perfil,creadoPorUid:autor.uid,fecha:autor.fecha});
+        partes.push('Cliente '+q(monto));
+      }
+      if(conCosto){
+        exigir(['Efectivo','Transferencia'].includes(accion.pago),'Revisa la forma de pago.');
+        const monto=importe(accion.costo);
+        gasto={tipo:'Gasto',estado:'—',concepto,categoria:pieza?'Repuestos':'Otros',cantidad:1,
+          monto,nota:nombre,fecha:autor.fecha,hora:autor.hora,perfil:autor.perfil,pago:accion.pago,
+          creadoPorUid:autor.uid,comision:0,fechaPago:'',placa:'',modelo:'',
+          ...(conCargo?{cargoId:accion.id}:{})};
+        partes.push('Gasto '+q(monto));
+      }
+      mensaje=partes.join(' · ');
+      break;
+    }
     case 'anular': {
       const i = o.items.findIndex(x => x.id === accion.id && !x.anulado);
       exigir(i >= 0 && propias(autor,o.items[i]), 'No puedes anular ese trabajo.');
@@ -143,7 +171,7 @@ export function aplicarCambio(original, accion, autor) {
     }
     default: throw new Aviso('Acción desconocida.');
   }
-  if (['servicio','anular'].includes(accion.tipo)) {
+  if (['servicio','anular','repuesto','gasto'].includes(accion.tipo)) {
     o.total = r2(o.items.reduce((t,x) => t + (x.anulado ? 0 : x.monto),0));
     exigir(o.total >= (o.pagado || 0), 'El total quedaría por debajo de los abonos recibidos.');
     exigir(o.estado !== 'Listo' || o.total > 0, 'Vuelve a En proceso antes de quitar el último servicio.');
@@ -151,7 +179,7 @@ export function aplicarCambio(original, accion, autor) {
   o.saldo = o.estado === 'Cancelada' ? 0 : saldo(o);
   o.revision = (o.revision || 0) + 1;
   o.bitacora = [...(o.bitacora || []), {...autor, texto:mensaje}];
-  return {orden:o, cobro};
+  return {orden:o, cobro,...(gasto?{gasto}:{})};
 }
 
 // Los importes generados y los créditos de órdenes se derivan, nunca se suman a los cobros.

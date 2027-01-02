@@ -2,14 +2,14 @@ import {practica} from './modo.js';
 import {esc} from './utils.js';
 import {ventana} from './dialogo.js';
 import {buscarFichas,resumenFotos} from './archivo-modelo.js';
-import {formatoFecha,etiqueta,dinero,resumenImportes} from './comprobante.js';
+import {formatoFecha,etiqueta,lineaImporte,dinero,resumenImportes} from './comprobante.js';
 import {verificador} from './comprobante-ui.js';
 import {abrir as inspeccion,confirmada,datosFoto,limpiarFotos} from './inspeccion.js';
 import {plazo} from './seguimiento-modelo.js';
 
 const f=ms=>esc(formatoFecha(ms));
 const linea=(n,v)=>'<div class="line"><span>'+esc(n)+'</span><b>'+dinero(v)+'</b></div>';
-const cantidades=r=>r.servicios.map(s=>'<b>'+esc(etiqueta(s))+'</b>'+linea('Mano de obra',s.trabajo)+
+const cantidades=r=>r.servicios.map(s=>'<b>'+esc(etiqueta(s))+'</b>'+linea(...lineaImporte(s))+
   s.piezas.map(p=>linea(p.nombre,p.monto)).join('')).join('')+resumenImportes(r).map(([n,v])=>linea(n,v)).join('');
 const num=(n,s,p)=>n+' '+(n===1?s:p);
 const observaciones=i=>esc(i.ingreso.resultado)||num(i.ingreso.marcas.length,'daño','daños');

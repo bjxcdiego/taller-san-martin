@@ -105,7 +105,7 @@ export async function guardar(id,c,f,opciones={}){
       const datos=paraCliente(copia,o,f,fecha,tipo,k=>fotos[k]?.hasta>fecha?k:undefined);
       const impreso=paraCliente(copia,o,f,fecha,tipo,k=>fotos[k]?.hasta>=copia.creado+plazo?fotoDePractica(k):undefined);
       guardarVersion(copia,datos.comprobante,fecha);
-      const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.0');
+      const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.1');
       const bytes=await crearPDF(impreso,{logo:document.querySelector('img.marca-color'),folioPDF:folio,emision:fecha,real:true});
       const firma=await huella(bytes);
       copia.huellas.set(firma,{folio,fecha,version:datos.comprobante?copia.versiones.length:0});
@@ -123,7 +123,11 @@ export async function guardar(id,c,f,opciones={}){
     if((registros.get(id)?.version||0)<=version)cargar({id,clave,version,revision:o.revision,
       compartida:!!(publicacion||d?.compartida),datos:JSON.stringify(privada),
       ingreso:f?.ingreso?JSON.stringify(f.ingreso):'',anexos:(f?.anexos||[]).map(a=>JSON.stringify(a))});
-  }finally{ocupados.delete(id)}
+  }finally{
+    ocupados.delete(id);
+    // Si se añadió otro cargo mientras se generaba el PDF, sincronizar la revisión más reciente.
+    if(actual===api&&o&&orden(id)?.revision>o.revision)setTimeout(reconciliar,0);
+  }
 }
 export async function guardarFicha(id,c,opciones){
   const o=orden(id);

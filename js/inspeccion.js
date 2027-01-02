@@ -18,7 +18,7 @@ const pintar=['#b85a1a','#c13a4c','#956023','#1a6b9f','#7a5da1','#627e8b'];
 if(typeof document!=='undefined'&&document.head?.append){
   const estilos=document.createElement('link');
   estilos.rel='stylesheet';
-  estilos.href=new URL('../css/inspeccion.css?v=2.1.0',import.meta.url).href;
+  estilos.href=new URL('../css/inspeccion.css?v=2.1.1',import.meta.url).href;
   document.head.append(estilos);
 }
 
@@ -46,7 +46,7 @@ export function acceso(o){
   const f=archivo.get(o.id);
   if(!f&&!permiteInicio(o))return '';
   return '<button type="button" class="btn-ghost in-acceso" data-inspeccion>'+
-    (!f?'Inspección de ingreso':f.ingreso?'Ver inspección':permiteInicio(o)?'Continuar inspección':'Ver borrador de inspección')+' <span aria-hidden="true">→</span></button>';
+    (!f?'Inspección':f.ingreso?'Ver inspección':permiteInicio(o)?'Continuar inspección':'Ver borrador de inspección')+' <span aria-hidden="true">→</span></button>';
 }
 function foto(id){
   const f=fotos.get(id);

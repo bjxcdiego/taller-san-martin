@@ -45,3 +45,33 @@ test('La huella permite comparar el archivo entero, incluso con un cambio mínim
   assert.equal(h,await huella(bytes.slice()));
   bytes[7]++;assert.notEqual(h,await huella(bytes));
 });
+
+import {aplicarCambio} from '../js/orden-modelo.js';
+const autor={uid:'tecnico',perfil:'Técnico',rol:'operador',fecha:'2027-01-02',hora:'09:00'};
+test('Compra y precio distinto en la misma orden. Desglose, privacidad y anulación',()=>{
+ const c=iniciar(o,'clave',1);
+ const pieza={tipo:'repuesto',id:'nuevo',nombre:'Filtro',precio:'75.50',compra:'si',costo:'40',pago:'Transferencia'};
+ const {orden,gasto}=aplicarCambio(o,pieza,autor);
+ assert.equal(gasto.monto,40);assert.equal(gasto.cargoId,'nuevo');assert.equal(gasto.pago,'Transferencia');
+ assert.equal(orden.total,425.50);assert.equal(orden.pagado,30.05);
+ assert.ok(!cliente(c,orden).comprobante);
+ publicarImportes(c,orden,preparar(orden,editor()),3);
+ const r=cliente(c,orden).comprobante;
+ assert.equal(r.mano,14950);assert.equal(r.repuestos,27600);assert.equal(r.total,42550);
+ assert.doesNotMatch(JSON.stringify(r),/Transferencia|Técnico|costo|creadoPorUid/);
+ const corregida=aplicarCambio(orden,{tipo:'anular',id:'nuevo',motivo:'Error'},autor).orden;
+ assert.equal(corregida.total,350);assert.ok(!comprobante(c,corregida));
+ assert.throws(()=>aplicarCambio({...o,estado:'Entregado'},pieza,autor));
+ assert.throws(()=>aplicarCambio(o,{...pieza,costo:0},autor));
+});
+test('El gasto solo afecta al cliente cuando se elige sumarlo',()=>{
+ const a={tipo:'gasto',id:'salida',nombre:'Traslado interno',precio:90,pago:'Efectivo',costo:50};
+ const privado=aplicarCambio(o,a,autor);
+ assert.equal(privado.orden.total,350);assert.equal(privado.gasto.monto,50);
+ const publico=aplicarCambio(privado.orden,{...a,cargar:'si',nombre:'Grúa'},autor);
+ const r=calcular(publico.orden,preparar(publico.orden));
+ assert.equal(r.total,44000);assert.equal(r.adicionales,9000);assert.equal(r.mano,35000);
+ assert.doesNotMatch(JSON.stringify(r),/Traslado interno/);
+ const inventario=aplicarCambio(o,{tipo:'repuesto',id:'stock',nombre:'Fusible',precio:15},autor);
+ assert.equal(inventario.gasto,undefined);assert.equal(inventario.orden.total,365);
+});

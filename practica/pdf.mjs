@@ -1,7 +1,7 @@
 import { fecha, paisaje } from '../portal/ficha.mjs';
 import { ilustracion } from '../portal/vehiculos.mjs';
 import {etapas} from '../js/seguimiento-modelo.js';
-import {formatoFecha,etiqueta,dinero,resumenImportes} from '../js/comprobante.js';
+import {formatoFecha,etiqueta,lineaImporte,dinero,resumenImportes} from '../js/comprobante.js';
 import {clases,lados} from '../js/inspeccion-modelo.js';
 import {dibujar} from '../js/inspeccion-vistas.js';
 
@@ -138,9 +138,9 @@ export async function crearPDF(d,{logo,folioPDF,emision,real=false}){
   const r=d.comprobante;
   if(r){
     seccion('Servicios y repuestos',r.servicios.flatMap(s=>[
-      [etiqueta(s),'Mano de obra',dinero(s.trabajo)],
+      [etiqueta(s),lineaImporte(s)[0],dinero(lineaImporte(s)[1])],
       ...s.piezas.map(p=>[p.nombre,'Repuesto',dinero(p.monto)])]));
-    espacio(129);
+    espacio(r.adicionales?155:129);
     for(const [titulo,v] of resumenImportes(r)){
       const fuerte=titulo==='Total'||titulo==='Saldo pendiente';
       if(fuerte)barra(margen,y,util,22,titulo==='Total'?tinta:'e9f4f8');

@@ -18,7 +18,7 @@ export function compatible(d,orden,usuario){
   if(!usuario?.activo||!usuario.uid||!d?.id)return false;
   const gestiona=['admin','dueno'].includes(usuario.rol);
   if(!gestiona && (usuario.rol!=='operador'||d.creadoPorUid!==usuario.uid))return false;
-  if(orden)return ['Listo','Entregado'].includes(d.estado)&&!!d.items?.some(x=>!x.anulado&&x.concepto);
+  if(orden)return ['Listo','Entregado'].includes(d.estado)&&!!d.items?.some(x=>!x.anulado&&x.concepto&&x.claseCargo!=='Repuesto');
   return d.tipo==='Trabajo'&&['Pagado','Por cobrar'].includes(d.estado)&&!d.ordenId&&!d.fijoId&&
     !['Abono','Anticipo','Saldo'].includes(d.clase)&&!!(d.lineas?.length||d.concepto);
 }
@@ -30,10 +30,10 @@ export function iniciarFicha(d,orden,anterior={}){
     fecha:orden?(d.fechaTrabajo||d.entrega||d.ingreso):d.fecha,
     vehiculo, tipo:Object.hasOwn(tipos,anterior.tipo)?anterior.tipo:sugerirTipo(vehiculo),
     color:Object.hasOwn(colores,anterior.color)?anterior.color:'plata',
-    trabajos:origen.filter(x=>!x.anulado).map(x=>({
+    trabajos:origen.filter(x=>!x.anulado&&x.claseCargo!=='Repuesto').map(x=>({
       titulo:(x.concepto||'Trabajo')+(x.cantidad>1?' × '+x.cantidad:''),detalle:''
     })),
-    repuestos:[],recomendaciones:[]
+    repuestos:origen.filter(x=>!x.anulado&&x.claseCargo==='Repuesto').map(x=>({nombre:x.concepto,cantidad:1})),recomendaciones:[]
   };
 }
 // Una edición del original invalida el borrador. No copiar teléfono, cliente, notas, placa completa ni precios.

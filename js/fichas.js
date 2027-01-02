@@ -43,9 +43,9 @@ function marco(dlg,datos){
       estado.scrollIntoView({block:'nearest'});
     };
   };
-  frame.srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.1.0">
+  frame.srcdoc=`<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="stylesheet" href="./portal/portal.css?v=2.1.1">
     <style>body{color-scheme:light}main{padding:12px;max-width:760px}.columnas{grid-template-columns:minmax(0,1fr)}</style></head>
-    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.1.0">
+    <body><main><header><img alt="Taller San Martín" src="./assets/logo.svg?v=2.1.1">
     <div><b>Ficha de servicio</b><span>${esc(vista.folio)}</span></div></header><article>${vista.html}${contacto(datos.numero,true)}</article></main></body></html>`;
 }
 const visor='<iframe title="Ficha para el cliente" sandbox="allow-same-origin"></iframe>';

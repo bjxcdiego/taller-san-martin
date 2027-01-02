@@ -30,7 +30,7 @@ export function acceso(o){
   if(!permitido(o)||o.estado==='Cancelada'||(!existe(o.id)&&o.estado==='Entregado'))return '';
   const c=fichas.get(o.id);
   return '<button type="button" class="btn-ghost fc-acceso" data-seguir>'+
-    (c?'Ficha del cliente · '+(estado(c,o)==='Activo'?'En vivo':estado(c,o)):'Crear ficha de seguimiento')+'</button>';
+    (c?'Ficha · '+(estado(c,o)==='Activo'?'En vivo':estado(c,o)):'Crear ficha de cliente')+'</button>';
 }
 const proyeccion=(c,o)=>paraCliente(c,o,confirmada(o),ahora(c),sugerirTipo(o.vehiculo),fotoDePractica);
 async function emitirPDF(c,id){
@@ -41,7 +41,7 @@ async function emitirPDF(c,id){
   try{
     const datos=proyeccion(c,o),fecha=Date.now();
     const folio=datos.numero+'-'+crypto.randomUUID().slice(0,8).toUpperCase();
-    const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.0');
+    const {crearPDF}=await import('../practica/pdf.mjs?v=2.1.1');
     const bytes=await crearPDF(datos,{logo:document.querySelector('img.marca-color'),folioPDF:folio,emision:fecha});
     const firma=await huella(bytes);
     const vigente=orden(id);
@@ -204,11 +204,36 @@ export function abrir(id,volver){
     finally{b.disabled=false;b.textContent='Descargar PDF'}
   };
   q('[data-abrir-cliente]').onclick=()=>window.open(ruta(c),'_blank','noopener,noreferrer');
+  conectarAvance(d,id,c,refrescar);
+  for(const k of (practica?['expirar','revocar']:['revocar']))q('[data-'+k+']').onclick=async()=>{
+    if(!confirm(k==='expirar'?'¿Simular el vencimiento? Para reiniciar la práctica, recarga la página.':'¿Desactivar el enlace?'))return;
+    if(k==='expirar')simular(id,c.creado+plazo);else{c.baja=true;if(nube)await nube.guardarFicha(id,c);else emitir(id)}
+    refrescar();
+  };
+}
+
+export const activa=o=>permitido(o)&&estado(fichas.get(o.id),o)==='Activo';
+export function avance(id,volver){
+  const o=orden(id),c=fichas.get(id);
+  if(!activa(o))return volver();
+  const d=ventana('Avance al cliente',`<form data-publicar>
+    <label>Mensaje visible en la ficha de ${esc(o.codigo)}<textarea maxlength="160" required rows="3"></textarea></label>
+    <button class="btn-primary">Publicar en la ficha</button>
+    <button class="btn-ghost" type="button" data-volver>Volver a la orden</button>
+  </form>`);
+  d.querySelector('[data-volver]').onclick=volver;
+  conectarAvance(d,id,c,volver);
+}
+function conectarAvance(d,id,c,refrescar){
+  const q=s=>d.querySelector(s);
   q('[data-publicar]').onsubmit=async e=>{
     e.preventDefault();
     const mensaje=q('textarea').value.trim();
     if(!mensaje)return q('textarea').focus();
-    if(permitido(orden(id))&&registrar(c,orden(id),ahora(c),mensaje)){
+    if(c!==fichas.get(id)||!activa(orden(id))){
+      toast('La ficha cambió. Vuelve a abrirla.');refrescar();return;
+    }
+    if(registrar(c,orden(id),ahora(c),mensaje)){
       if(nube){
         const b=q('[data-publicar] button');b.disabled=true;
         const ok=await nube.guardarFicha(id,c);
@@ -217,11 +242,6 @@ export function abrir(id,volver){
       }else emitir(id);
       toast('Avance publicado');
     }
-    refrescar();
-  };
-  for(const k of (practica?['expirar','revocar']:['revocar']))q('[data-'+k+']').onclick=async()=>{
-    if(!confirm(k==='expirar'?'¿Simular el vencimiento? Para reiniciar la práctica, recarga la página.':'¿Desactivar el enlace?'))return;
-    if(k==='expirar')simular(id,c.creado+plazo);else{c.baja=true;if(nube)await nube.guardarFicha(id,c);else emitir(id)}
     refrescar();
   };
 }
