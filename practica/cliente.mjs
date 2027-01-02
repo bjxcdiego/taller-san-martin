@@ -1,4 +1,4 @@
-import {dinero,etiqueta,resumenImportes,leerHuella,resultadoPDF} from '../js/comprobante.js';
+import {dinero,etiqueta,lineaImporte,resumenImportes,leerHuella,resultadoPDF} from '../js/comprobante.js';
 import {guardarArchivo} from '../portal/qr.mjs';
 import {etapas} from '../js/seguimiento-modelo.js';
 import {lados,clases} from '../js/inspeccion-modelo.js';
@@ -47,7 +47,7 @@ function recibo(r){
   return `<section class="recibo"><h2>Comprobante de servicio</h2>
     <small>Publicado · ${momento(r.fecha)}</small>
     ${r.servicios.map(s=>`<div class="servicio"><h3>${esc(etiqueta(s))}</h3>
-      ${linea('Mano de obra',s.trabajo)}
+      ${linea(...lineaImporte(s))}
       ${s.piezas.map(p=>linea(p.nombre,p.monto)).join('')}</div>`).join('')}
     <div class="sumas">${resumenImportes(r).map(([n,v],i)=>linea(n,v,['','','total','','saldo'][i])).join('')}</div>
   </section>`;
