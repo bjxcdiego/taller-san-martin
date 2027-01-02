@@ -276,6 +276,7 @@ async function renderVistaActiva() {
   }
 }
 
+let archivo21;
 function actualizarInterfaz(origen = 'general') {
   if (!S.user || !S.usuario) return;
 
@@ -290,7 +291,15 @@ function actualizarInterfaz(origen = 'general') {
     return;
   }
 
-  if(origen==='listo' && !practica) iniciarCola();
+  if(origen==='listo' && !practica){
+    iniciarCola();
+    const usuario=S.user;
+    import('./seguimiento.js').then(m=>{
+      if(S.user!==usuario)return;
+      archivo21=m;m.conectar();
+    }).catch(()=>toast('No se pudo conectar el archivo del taller.'));
+  }
+  if(origen==='ordenes'&&!practica)archivo21?.sincronizar();
   mostrarPantalla('app-shell');
   renderNavegacion();
   if (origen === 'listo') anticiparVistas();
@@ -448,6 +457,7 @@ function init() {
     versionVista++;
     document.querySelector?.('#orden-modal')?.remove();
     if($('cuenta').open) $('cuenta').close();
+    archivo21?.salir();
     reiniciarEstadoSesion();
     iniciarBorradores();
     $('pendientes-locales').hidden=true;
