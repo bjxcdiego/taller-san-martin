@@ -81,9 +81,14 @@ export async function onAuthChange(callback) {
     items:['Cambio de silenciador','Revisión de uniones'].map((concepto,i)=>({
       id:'demo'+i,concepto,cantidad:1,monto:i?50:300,nota:'Ejemplo interno',creadoPorUid:sesion,perfil:autor.perfil,fecha})),
     bitacora:[{...autor,texto:'Orden de práctica para preparar una ficha'}]});
+  almacen.set('ordenes/recepcion',{codigo:'OT-002',cliente:'Ana Pérez',telefono:'00000000',
+    placa:'P-482ABC',vehiculo:'Toyota Hilux 2018',motivo:'Revisar frenos delanteros',
+    estado:'Recibido',ingreso:fecha,creadoPorUid:sesion,responsable:autor.perfil,
+    total:0,pagado:0,saldo:0,revision:1,items:[],
+    bitacora:[{...autor,texto:'Ingreso · Revisar frenos delanteros'}]});
   const ejemplo=almacen.get('registros/ejemplo0');
   Object.assign(ejemplo,{modelo:'Honda CR-V 2018',placa:'P-456DEF'});
-  almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:1});
+  almacen.set('config/contadores',{seqReg:3+ejemplos.length,seqOt:2});
   const historial=new URLSearchParams(location.search).get('historial')==='1';
   if(historial)simularHistorial(fecha);
   await callback({uid:sesion});
